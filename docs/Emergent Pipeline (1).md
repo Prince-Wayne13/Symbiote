@@ -85,6 +85,10 @@ The 30-second target (N-3) was written for a chat answer. Proposed replacement:
 ## Honest limits
 
 - **Not promised:** "20% more productive". If it happens, it comes from seeing your own pattern and making small changes. The model does not create it.
-- **Habit facts depend on opens being detected correctly.** The Windows recent-files reader passed tests on a made-up shortcut, but has **not been checked against your real Windows Recent folder**. A1/A2 should include that check.
+- **Habit facts depend on opens being detected correctly.** You report that Symbiote is noticing what you open on your real machine, so the Windows recent-files reader works in practice. It has not been measured: A2 should still compare the facts with what you actually did for one week, to catch missed or doubled opens.
 - **Model results so far:** only `qwen3:4b` (the thinking build) has been measured on your machine: about 17 tokens/s reading, 2.5 to 4.4 tokens/s writing, CPU only (i5-6300U, no usable GPU). Everything about 1.7B, the non-thinking build, and other families is untested.
 - **Design documents are not updated yet.** Stage 3 (habit facts), stage 5 (reflection and flashcards) and the new time limits need to be written into the Design Document and Build Plan before they are built.
+
+## Parked (not now)
+
+- **Local API for passing data between parts.** The Build Plan already has this as S8 (local API, with hands needing approval). Parked until Track A reaches the viewer panels. If something needs data sooner, it reads it from the daemon's existing local interface rather than a new one.
