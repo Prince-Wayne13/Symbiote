@@ -3,7 +3,7 @@
 *A free, offline AI that lives in your folders, learns how you work in each one, and helps: it reminds you, advises you, and shows its memory honestly.*
 
 - **Document:** Design (scope, requirements, architecture, schema, algorithms, profiles, build plan)
-- **Version:** 1.1 draft, 2 December 2026 (heat and link numbers now taken from the current page; the look and feel lives in the companion file)
+- **Version:** 1.2 draft, 3 December 2026 (adds readers, keyword and hybrid search, and the learning signals: sections 3.7, 5.11, 5.12, 6.4b, 8.14 to 8.16, 12.4 and decisions D-20 to D-27; the heat and link numbers are still the ones from the current page)
 - **Owner:** Prince Msowoya
 - **Status:** design only, no new code yet
 - **Builds on:** "Requirements, Architecture, Schema and Build Plan" (now v0.2, updated to match), and the merged "Personal Intelligence and Profiles" v0.4. This document is the plan. Where the others differ, this one wins.
@@ -55,7 +55,9 @@ Four ideas hold the design together:
 | Downloads profile | Analysis from names, sizes and dates; content is never interpreted (raw bytes of non-sensitive files are hashed only to find exact duplicates); proposals, never actions |
 | School profile | Outline coverage, how deep your own notes go, empty sections, exam countdown |
 | Hygiene and Shape | Duplicate folders and clutter as proposals; a clearer layout for a long paragraph as a suggestion file (your note is never edited) |
-| Ask | Questions answered from memory with sources and a "not enough evidence" answer |
+| Readers | PDF, PPTX, DOCX and XLSX files under a size cap are read into searchable text with page, slide, sheet or section markers (8.14). Downloads is read only when you switch it on for that folder (D-20). |
+| Ask | Questions answered from memory with sources and a "not enough evidence" answer. Keyword search works with no model; sources appear before the answer (8.15). |
+| Learning signals | Which slides and pages you keep needing, what you ask that no file answers, topics asked about but never opened, deadlines found in files, and a one-tap "got it / still lost" on each answer (8.16) |
 | API and viewer | A local API; a viewer that is entirely data-driven and switches between places |
 | Habits and progress | Counts of what you do, and a progress report that also shows where it was wrong |
 
@@ -68,7 +70,7 @@ Exactly three, in this order: **Generic** (open loops, nagging, hygiene), **Down
 - Any action that changes your files (moves, renames, deletes). Proposals only until the "hands" step.
 - A grade range (held until you have past papers with marks).
 - Model training (only the logging for it).
-- Reading photos, music, PDFs by content, finance and ID documents.
+- Reading photos, music, scanned PDFs (no OCR), old Office formats (.doc, .ppt, .xls), macro files, books, finance and ID documents.
 - The mascot and any extra viewer polish.
 - More than one person using one memory; the open internet.
 
@@ -126,7 +128,7 @@ Priority: **M** must, **S** should, **L** later.
 | NAG-4 | It learns when you act and which loop types you ignore. | S |
 | HYG-1 | Duplicate folders, near-identical files, stuck items, naming drift and orphans are reported as proposals with reasons. | S |
 | SHP-1 | A long or deeply indented block gets a suggested layout in `suggestions/`; the original is never edited; accept and reject are learned. | S |
-| DL-1 | The Downloads profile uses names, sizes and dates. It never interprets content: no text extraction, no model. Raw bytes of non-sensitive files may be hashed, only to find exact duplicates. | M |
+| DL-1 | The Downloads profile uses names, sizes and dates. It never interprets content unless you switch reading on for that folder (D-20); then only PDF, PPTX, DOCX and XLSX under the size cap are read, and sensitive names are still never opened. Raw bytes of non-sensitive files may be hashed, only to find exact duplicates. | M |
 | DL-2 | Files with sensitive names are counted and listed to you. They are never opened (size and dates only), never sent to the model, never exported. | M |
 | DL-3 | Every proposed action is stored as a proposal; none is executed in v1. | M |
 | SCH-1 | Outline notes are parsed into topics; your notes are matched to topics. | M |
@@ -158,6 +160,33 @@ Priority: **M** must, **S** should, **L** later.
 | N-7 | One clock abstraction. Tests can set the time. |
 | N-8 | Every formula in Part 8 has an automated test. |
 
+## 3.7 Readers, search and learning signals
+
+| ID | Requirement | P |
+| --- | --- | --- |
+| RD-1 | PDF, PPTX, DOCX and XLSX files under the size cap are turned into text with a locator (page, slide, sheet and row range, or section). | M |
+| RD-2 | Extraction runs in a time-limited subprocess. Zip files are checked for size, ratio and entry count. Macro files are never read. One bad file never stops the daemon. | M |
+| RD-3 | Sensitive names are never read. Content reading in Downloads is off until switched on per folder (D-20). | M |
+| RD-4 | A file is keyword-searchable as soon as its text is extracted, with no model running. | M |
+| RD-5 | Indexing runs in the background, only when idle, at below-normal priority, in heat order, and resumes after a stop. | M |
+| RD-6 | A file with the same hash reuses its chunks and vectors. An edit re-embeds only the chunks that changed. | M |
+| RD-7 | Summaries are written lazily: only for hot, cited or clicked files. Others show a code-made outline. | S |
+| RD-8 | Scanned, protected, oversized and failed files are recorded with the reason and shown in the report. | M |
+| ASK-5 | Retrieval combines keyword and vector search. Heat boosts the result. | M |
+| ASK-6 | The sources of an answer are shown, and the brain lights them, before the answer is finished. | M |
+| ASK-7 | If the model or embedder is not running, ask still returns the matching passages and says why there is no written answer. | M |
+| ASK-8 | An unchanged question over unchanged chunks returns the cached answer. | S |
+| LRN-1 | Every answer has a one-tap rating, "got it" or "still lost", stored with the chunks it cited. | S |
+| LRN-2 | Every citation of a slide, page, sheet or section is counted. | M |
+| LRN-3 | A question that ends in "not enough evidence" is recorded as missing material, with its key terms. | M |
+| LRN-4 | Repeated questions on the same topic are detected. | S |
+| LRN-5 | Topics asked about often but never opened are listed as dodged topics. | S |
+| LRN-6 | Dates found in files are proposed as facts with their source line, then compared with activity in that folder to show deadline risk. | S |
+| LRN-7 | Version families (`final_v2_REAL.pdf`) are grouped and reported. | S |
+| LRN-8 | Heat is also counted by hour and day per folder, to find peak windows. | S |
+| LRN-9 | No insight is shown from fewer than the minimum number of events. Until then it says "not enough history yet". Every insight shows the evidence behind it. | M |
+| LRN-10 | Only derived numbers and short chunks are stored. Never keystrokes, screenshots or audio. | M |
+
 # 4. Decisions
 
 | ID | Decision | Reason |
@@ -181,6 +210,14 @@ Priority: **M** must, **S** should, **L** later.
 | D-17 | Heat and link numbers are the ones the current page already uses; the server computes them and the page only draws | You have seen them work, so nothing changes visibly when the server takes over |
 | D-18 | New files are red until indexed and linked (at least 10 minutes); purple means heat only | One colour, one meaning |
 | D-19 | Detect changes with the operating system's own change notifications first, called directly on Windows with no extra library; polling only as a fallback | Notifications cost almost nothing while idle. Rescanning a large folder every second wastes CPU and disk (see 5.4.1) |
+| D-20 | Downloads content reading is opt-in per folder, limited to PDF, PPTX, DOCX and XLSX, with sensitive names still blocked | Attachments arrive there, but trust comes first |
+| D-21 | Keyword search (SQLite FTS5) is built before embeddings and fused with them later | Instant, free, and works with no model |
+| D-22 | Summaries are lazy | A 4B model cannot summarise a whole folder in reasonable time |
+| D-23 | Extraction runs in a time-limited subprocess with zip-bomb checks | One bad file must not stop the daemon |
+| D-24 | Standard library, plus a vendored `pypdf` and an optional `numpy`. Where Part 11 and the built code differ, the code wins. | Matches the program as built (D-19) |
+| D-25 | Sources are shown before the answer | Perceived speed, and the brain stays honest |
+| D-26 | The one-tap "got it / still lost" rating is the learning-outcome signal until quizzes exist | Activity is not learning; this is the cheapest honest measure |
+| D-27 | No insight is shown without a minimum amount of history and its evidence | Early patterns from a few events mislead |
 
 # 5. Architecture
 
@@ -383,6 +420,36 @@ The brain drawing is kept as it is. The surrounding look and feel is specified i
 | Huge batch | Batch factor limits heat; jobs queue with a cap on parallel model work. |
 | Unreadable file | Recorded with the reason; skipped by readers; shown in the report. |
 
+## 5.11 Reader and index pipeline
+
+Each file moves through stages on its own. A file is searchable after E2.
+
+| Stage | What it does | Model needed | Cost |
+| --- | --- | --- | --- |
+| E0 Metadata | Name, size, times, kind (exists) | No | Tiny |
+| E1 Extract | Text with locators, in a time-limited subprocess | No | Low to medium |
+| E2 Keyword index | Chunks go into an FTS5 table | No | Low |
+| E3 Embed | One vector per chunk, in batches | Embedder only | Medium |
+| E4 Summary | Short summary of the file | The 4B model | High, so lazy |
+
+A `jobs` table holds one row per file and stage, so a stop or a crash loses nothing. One worker runs only when idle and at below-normal priority. The algorithms are in 8.14.
+
+## 5.12 Ask path
+
+```
+question -> route (code) -> hybrid retrieval (8.15) -> evidence gate
+         -> sources sent to the viewer at once
+         -> prompt (fixed start, 4 to 6 chunks) -> 4B model, streamed
+         -> truth guard (8.6) -> answer, cache, rating prompt (8.16)
+```
+
+| Failure | Behaviour |
+| --- | --- |
+| Ollama down | Keyword passages shown; the viewer says the model is offline |
+| Embedder missing | Keyword only; embedding jobs wait |
+| Index not finished | Answers from what is indexed and says how many files are done |
+| Extraction failed | Reason in the report; the file stays name-searchable |
+
 ---
 
 # 6. Schema
@@ -491,6 +558,23 @@ Profile-only tables are created by the profile and named `p_<profile>_...`:
 
 **Indexes:** nodes(path), nodes(state), nodes(group_kind), edges(src), edges(dst), events(time), events(batch), chunks(node_id), loops(state, due), nudges(loop_id), query_hits(query_id).
 
+## 6.4b Reader, ask and learning tables (migration 002)
+
+| Table | Change |
+| --- | --- |
+| `nodes` | Add `extract_status` (`ok`, `partial`, `no_text`, `too_big`, `protected`, `failed`, `skipped`), `extract_reason`, `page_count`, `extracted_hash` |
+| `chunks` | Add `loc_kind` (`line`, `page`, `slide`, `section`, `sheet`), `loc_start`, `loc_end`, `prefix`. Keep `start_line` and `end_line` for text files. The vector becomes float16 with a `dim` column. |
+| `meta` | Add `embed_dim` |
+| `chunks_fts` (new) | FTS5 over chunk text and heading path |
+| `jobs` (new) | id, node_id, stage, priority, state, attempts, error, updated |
+| `answer_cache` (new) | key, answer, sources (JSON), time |
+| `feedback` (new) | id, query_id, time, rating (`got_it` or `still_lost`), chunk_ids (JSON) |
+| `chunk_stats` (new) | chunk_id, cited, got_it, still_lost, last_cited |
+| `gaps` (new) | id, query_id, time, terms (JSON), repeats, state (`open`, `covered`, `dismissed`) |
+| `insights` (new) | id, kind, subject, evidence (JSON), created, shown, outcome |
+
+Dates found in files go into `facts` (key `date`, status `proposed`) with their source line. Version families are stored as `p_downloads_findings` rows of kind `version_family`. New event types: `extract`, `index`, `rate`. The event log stays the master record.
+
 ## 6.5 Rebuild and migration
 
 - Schema version is in `meta`; migrations are numbered scripts that run in order and never drop data.
@@ -544,6 +628,22 @@ All are in `config.json` with these defaults. Every one can be changed without e
 | Viewer | new_file_red_minutes | 10 | Minimum time a new file stays red |
 | | delay_base_ms / delay_cold_ms | 120 / 1100 | Display delay hint: hot notes recall at once, cold ones later (display only) |
 | | max_dots_drawn / max_links_drawn / max_bolts | 3000 / 7000 / 600 | Drawing limits; beyond them far dots group into clusters |
+| Readers | readable_extensions | adds .pdf, .pptx, .docx, .xlsx | Formats the readers accept |
+| | read_downloads | false | Per folder; content reading in Downloads (D-20) |
+| | max_read_mb / max_pages | 20 / 120 | Larger files are indexed in part and marked `partial` |
+| | max_zip_expand_mb / max_zip_ratio / max_zip_entries | 200 / 100 / 5000 | Zip-bomb limits |
+| | extract_timeout_s | 20 | Per file |
+| Index | chunk_words / chunk_min_words | 300 / 40 | Chunk size; smaller chunks merge into a neighbour |
+| | embed_dim / embed_batch | 256 (set in S0) / 16 | Vector size and texts per call |
+| | index_idle_only / battery_min | true / 30 | Run only when idle and above this battery percentage |
+| | summary_mode | lazy | `lazy` or `all` |
+| Ask | retrieve_k / rrf_k | 6 / 60 | Chunks kept and rank-fusion constant |
+| | ctx_tokens / answer_max_tokens / think | 4096 / 250 / false | Prompt window, answer cap, model thinking mode |
+| | unknown_below | 0.35 | Recalibrated in S0 for the embedding model |
+| Learning | insight_min_events | 20 | Events needed before an insight is shown |
+| | repeat_question_days | 7 | Window for repeated questions |
+| | dodged_min_asks | 3 | Asks about a topic with no open, to count as dodged |
+| | deadline_window_days | 14 | How far ahead a found date matters |
 
 # 8. Algorithms
 
@@ -606,9 +706,9 @@ Each entry says what it achieves, what goes in and out, the steps, and how it is
 
 **Achieves:** pieces small enough for a 4B model, and line ranges for citing sources.
 
-1. **Chunk** Markdown by headings (a chunk is a heading and its body, up to about 400 words; longer bodies split on paragraph breaks). Non-Markdown text splits on blank lines.
+1. **Chunk** Markdown by headings (a chunk is a heading and its body, up to about 400 words; longer bodies split on paragraph breaks). Non-Markdown text splits on blank lines. PDF, PPTX, DOCX and XLSX are chunked by their own structure (8.14).
 2. Each chunk stores its `heading_path`, line range and a hash.
-3. **Summarise** each note from its heading outline plus the first lines of its biggest chunks (not the whole note), so the 4B model gets a bounded prompt. Long notes are summarised per chunk, then the chunk summaries are combined once.
+3. **Summarise** (lazily, see 8.14: only hot, cited or clicked notes; the others show a code-made outline) each note from its heading outline plus the first lines of its biggest chunks (not the whole note), so the 4B model gets a bounded prompt. Long notes are summarised per chunk, then the chunk summaries are combined once.
 4. Store `summary_hash`. A summary is rewritten only when the content hash changes.
 5. Vectors: embed the summary (node level) and each chunk (chunk level).
 
@@ -618,7 +718,7 @@ Each entry says what it achieves, what goes in and out, the steps, and how it is
 
 **Achieves:** finds notes related to a question even when the question does not mention them.
 
-1. Embed the question. Compare with node vectors (brute force). Take the top 5 `active` notes as seeds with their similarity.
+1. Embed the question. Compare with node vectors (brute force), and with the keyword index (8.15). Take the top 5 `active` notes as seeds with their similarity.
 2. If the best similarity is below 0.35, stop: "not enough evidence".
 3. **Spread:** each seed starts with activation equal to its similarity. A signal sent to a neighbour is `activation × weight`. A note fires when the signals it received add up to at least `0.42 − 0.22 × score` (hot notes need less). At most 3 hops and the 4 strongest active links per note.
 4. Collect fired notes ranked by activation. Take the best chunks of the top few (by chunk similarity) as the context.
@@ -762,6 +862,72 @@ Inputs are name, extension, size and times. The only time bytes are read is to h
 - **Progress:** each day, snapshot open loops, closed loops, suggestions accepted, reminders acted on, and (School) coverage per course. `GET /progress` compares now with 7 and 30 days ago.
 - **Calibration log:** every prediction (urgency order, estimates when unlocked) is stored with its outcome, so errors are visible, and ranges widen or narrow from them.
 
+## 8.14 Readers and indexing
+
+**Achieves:** turns PDF, PPTX, DOCX and XLSX into searchable chunks with locators, quickly, safely and without repeating work.
+
+1. **Gate.** Skip sensitive names, protected files, macro files, and (in Downloads) any folder not switched on (D-20). Every read is added to the audit list.
+2. **Queue.** One job per file and stage. Priority = heat score, plus 0.3 if modified in the last day, plus 0.2 if opened in the last day. The worker runs only when idle (no ask running, no scan running, charging or battery above `battery_min`) at below-normal process priority.
+3. **Extract** in a subprocess with a timeout and a memory cap. For zip formats reject an expanded size over `max_zip_expand_mb`, a ratio over `max_zip_ratio`, or more than `max_zip_entries` entries.
+
+| Format | How | Locator |
+| --- | --- | --- |
+| PDF | `pypdf`, text per page | page |
+| PPTX | slide XML text in order, plus speaker notes; the slide title is the heading | slide |
+| DOCX | paragraphs; heading styles build the heading path; table rows flattened | section |
+| XLSX | shared strings and cached values (no recalculation); per sheet the name, the header row, then rows as "Header: value" | sheet and row range |
+| DOC, PPT, XLS | not read; name only | none |
+
+4. **Clean.** Remove lines that repeat on more than half the pages (headers, footers, slide numbers). A PDF with under 20 words per page on average has no text layer: mark `no_text` and skip (no OCR). Over `max_pages`: index the first pages and mark `partial`.
+5. **Chunk by structure, then size.** One slide is one chunk (consecutive slides under `chunk_min_words` merge). DOCX splits by heading up to `chunk_words`. PDF splits each page on paragraph breaks, short pages merge. XLSX uses blocks of 20 rows.
+6. **Index.** Write chunks and locators, then the FTS5 rows (E2). The file is now searchable.
+7. **Embed** each chunk as `search_document: <file> > <section> > <text>`, in batches of `embed_batch`. Questions use `search_query: `. Store vectors as float16 at `embed_dim` (256 only if the S0 test shows recall at 5 drops by 2 points or less against 768).
+8. **Never repeat work.** Same file hash: copy chunks and vectors from the twin. Same chunk text hash: keep the vector. Same content hash: keep the summary.
+9. **Lazy summary.** Write a model summary only if the file's score is above the lit line, or it is cited for the first time, or you click it. Otherwise show title plus heading outline, made by code.
+
+**Test:** each extractor on a small fixture; a zip bomb is rejected; a sensitive file is never opened (audit list); editing one slide re-embeds one chunk; a duplicate file makes no model call; Downloads is not read until switched on; with Ollama off, files still reach E2.
+
+## 8.15 Hybrid retrieval and the answer path
+
+**Achieves:** finds the right passages fast, and calls the model only when needed.
+
+1. **Route (code).** "Where is" and "find" questions return a ranked file list. Counts, loops and overdue items get a facts block built by code. Grade and marks questions return the missing-data message. The rest are content questions.
+2. **Retrieve.** Top 30 by keyword (FTS5 BM25) and top 30 by cosine. Fuse with reciprocal rank fusion, score = sum of 1 / (`rrf_k` + rank). Multiply by (1 + heat score). Keep `retrieve_k` chunks, at most 2 per file. If the question names a file, course or folder, restrict to it. Spreading activation (8.5) then adds related notes.
+3. **Evidence gate.** No keyword hit and best cosine under `unknown_below`: answer "not enough evidence", list the nearest files, record a gap (8.16). No model call.
+4. **Sources first.** Send the chunks to the viewer at once (trace `seed`, `fire`), so file and slide or page appear while the answer is written.
+5. **Prompt.** A fixed instruction block first (identical every time, so the model reuses it), then the chunks (about 1,200 words), then the question. Context `ctx_tokens`, thinking off, answer capped at `answer_max_tokens`, low temperature. Stream the tokens.
+6. **Truth guard** (8.6, unchanged). The regenerate-once rule applies only when the answer contains numbers.
+7. **Cache.** Key = normalised question + chunk hashes + model name.
+8. **Log** the query and hits, add search heat to the top three (8.2), and show the rating prompt (8.16).
+
+**Test:** rank fusion order; the no-evidence path makes no model call; a made-up number is blocked; with Ollama off, ask returns passages; a changed chunk invalidates the cache.
+
+## 8.16 Learning signals: what is collected and what it is for
+
+**Achieves:** every piece of data gathered here feeds a visible result. If a signal feeds nothing, it is not collected.
+
+| Data | Comes from | Feeds | Shown as |
+| --- | --- | --- | --- |
+| Citations per chunk | Answers (LRN-2) | Hard parts | "Slides most cited in Chemistry" |
+| Not-enough-evidence questions | The evidence gate (LRN-3) | Missing material | "You asked about X four times; no file covers it" |
+| Topics asked vs. files opened | Queries and opens (LRN-5) | Dodged topics | "Asked about equilibrium 5 times, never opened the file that covers it" |
+| Repeated questions | Queries (LRN-4) | Confusion | "Asked this twice this week; it did not land" |
+| Got it / still lost | Rating (LRN-1) | Real outcome | Per-chunk and per-topic "still lost" rate |
+| Corrections | You (ASK-4, D-16) | Wrong paths, later training | Already logged by profile |
+| Dates in files | Rules (LRN-6) | Deadline risk | "Assignment due in 5 days; no activity in this folder for 9 days" |
+| Version families | Names and hashes (LRN-7) | Tidy-up proposals | "6 copies of the same report; newest is X" |
+| Heat by hour and day per folder | Watcher (LRN-8) | Peak windows | "Your Math folder is hottest 07:00 to 09:00" |
+
+**Rules.**
+1. An insight needs at least `insight_min_events` events behind it. Before that it says "not enough history yet" (LRN-9, D-27).
+2. Every insight shows its evidence and links to the files and slides it came from.
+3. Insights join the nag list through urgency (8.8); a dodged topic close to a deadline ranks high. Accepting, dismissing or snoozing an insight is counted (8.13).
+4. Only derived numbers and short chunks are stored (LRN-10).
+
+**Limit.** Citations and ratings measure what you asked and what helped, not whether you learned. Page-level reading behaviour (scroll reversals, time per page) needs a reader inside the viewer. That reader is planned after S2c and is not part of this version.
+
+**Test:** an insight with too few events is withheld; each table row produces its output on a fixture; a rating changes the chunk's "still lost" rate; dismissing an insight lowers its kind's weight.
+
 # 9. How the algorithms work together
 
 **When a file changes (the watching loop):**
@@ -773,7 +939,8 @@ file event
   -> node updated (hash, size, times, sensitive flag)
   -> heat added with batch factor (8.2)
   -> profile decides what may be read
-       allowed: chunk (8.4) -> loops refreshed (8.7) -> summary + vectors (8.4, if model up)
+       allowed: extract (8.14) -> chunk (8.4) -> keyword index -> loops refreshed (8.7)
+                -> vectors (queued) -> summary (lazy, 8.14)
        not allowed (sensitive): metadata only
   -> links updated (8.3: changed together, similar_to refresh)
   -> trace message to the viewer stream
@@ -782,11 +949,12 @@ file event
 **When you ask a question:**
 
 ```
-question -> retrieval + spreading (8.5) -> facts block by code (8.6)
+question -> route and hybrid retrieval (8.15) -> spreading (8.5) -> facts block by code (8.6)
         -> model words the answer from facts + context
         -> truth guard checks citations and numbers (8.6)
         -> answer with sources
         -> heat (search/open), links strengthened (8.3), habits counted (8.13)
+        -> citations counted, rating asked, gaps recorded (8.16)
 ```
 
 **Each day:**
@@ -857,7 +1025,7 @@ A score of 0.7 or more is proposed ("This looks like school work. Use the School
 
 ## 10.4 Downloads profile (second folder, v0)
 
-**Scope (v0):** names, sizes and dates. It never interprets content. It hashes the raw bytes of non-sensitive files only to find exact duplicates, and never opens a sensitive-named file.
+**Scope (v0):** names, sizes and dates. It never interprets content unless you switch reading on for that folder (D-20, 8.14). It hashes the raw bytes of non-sensitive files only to find exact duplicates, and never opens a sensitive-named file.
 
 **What it achieves:** shows what is in a messy folder and what is safe to tidy, with the space you would regain, computed by code.
 
@@ -875,14 +1043,14 @@ A score of 0.7 or more is proposed ("This looks like school work. Use the School
 | Sensitive (not read) | A count and your own list of names that look like IDs, receipts, statements |
 | Proposals | Each tidy-up as a pending suggestion with the space gained |
 
-**Readers allowed:** none. **Model sees:** counts and group names only, never sensitive file names.
+**Readers allowed:** none by default. With the per-folder switch on: PDF, PPTX, DOCX and XLSX under the size cap. **Model sees:** counts and group names only, never sensitive file names; with reading on, also the chunks of files you allowed.
 **Actions:** none in v1. The "hands" step (S8) will add approved moves.
 
 **Later refinements (not v0):** compare installers with the list of installed programs; route files to other places by name; read non-sensitive documents for better routing.
 
 ## 10.5 School profile
 
-**Scope:** Markdown study material. PDFs, past papers and scans come with the PDF reader.
+**Scope:** Markdown, PDF, PPTX, DOCX and XLSX study material (8.14). Scanned past papers need OCR and are not read.
 
 **What it achieves:** the honest map between your course outline and what you have actually written, plus the gaps and the exam countdown. It also feeds urgency (a topic that is weak and heavily weighted close to an exam rises in the nag list).
 
@@ -895,7 +1063,7 @@ A score of 0.7 or more is proposed ("This looks like school work. Use the School
 | Countdown | Days to each confirmed exam |
 | Grade range | Locked, with the message naming what is missing (weights and two timed attempts with marks) |
 
-**Readers allowed:** Markdown and text. **Model sees:** the topic names, coverage numbers computed by code, and your note chunks (only non-sensitive).
+**Readers allowed:** Markdown, text, PDF, PPTX, DOCX and XLSX. **Model sees:** the topic names, coverage numbers computed by code, and your note chunks (only non-sensitive).
 **First visible result:** Numerical methods mostly collected material; PPS Topic 9 with 22 of 27 headings empty.
 
 ## 10.6 Parked profiles
@@ -918,11 +1086,15 @@ Kept in the catalogue and not built until the three above work: Code, Photos, Mu
 | Model calls | HTTP to Ollama (`httpx`) | Local, replaceable |
 | Brain | Qwen3 4B (default); 8B tested later | Fits 16 GB; code does the numbers |
 | Embedder | `nomic-embed-text` | Already chosen |
+| Keyword index | SQLite FTS5 | Built in, instant, needs no model (D-21) |
+| Extractors | Standard library for PPTX, DOCX and XLSX (zip and XML); vendored `pypdf` for PDF | Few dependencies (D-24) |
 | Tests | pytest with a fake clock | Every formula in Part 8 |
 | Viewer | Static HTML and JavaScript served by the API; keeps whichever 3D library the current page uses | Thin client, data from the API only |
 | Obsidian plugin | TypeScript, Obsidian plugin API | Sends "opened" events |
 | Notifications | Chosen at the step that builds nagging, once the operating system is confirmed | Depends on Windows |
 | Autostart | A Windows startup entry or scheduled task (if Windows) | So the watcher runs without you starting it |
+
+**Built-code note (D-24):** the program as built uses only the standard library (`http.server`, `ctypes`). Where this table lists FastAPI, watchdog or pydantic, the built code and D-19 and D-24 win. Allowed additions: a vendored `pypdf` and an optional `numpy` (a pure-Python fallback is used without it).
 
 Exact package versions are pinned during S0 and S1 after checking what installs cleanly on your machine; I have not pinned them here because I cannot verify current versions from this document.
 
@@ -936,7 +1108,8 @@ symbiote/
                  chunker.py retrieve.py truth.py loops.py nag.py habits.py progress.py
     places/      registry.py resolve.py discover.py storage.py
     watch/       watcher.py batcher.py stability.py reconcile.py
-    readers/     markdown.py text.py
+    readers/     markdown.py text.py pdf.py pptx.py docx.py xlsx.py worker.py
+    index/       queue.py fts.py embed.py rate.py insights.py
     brain/       ollama.py prompts.py
     profiles/    base.py detect.py
                  generic/   profile.json shapes.json ...
@@ -960,19 +1133,21 @@ This follows the advice you pasted, with **one change**: the watcher, API and vi
 
 | # | Step | What it builds | You will see | Depends on |
 | --- | --- | --- | --- | --- |
-| 1 | **S0** Install and measure | Ollama, Qwen3 4B, `nomic-embed-text`; time one prompt and one embedding | Real speed and memory numbers; 8B tried once | none (parallel with 2 to 5) |
+| 1 | **S0** Install and measure | Ollama, Qwen3 4B, `nomic-embed-text`; time one prompt and one embedding; the four reader measurements in 12.4 | Real speed and memory numbers; 8B tried once | none (parallel with 2 to 5) |
 | 2 | **S1** Foundations | Repo, clock, config, schema and migrations, registry, place resolution, discovery, metadata scanner, Markdown reader, `symbiote` with no arguments | `symbiote` finds places, asks once, scans, shows counts | none |
 | 3 | **W1** Watcher, API, viewer shell | Event-driven watcher, event log, simple heat (create, edit, open), API, event stream, data-driven viewer | Change a file and see it in the viewer within seconds; switch places; add a folder without typing a path | 2 |
 | 4 | **P0** Profile framework | Loader, detection, confirm flow, Generic profile | Each place gets a proposed profile and asks you once | 3 |
 | 5 | **D0** Downloads v0 | The analyzers in 8.11, report, API route | Open Downloads and see the report | 4 |
 | 6 | **L1** Open loops | Rules in 8.7, `symbiote today`, loops panel | Your 3 overdue tasks and the question, each once | 4 |
 | 7 | **PL** Obsidian plugin | Sends `open` events | Opening a note raises its heat | 3 |
-| 8 | **S2** Summaries, vectors, ask | Chunker, summaries, embeddings, truth guard, `ask` | Answers with sources and "not enough evidence" | 1 and S0 |
-| 9 | **S3** Graph and spreading | `similar_to` links, activation, trace | Related notes surface; trace order correct | 8 |
+| 8a | **S2a** Readers and keyword search | Extractors, safety checks, queue, FTS5, `ask` over chunks (8.14) | Ask "pressure equilibrium" and get slide 7 of a lecture file, with no model; the feed shows "indexed 412 of 900" | 1 and S0 |
+| 8b | **S2b** Embeddings and hybrid | Chunk prefixes, batching, vectors, rank fusion, evidence gate (8.15) | Related passages found with no shared words; "not enough evidence" when nothing is close | 8a |
+| 8c | **S2c** Answer and learning signals | Prompt, streaming, truth guard, cache, sources first, rating, citation counts, gaps (8.15, 8.16) | A cited answer streams in while the brain lights its sources; a "got it / still lost" tap | 8b |
+| 9 | **S3** Graph and spreading | `similar_to` links, activation, trace | Related notes surface; trace order correct | 8c |
 | 10 | **S5** Update rules | Full heat, link strengthen, decay, archive, corrections, habits, tests | Heat and links follow use over days | 3, 9 |
 | 11 | **N1** Nagging | Urgency, daily list, escalation, snooze, notification, learned hours | A real notification at a sensible time | 6, 10 |
-| 12 | **SC** School profile | Outline, evidence, coverage, gaps, countdown | Honest coverage per course | 8, 6 |
-| 13 | **H1** Hygiene and Shape | 8.9 and 8.10 | Duplicate-folder report; a suggested layout for a long paragraph | 6, 8 |
+| 12 | **SC** School profile | Outline, evidence, coverage, gaps, countdown | Honest coverage per course | 8c, 6 |
+| 13 | **H1** Hygiene and Shape | 8.9 and 8.10 | Duplicate-folder report; a suggested layout for a long paragraph | 6, 8c |
 | 14 | **S7** Freeze formats | `docs/SPEC.md` | Another program can read the data | all above |
 | 15 | **S8** Hands with approval | Approved moves and renames | Any action waits for you | 14 |
 | later | Training | Corrections are already logged per profile; fine-tune on a free cloud GPU, approved folders only | | weeks of data |
@@ -1027,6 +1202,18 @@ This follows the advice you pasted, with **one change**: the watcher, API and vi
 3. Settings, not code, hold every number.
 4. The step is written into the progress log with what changed.
 
+## 12.4 Reader, search and learning steps in detail
+
+**S0 additions (measure before tuning anything):** (a) the 4B model's prompt-reading and writing speed in tokens per second; (b) embedding chunks per second at 768 and 256 dimensions, and recall at 5 at each; (c) `pypdf` pages per second; (d) the cosine score range on 30 real questions, to set `unknown_below`.
+
+**Targets (to be checked against the S0 numbers):** sources visible in under 1 s; first answer token under 10 s; full answer under 30 s (N-3); keyword search over 20,000 chunks under 50 ms; first index of about 100 student files in under 15 minutes in the background, resumable. If 30 s cannot be met, cut the context to 4 chunks first, then shorten the answer cap. Do not switch to 8B for speed.
+
+| Step | Tasks | Done when |
+| --- | --- | --- |
+| S2a | Migration 002; extractors for the four formats; subprocess and zip checks; `jobs` queue with idle and priority rules; FTS5; `ask` returns passages with locators; Downloads switch | Searching a phrase from a slide finds that slide with no model running; a zip bomb and a sensitive file are refused |
+| S2b | Chunk prefixes; batched embedding; float16 vectors; rank fusion; evidence gate; reuse by hash | Editing one slide re-embeds one chunk; a duplicate file adds no model call; an unrelated question returns "not enough evidence" |
+| S2c | Prompt and streaming; truth guard; cache; sources first; rating; citation counts; gaps; insights with minimum history | A cited answer streams after the sources appear; rating an answer changes the chunk's "still lost" rate; an insight with too little history is withheld |
+
 # 13. Risks and open items
 
 | Risk | What we do |
@@ -1038,6 +1225,12 @@ This follows the advice you pasted, with **one change**: the watcher, API and vi
 | A sensitive file escapes the name rules | Downloads v0 never reads content at all; elsewhere only Markdown and text in confirmed places are read; you can mark any file or folder as no-read |
 | Place memory inside a folder you tidy often | Central storage for such places |
 | Doing too much | Three profiles only; the viewer shell before any viewer polish |
+| The 4B model is too slow on this CPU | Measure first (S0), then 4 chunks, shorter answers, sources shown first |
+| Weak retrieval on spreadsheets | Rows written with their headers, keyword fusion, and figures computed by code |
+| PDF extraction is slow in pure Python | Queue it, cap pages, run in the background |
+| A wrong chunk gives a wrong answer | Every answer lists its sources; a correction weakens the wrong path |
+| Reading Downloads exposes private files | Off by default, per folder, sensitive names blocked |
+| Activity is mistaken for learning | The rating is the outcome signal; insights say what they measure and need minimum history |
 
 ## To confirm (none blocks S0 to W1)
 
@@ -1046,3 +1239,6 @@ This follows the advice you pasted, with **one change**: the watcher, API and vi
 3. **Install the Obsidian plugin?** Needed at PL.
 4. **Is 10 minutes right for a new file to stay red?** It is a setting.
 5. The 3D library is three.js (r128) and is kept; no answer needed.
+6. **Does the Dell have a dedicated graphics card?** Assumed no. Needed at S0 to set the budgets in 12.4.
+7. **Is `numpy` acceptable as an optional dependency?** Assumed yes, with a pure-Python fallback.
+8. **Switch on content reading in Downloads for your folder?** Off until you say so (D-20).

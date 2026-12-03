@@ -2,6 +2,19 @@
 
 Newest first. One entry per change set: what changed, why, how it was checked.
 
+## 2026-12-03: design v1.2 and requirements v0.3: readers, search, learning signals (no code changed)
+
+**Why:** the next step is to let Symbiote read small study and work files (PDF, PPTX, DOCX, XLSX) and to make sure the data it gathers feeds something visible.
+
+**Changed** (`docs/Design Document.md`, `docs/Requirements and Build Plan (v0.2).md`)
+- Design: new requirements RD-1 to RD-8, ASK-5 to ASK-8, LRN-1 to LRN-10 (3.7); decisions D-20 to D-27; sections 5.11, 5.12, 6.4b, 8.14, 8.15, 8.16, 12.4; settings; build step S2 split into S2a, S2b, S2c; risks and open items.
+- Requirements: FR-29 to FR-41, N-11 to N-13, journeys 6 and 7, schema 8.1a, settings, S2a to S2c, DD-12 to DD-17.
+- Amended: DL-1 (Downloads is read only when switched on, D-20), 2.3 and 10.4 and 10.5 (readers), 8.4 (lazy summaries), Part 11 (built code uses the standard library, D-24).
+
+**Checked:** documents only. Nothing measured yet. Every speed figure in 12.4 is a target for S0 to confirm.
+
+**Open:** Dell graphics card, `numpy` as an optional dependency, and whether to switch on Downloads reading.
+
 ## 2026-12-03: test fixes after the first Windows run (5 failed, 44 passed)
 
 **Result on Windows (Python 3.14.3):** 5 tests failed. All five were faults in the tests, not in Symbiote.

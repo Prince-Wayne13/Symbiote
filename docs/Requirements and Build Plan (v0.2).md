@@ -3,15 +3,17 @@
 *A free, offline AI you drop into any folder. It learns the place, shows its memory as a living 3D brain, and answers questions from that memory.*
 
 - **Project name:** Symbiote AI
-- **Document version:** 0.2 (updated 2 December 2026; the Design Document is now the full plan)
+- **Document version:** 0.3 (updated 3 December 2026; adds readers, search and learning signals; the Design Document is the full plan)
 - **Prepared by:** Prince Msowoya
-- **Date:** 2 December 2026
+- **Date:** 3 December 2026
 - **Built on:** Dell Latitude, 16 GB RAM
 - **Related:** Symbiote blueprint (the idea record), Symbiote AI project hub
 
 This is the plan to follow. It says what we build, why each step comes in that order, and what you will see working after each step. Part A is the requirements. Part B is the architecture with flow diagrams. Part C is the backend schema. Part D is the build plan. Part E is training. Part F holds the decisions, risks and open questions.
 
 > **Update, 2 December 2026 (version 0.2).** The full plan is now the **Design Document**, with the **What I want to see now** file for the first visible milestone. What changed here: the default model is Qwen3 4B (8B tested later); Downloads is the second folder; training starts on a free cloud GPU for approved folders only (never photos, finance or ID documents); the heat and link numbers are the ones the current page already uses; and the build order has changed. Added since v0.1: place profiles (Generic, Downloads, School), open loops and nagging, and a viewer that takes all its data from the local API. The 3D viewer step S3b is replaced by W1 in the Design Document.
+
+> **Update, 3 December 2026 (version 0.3).** Symbiote now reads PDF, PPTX, DOCX and XLSX files (small ones), searches them by keyword with no model and by meaning with the embedder, and shows sources before the answer. Summaries are written lazily. Each answer gets a one-tap "got it / still lost", and the data collected is tied to visible results (design 8.16). Downloads is read only when you switch it on for that folder. Details are in the Design Document, sections 3.7, 5.11, 5.12, 8.14 to 8.16 and 12.4. Added here: FR-29 to FR-41, N-11 to N-13, journeys 6 and 7, schema 8.1a, settings, steps S2a to S2c, DD-12 to DD-17.
 
 ## Key decisions at a glance
 
@@ -28,6 +30,9 @@ This is the plan to follow. It says what we build, why each step comes in that o
 | Learning your habits | Simple counts: what you search, open, edit and correct. No training needed for this. |
 | Training | Last (step S9). It starts on a free cloud GPU (Colab or Kaggle). Only folders you approve are uploaded, never photos, finance or ID documents. Until then, corrections are only logged with their profile. |
 | How we build | One step at a time. Each step ends with something you can see working and a test that proves it. |
+| Readers | PDF, PPTX, DOCX and XLSX under a size cap, in a time-limited subprocess. No OCR. Downloads is read only when switched on per folder. |
+| Search | Keyword search (SQLite FTS5) first, then fused with vector search. Sources appear before the answer. |
+| Learning signals | Citations per slide or page, questions with no answer, topics asked about but never opened, deadlines in files, and a one-tap rating. Nothing is collected that does not feed a visible result. |
 
 # Part A: Requirements
 
@@ -48,6 +53,8 @@ The memory is also the picture. What you see in the 3D brain is what is stored i
 - Answers to questions about the folder, with the notes it used listed.
 - An event log so nothing is lost and memory can be rebuilt.
 - A trace stream for the 3D viewer.
+- Readers for PDF, PPTX, DOCX and XLSX files under a size cap, with keyword and vector search over them.
+- Learning signals tied to visible results: hard slides, missing material, dodged topics, deadline risk, and a one-tap rating on each answer.
 - Command line only.
 
 ### Later (planned, not version 1)
@@ -56,7 +63,7 @@ The memory is also the picture. What you see in the 3D brain is what is stored i
 - The full viewer with overlay windows (history, memory log, profile, note inspector).
 - Training: the model learns from your corrections.
 - Cloud places (Google Drive, GitHub) through adapters.
-- More readers: PDF, code, spreadsheets, images.
+- More readers: code, images, scanned documents (OCR), old Office formats, books. A reader inside the viewer for page-level behaviour.
 
 ### Out of scope
 
@@ -81,8 +88,8 @@ Priority: must (version 1), should (version 1 if time allows), later.
 | --- | --- | --- |
 | FR-1 | Placing it in a folder creates `_symbiote/` with `config.json`, `memory.db`, `events.jsonl`, `map.md`. | must |
 | FR-2 | A scan walks the whole folder and records name, type, size and dates of every file. Hidden folders and `_symbiote/` are skipped. | must |
-| FR-3 | Readers turn files into text. Version 1 has a generic reader and a markdown reader (links, tags, front matter). | must |
-| FR-4 | The brain writes a short summary of every note. | must |
+| FR-3 | Readers turn files into text. Version 1 has a generic reader, a markdown reader (links, tags, front matter), and readers for PDF, PPTX, DOCX and XLSX (FR-29). | must |
+| FR-4 | The brain writes a short summary of every hot, cited or clicked note (lazy, FR-33). Other notes show an outline made by code. | must |
 | FR-5 | Every summary becomes a vector. The embedding model name is stored with it. | must |
 | FR-6 | Links are built: `lives_in`, `links_to` (written links), `similar_to` (closest vectors), `used_with` (learned). | must |
 | FR-7 | A readable `map.md` says what it found in the place. | must |
@@ -107,6 +114,19 @@ Priority: must (version 1), should (version 1 if time allows), later.
 | FR-26 | The viewer has overlay windows: ask and answer, history with replay, memory log, profile, note inspector. All can be minimised. | later |
 | FR-27 | Training examples are exported from corrections and approved answers. | later |
 | FR-28 | A tuned model replaces the old one only if it beats it on the fixed test set. | later |
+| FR-29 | PDF, PPTX, DOCX and XLSX files under the size cap are turned into chunks with a locator (page, slide, sheet and rows, or section). | must |
+| FR-30 | Extraction runs in a time-limited subprocess. Zip files are checked for size, ratio and entries. Macro files are never read. Scanned, protected, oversized and failed files are recorded with the reason. | must |
+| FR-31 | A file is keyword-searchable (FTS5) as soon as its text is extracted, with no model running. | must |
+| FR-32 | Retrieval combines keyword and vector search, boosted by heat. If nothing is close it says so and calls no model. | must |
+| FR-33 | Summaries are lazy. Indexing runs in the background, only when idle, below normal priority, in heat order, and resumes after a stop. | should |
+| FR-34 | The sources of an answer are shown before the answer is finished. With no model running, ask still returns the matching passages. | must |
+| FR-35 | Unchanged files reuse their work: same file hash reuses chunks and vectors; an edit re-embeds only the changed chunks. | must |
+| FR-36 | Content reading in Downloads is off until switched on per folder. Sensitive names are never read. | must |
+| FR-37 | Every answer has a one-tap rating, "got it" or "still lost", stored with the chunks it cited. | should |
+| FR-38 | Citations of each slide, page, sheet or section are counted. A question with no evidence is recorded as missing material. | must |
+| FR-39 | Topics asked about but never opened, and repeated questions, are listed as insights. | should |
+| FR-40 | Dates found in files are proposed as facts with their source line, and compared with activity in the folder to show deadline risk. | should |
+| FR-41 | No insight is shown from fewer than the minimum number of events. Every insight shows its evidence. | must |
 
 ## 5. Non-functional requirements
 
@@ -122,6 +142,9 @@ Priority: must (version 1), should (version 1 if time allows), later.
 | N-8 | The update rules have automated tests. |
 | N-9 | One change at a time, checked on a fixed test set the model never trains on. |
 | N-10 | Switching the embedding model rebuilds all vectors. The model name is stored so this is detected. |
+| N-11 | Sources appear in under 1 second of a question, and the full answer in under 30 seconds (S0 measures both). |
+| N-12 | Indexing never slows the person's work: it runs only when idle and at below-normal priority. |
+| N-13 | Only derived numbers and short chunks are stored. Never keystrokes, screenshots or audio. |
 
 ## 6. User journeys
 
@@ -218,9 +241,43 @@ Backend needs at each step:
 
 Requirements covered: FR-17
 
+### Journey 6: Ask about a lecture file
+
+Who: Owner
+
+1. Type "what did the lecture say about pressure and equilibrium?"
+2. The matching slides appear and the brain lights their files.
+3. The answer streams in, citing file and slide.
+4. Tap "got it" or "still lost".
+
+Backend needs at each step:
+
+- Route the question. Search by keyword and by vector, fuse the results, boost by heat. If nothing is close, say so with no model call.
+- Send the retrieved chunks to the viewer at once.
+- Build a small prompt (4 to 6 chunks), stream the answer, run the truth guard.
+- Store the rating with the cited chunks and count each citation.
+
+Requirements covered: FR-31, FR-32, FR-34, FR-37, FR-38
+
+### Journey 7: See what it has learned
+
+Who: Owner
+
+1. Open the insights panel after a week of use.
+2. See hard slides, missing material, dodged topics and deadline risk, each with its evidence.
+3. Accept, snooze or dismiss an insight.
+
+Backend needs at each step:
+
+- Withhold any insight with fewer than the minimum events and say "not enough history yet".
+- Show the files and slides behind each insight.
+- Count accept, snooze and dismiss so the next insight changes.
+
+Requirements covered: FR-38 to FR-41
+
 ## Out of scope
 
-Editing or moving files. The open internet. Several people sharing one memory. Reading PDFs, code, spreadsheets and images (later readers).
+Editing or moving files. The open internet. Several people sharing one memory. Reading code, images, scanned files, old Office formats and books (later readers).
 
 ## Open questions
 
@@ -229,6 +286,9 @@ Editing or moving files. The open internet. Several people sharing one memory. R
 - Second folder: decided. Downloads, using names, sizes and dates only.
 - How will Obsidian opens be tracked? The watcher sees saves, not reads. A small Obsidian plugin may be needed later.
 - Which teacher model for the online phase?
+- Dell: if there is no dedicated graphics card, S0 sets the answer-time budgets for the reader steps.
+- Is `numpy` acceptable as an optional dependency (a pure-Python fallback is used without it)?
+- Switch on content reading in Downloads for your folder? It stays off until you say so.
 
 ## Done check
 
@@ -433,6 +493,23 @@ Indexes: `edges(src)`, `edges(dst)`, `nodes(state)`, `nodes(path)`, `events(time
 
 Changes from the blueprint: nodes gain `content_hash`, the three counts, `heat`, `heat_time` and `state`. Edges gain `created` and `state`. New tables: `meta`, `queries`, `query_hits`, `corrections`, `prefs`.
 
+### 8.1a Added in version 0.3 (migration 002)
+
+| Table | Change |
+| --- | --- |
+| nodes | Add `extract_status` (`ok`, `partial`, `no_text`, `too_big`, `protected`, `failed`, `skipped`), `extract_reason`, `page_count`, `extracted_hash` |
+| chunks | Add `loc_kind` (`line`, `page`, `slide`, `section`, `sheet`), `loc_start`, `loc_end`, `prefix`. The vector becomes float16 with a `dim` column. |
+| meta | Add `embed_dim` |
+| chunks\_fts (new) | FTS5 over chunk text and heading path |
+| jobs (new) | id, node\_id, stage, priority, state, attempts, error, updated |
+| answer\_cache (new) | key, answer, sources (JSON), time |
+| feedback (new) | id, query\_id, time, rating (`got_it` or `still_lost`), chunk\_ids (JSON) |
+| chunk\_stats (new) | chunk\_id, cited, got\_it, still\_lost, last\_cited |
+| gaps (new) | id, query\_id, time, terms (JSON), repeats, state |
+| insights (new) | id, kind, subject, evidence (JSON), created, shown, outcome |
+
+Dates found in files are stored as proposed facts with their source line. New event types: `extract`, `index`, `rate`. The event log stays the master record.
+
 ### 8.2 Settings in `config.json`
 
 | Setting | Starting value | Used for |
@@ -454,6 +531,18 @@ Changes from the blueprint: nodes gain `content_hash`, the three counts, `heat`,
 | seen\_weight / open\_sequence\_weight | 0.2 / 0.3 | Retrieved together, opened in sequence |
 | debounce\_seconds | 2 | How long the watcher waits to group a burst |
 | delay\_base\_ms / delay\_cold\_ms | 120 / 1100 | Display delay hint for cold notes |
+| read\_downloads | false | Per folder; content reading in Downloads |
+| max\_read\_mb / max\_pages | 20 / 120 | Larger files are indexed in part and marked partial |
+| max\_zip\_expand\_mb / max\_zip\_ratio / max\_zip\_entries | 200 / 100 / 5000 | Zip-bomb limits |
+| extract\_timeout\_s | 20 | Per file |
+| chunk\_words / chunk\_min\_words | 300 / 40 | Chunk size; smaller chunks merge |
+| embed\_dim / embed\_batch | 256 (set in S0) / 16 | Vector size and texts per call |
+| index\_idle\_only / battery\_min | true / 30 | Index only when idle and above this battery percentage |
+| summary\_mode | lazy | `lazy` or `all` |
+| retrieve\_k / rrf\_k | 6 / 60 | Chunks kept, and rank-fusion constant |
+| ctx\_tokens / answer\_max\_tokens / think | 4096 / 250 / false | Prompt window, answer cap, thinking mode |
+| insight\_min\_events | 20 | Events needed before an insight is shown |
+| dodged\_min\_asks | 3 | Asks about a topic with no open, to count as dodged |
 
 These are starting guesses. Step S5 tunes them on the test set.
 
@@ -505,7 +594,7 @@ Each step says what we do, why it comes now, what you will see working after it,
 
 ### S0: Install and measure
 
-- **What we do:** Install Ollama. Pull `qwen3:4b` and `nomic-embed-text`. Run one prompt and one embedding. Write down the time and memory used. Try `qwen3:8b` once and record whether the extra time is worth it.
+- **What we do:** Install Ollama. Pull `qwen3:4b` and `nomic-embed-text`. Run one prompt and one embedding. Write down the time and memory used. Also measure: the 4B model's prompt and answer speed in tokens per second, embedding chunks per second at 768 and 256 dimensions with recall at 5 at each, PDF pages per second, and the cosine score range on 30 real questions (this sets the do-not-know line). Try `qwen3:8b` once and record whether the extra time is worth it.
 - **Why now:** The whole plan depends on how fast this laptop is. We start on the 4B model and test 8B later as an upgrade.
 - **After this step:** You can talk to the model in a window, and you have real numbers for your laptop. This works because Ollama runs the model locally and offers it on port 11434, which every later step uses.
 - **Test:** An answer in under 30 seconds and under 10 GB of memory with the 4B model. (N-2, N-3)
@@ -517,12 +606,26 @@ Each step says what we do, why it comes now, what you will see working after it,
 - **After this step:** `symbiote place` on the vault fills `memory.db` with every note, its folder links and its written links, and `map.md` lists what was found. It works with no model at all, so it is fast and easy to test.
 - **Test:** Note count equals file count. Written-link count matches the prototype’s 692 for the Wayne vault. (FR-1 to FR-3, FR-6, FR-7)
 
-### S2: Summaries, vectors and answers
+### S2a: Readers and keyword search
 
-- **What we do:** The brain writes a summary per note. The embedder makes vectors. `ask` does a plain vector search and answers from the best notes.
-- **Why now:** It gives the first useful behaviour (it answers) before any graph exists, and a baseline score to beat later.
-- **After this step:** You ask about the folder and get an answer with its sources. It works because a summary and its vector let the question be compared to every note by closeness.
-- **Test:** Ten questions in `eval/testset.jsonl` with known answers. Record the baseline score. It must say it does not know when nothing is close. (FR-4, FR-5, FR-8, FR-11)
+- **What we do:** Extractors for PDF, PPTX, DOCX and XLSX in a time-limited subprocess with zip checks; the job queue (idle only, heat order, resumable); chunks with locators; an FTS5 keyword index; `ask` returns matching passages. Downloads is read only when switched on.
+- **Why now:** It gives a first useful search over real study files with no model, so it is fast and easy to test.
+- **After this step:** Search a phrase from a slide and get that slide. The feed shows "indexed 412 of 900".
+- **Test:** Each extractor on a fixture; a zip bomb and a sensitive file are refused; Downloads is not read until switched on. (FR-29 to FR-31, FR-33, FR-36)
+
+### S2b: Embeddings and hybrid search
+
+- **What we do:** Chunk prefixes, batched embedding, float16 vectors, rank fusion of keyword and vector results, the do-not-know line, and reuse by hash.
+- **Why now:** Meaning-based search finds passages that share no words with the question.
+- **After this step:** Related passages appear with no shared words. An unrelated question returns "not enough evidence" with no model call.
+- **Test:** Editing one slide re-embeds one chunk; a duplicate file adds no model call; rank fusion order. (FR-32, FR-35)
+
+### S2c: Answers and learning signals
+
+- **What we do:** The prompt and streaming; the truth guard; the cache; sources shown first; the "got it / still lost" rating; citation counts; recorded gaps; insights that wait for minimum history.
+- **Why now:** This is the first behaviour that answers, and the first data that feeds a visible result. It also gives a baseline score to beat later.
+- **After this step:** You ask about a lecture file and the sources light up before the answer streams in. After a week of use the insights panel shows hard slides and missing material.
+- **Test:** Ten questions in `eval/testset.jsonl` with known answers; record the baseline score. It must say it does not know when nothing is close. A made-up number is blocked. An insight with too little history is withheld. A rating changes the chunk's "still lost" rate. (FR-4, FR-5, FR-8, FR-11, FR-34, FR-37 to FR-41)
 
 ### S3: Graph and spreading activation
 
@@ -614,6 +717,12 @@ The test set has right answers, so the model cannot learn only to please you.
 | DD-09 | Big batches add little heat | Bulk syncs would otherwise make everything look important |
 | DD-10 | Archive links, never delete | A forgotten link can come back, and nothing is silently lost |
 | DD-11 | Training last | It needs real corrections and a solid base |
+| DD-12 | Keyword search comes before embeddings | Instant, free, works with no model |
+| DD-13 | Summaries are lazy | A 4B model cannot summarise a whole folder in reasonable time |
+| DD-14 | Downloads content reading is opt-in per folder | Attachments land there, but trust comes first |
+| DD-15 | Extraction runs in a time-limited subprocess with zip checks | One bad file must not stop the daemon |
+| DD-16 | The one-tap rating is the learning-outcome signal | Activity is not learning; this is the cheapest honest measure |
+| DD-17 | No insight without minimum history and its evidence | Early patterns from a few events mislead |
 
 ## Risks
 
@@ -624,5 +733,7 @@ The test set has right answers, so the model cannot learn only to please you.
 | Answers are too slow on this laptop | Measure in S0 with the 4B model. If it is still too slow, shorten the prompts (code already does the numbers) before changing model. |
 | Private data in logs | Filter before anything leaves the laptop |
 | Doing too much at once | Finish S1 to S6 before any training or extra windows |
+| Spreadsheets retrieve badly | Rows written with their headers, keyword fusion, figures computed by code |
+| Activity is mistaken for learning | The rating is the outcome signal; insights say what they measure |
 
 Open questions are listed in Part A.
