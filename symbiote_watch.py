@@ -52,7 +52,7 @@ DEFAULTS = {
     # readers (profile decides who may read)
     'readable_extensions': ['.md', '.markdown', '.txt'], 'max_read_kb': 2048,
     # loops (8.7)
-    'use_notifications': True, 'reconcile_seconds': 600, 'notify_selftest_seconds': 4,
+    'use_notifications': True, 'reconcile_seconds': 600, 'notify_selftest_seconds': 6,
     'watch_opens': True, 'opens_poll_seconds': 2, 'opens_min_gap_seconds': 20,
     'loop_markers': ['TODO', 'FIXME', 'XXX', 'ask', 'to check', 'check', '???'], 'loops_shown': 20,
     # downloads (8.11)
@@ -877,7 +877,7 @@ class Place:
         return {'id': secrets.token_hex(4), 't': Clock.now(), 'kind': kind, 'head': head, 'detail': detail, 'why': why}
 
     def set_status(self, phase, message, done=0, total=0):
-        self.status = {'phase': phase, 'done': done, 'total': total, 'message': message}
+        self.status = {'phase': phase, 'done': done, 'total': total, 'message': message, 'detect': dict(self.detect)}
         self.emit('status', self.status)
 
     # ── display helpers
@@ -1242,10 +1242,16 @@ class Place:
             try:
                 n.start()
                 mp = os.path.join(self.path, marker)
-                with open(mp, 'w') as f:
-                    f.write('x')
                 try:
-                    if not seen.wait(cfg.get('notify_selftest_seconds', 4)):
+                    # Touch the marker again every half second until Windows reports it. If the watcher
+                    # thread was slow to start, the first write can happen before Windows is listening.
+                    end = time.time() + cfg.get('notify_selftest_seconds', 6)
+                    while not seen.is_set():
+                        with open(mp, 'a') as f:
+                            f.write('x')
+                        if seen.wait(min(0.5, max(0.0, end - time.time()))) or time.time() >= end:
+                            break
+                    if not seen.is_set():
                         reason = 'start-up test failed: no notification arrived'
                 finally:  # keep the marker until its event arrives, then always remove it
                     try:
@@ -1262,6 +1268,7 @@ class Place:
         head = 'Detecting changes: notifications' if n else 'Detecting changes: polling'
         detail = 'Windows tells Symbiote when something changes; a full rescan runs every %d min as a safety net.' % (cfg['reconcile_seconds'] // 60) if n else reason
         self.emit('feed', {'lines': [self.feed('INFO', head, detail)]})
+        self.set_status(self.status['phase'], self.status['message'], self.status['done'], self.status['total'])
 
     def notify_failed(self, why):
         if self.stop.is_set():
@@ -1269,6 +1276,7 @@ class Place:
         self.notifier = None
         self.detect = {'mode': 'polling', 'reason': 'notifications stopped: ' + why}
         self.emit('feed', {'lines': [self.feed('WARN', 'Detecting changes: back to polling', why)]})
+        self.set_status(self.status['phase'], self.status['message'], self.status['done'], self.status['total'])
         self.wake.set()
 
     def wait_offline(self):
@@ -1702,6 +1710,7 @@ class WinNotifier:
     def __init__(self, path, on_event, on_fail):
         self.path, self.on_event, self.on_fail = path, on_event, on_fail
         self.closing, self.thread, self.handle, self.k = False, None, None, None
+        self.armed = threading.Event()
 
     @staticmethod
     def supported(path):
@@ -1734,6 +1743,10 @@ class WinNotifier:
         self.handle = h
         self.thread = threading.Thread(target=self._loop, name='notify', daemon=True)
         self.thread.start()
+        # Windows only queues changes once the first ReadDirectoryChangesW call is made, so give the
+        # thread a moment to get there. The start-up test below also retries, in case this is not enough.
+        self.armed.wait(1.0)
+        time.sleep(0.05)
 
     def _loop(self):
         import ctypes
@@ -1742,6 +1755,7 @@ class WinNotifier:
         buf = ctypes.create_string_buffer(256 * 1024)
         ret = wintypes.DWORD(0)
         while not self.closing:
+            self.armed.set()
             ok = k.ReadDirectoryChangesW(h, buf, len(buf), True, self.FILTER, ctypes.byref(ret), None, None)
             if self.closing:
                 return
@@ -2338,7 +2352,9 @@ def main(argv):
         print('running on %s' % viewer_url(s) if s else 'not running. Start it with: python symbiote_watch.py')
         if s:
             for p in api_call(s, '/api/places')['places']:
-                print('  %s  [%s]  %s' % (p['name'], p['profile'], p['status']['message']))
+                dt = p.get('detect') or {}
+                mode = dt.get('mode', '?') + (' (%s)' % dt['reason'] if dt.get('reason') else '')
+                print('  %s  [%s]  %s  |  detecting changes: %s' % (p['name'], p['profile'], p['status']['message'], mode))
         return
     if cmd == 'stop':
         s = daemon_alive()

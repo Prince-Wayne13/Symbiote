@@ -108,3 +108,49 @@ def test_mid_run_failure_switches_to_polling(home, monkeypatch):
         assert wait(lambda: 'Fresh note.md' in pl.mem.nodes)
     finally:
         pl.shutdown()
+
+
+class LateNotifier(FakeNotifier):
+    """Like Windows when the watcher thread is slow: changes made before it starts listening are never reported."""
+    def start(self):
+        self.mt = None
+        threading.Thread(target=self._late, daemon=True).start()
+
+    def _late(self):
+        time.sleep(1.2)  # the first marker write happens in this gap and is lost
+        snap = lambda: {n: os.stat(os.path.join(self.path, n)).st_mtime_ns for n in os.listdir(self.path)}
+        self.mt = snap()
+        while not self.closing:
+            cur = snap()
+            for n, m in cur.items():
+                if self.mt.get(n) != m:
+                    self.on_event(n)
+            self.mt = cur
+            time.sleep(0.02)
+
+
+def test_selftest_survives_a_slow_watcher_start(home, monkeypatch):
+    """Downloads on Windows fell back to polling because the test file was written before Windows was listening."""
+    monkeypatch.setattr(sw, 'WinNotifier', LateNotifier)
+    root, pl = mk(home)
+    pl.start()
+    try:
+        assert wait(lambda: pl.detect['reason'] != 'not started yet', 12)
+        assert pl.detect == {'mode': 'notifications', 'reason': None}
+        assert not [n for n in os.listdir(root) if n.startswith('.symbiote-selftest-')]  # marker cleaned up
+    finally:
+        pl.shutdown()
+
+
+def test_status_carries_the_detection_mode(home, monkeypatch):
+    """The page and `status` read the mode from the place status, so it is visible even if the start-up line was missed."""
+    monkeypatch.setattr(sw, 'WinNotifier', FakeNotifier)
+    root, pl = mk(home)
+    pl.start()
+    try:
+        assert wait(lambda: pl.public()['status'].get('detect', {}).get('mode') == 'notifications')
+        pl.notify_failed('Windows reported error 5')
+        st = pl.public()['status']['detect']
+        assert st['mode'] == 'polling' and 'error 5' in st['reason']
+    finally:
+        pl.shutdown()
