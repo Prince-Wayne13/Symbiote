@@ -1,6 +1,8 @@
 # Symbiote work log
 
 Newest first. One entry per change set: what changed, why, how it was checked.
+!!!!!!!!
+python s0_measure.py --no-pull --model qwen3:4b-instruct-2507-q4_K_M --words 600 this is the script of the model that worked
 
 ## 2026-12-03: design v1.3 and requirements v0.4: profile brain and mascot (no code changed)
 
