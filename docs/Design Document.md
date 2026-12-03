@@ -1,0 +1,1013 @@
+# Symbiote AI: Design Document
+
+*A free, offline AI that lives in your folders, learns how you work in each one, and helps: it reminds you, advises you, and shows its memory honestly.*
+
+- **Document:** Design (scope, requirements, architecture, schema, algorithms, profiles, build plan)
+- **Version:** 1.1 draft, 2 December 2026 (heat and link numbers now taken from the current page; the look and feel lives in the companion file)
+- **Owner:** Prince Msowoya
+- **Status:** design only, no new code yet
+- **Builds on:** "Requirements, Architecture, Schema and Build Plan" (now v0.2, updated to match), and the merged "Personal Intelligence and Profiles" v0.4. This document is the plan. Where the others differ, this one wins.
+- **Companion file:** "What I want to see now" (the acceptance scenarios for the first visible milestone)
+
+## How to read this
+
+| Part | Contents |
+| --- | --- |
+| 1 to 4 | Purpose, scope, requirements, decisions |
+| 5 | Architecture: parts, places, watcher, API, viewer, privacy |
+| 6 and 7 | Schema and settings |
+| 8 and 9 | Every algorithm in depth, and how they work together |
+| 10 | Profiles: Generic (open loops), Downloads, School |
+| 11 | Tech stack and repository layout |
+| 12 | Build plan with the first steps spelled out |
+| 13 | Risks and open items |
+
+## Where the numbers come from
+
+- **This document is the plan.** There was no separate updated plan: the changes you pasted (4B model by default, Downloads as the second folder, training on a free cloud GPU for approved folders only, the new heat behaviour) are written into this document and into the v0.2 update of the original plan.
+- **Heat and link numbers** are taken from the page you already use, `symbiote-brain.html`, which I have now read. You have seen them work, so the server will compute exactly these and the page will only draw what the server sends. See 8.2, 8.3 and Part 7.
+- **The page's look and feel** (glass agent windows, colours, red for new files, zoom and focus) is specified in the companion file "What I want to see now", Part 2, and is part of step W1.
+
+---
+
+# 1. Purpose and vision
+
+Symbiote is a personal AI that you place on any folder. It reads the folder, keeps a living memory of it, notices when it changes, and uses that memory to help you: answer questions about it, remind you about what you left hanging, tell you how the folder should be arranged, and show you honestly what it has learned.
+
+Four ideas hold the design together:
+
+1. **Universal core, specific profiles.** The core never knows what a "course" or a "movie" is. A folder is recognised as a kind of place, and a profile for that kind supplies the specific meaning and algorithms.
+2. **It learns you from counts, not magic.** What you open, edit, finish, accept, snooze and ignore are counted and shape what it does next.
+3. **Truth over fluency.** Code computes every number. The model only words the result. Every claim shows its source. With no data, it says so.
+4. **It watches by itself.** You should not type a folder path to make it work. It finds places, asks once, and then follows them.
+
+# 2. Scope
+
+## 2.1 In version 1
+
+| Area | What v1 delivers |
+| --- | --- |
+| Places | Automatic discovery and one-click confirmation; drop-in (the program placed in a folder watches that folder); a folder picker in the viewer; many places at once |
+| Watcher | One background process, event-driven, batching, crash-safe, covering all confirmed places |
+| Memory | Notes and files, summaries, vectors, links, heat that follows real time, history |
+| Open loops | Overdue tasks, undated tasks, questions, promises and empty sections, found by plain rules |
+| Nagging | A short daily list with escalation, snooze, and learning from what you act on |
+| Downloads profile | Analysis from names, sizes and dates; content is never interpreted (raw bytes of non-sensitive files are hashed only to find exact duplicates); proposals, never actions |
+| School profile | Outline coverage, how deep your own notes go, empty sections, exam countdown |
+| Hygiene and Shape | Duplicate folders and clutter as proposals; a clearer layout for a long paragraph as a suggestion file (your note is never edited) |
+| Ask | Questions answered from memory with sources and a "not enough evidence" answer |
+| API and viewer | A local API; a viewer that is entirely data-driven and switches between places |
+| Habits and progress | Counts of what you do, and a progress report that also shows where it was wrong |
+
+## 2.2 Committed profiles
+
+Exactly three, in this order: **Generic** (open loops, nagging, hygiene), **Downloads**, **School**. Everything else in the catalogue is parked until these three work (Part 10.6).
+
+## 2.3 Out of version 1
+
+- Any action that changes your files (moves, renames, deletes). Proposals only until the "hands" step.
+- A grade range (held until you have past papers with marks).
+- Model training (only the logging for it).
+- Reading photos, music, PDFs by content, finance and ID documents.
+- The mascot and any extra viewer polish.
+- More than one person using one memory; the open internet.
+
+# 3. Requirements
+
+Priority: **M** must, **S** should, **L** later.
+
+## 3.1 Places and discovery
+
+| ID | Requirement | P |
+| --- | --- | --- |
+| PL-1 | `symbiote` with no arguments starts everything and opens the viewer. No folder path is needed. | M |
+| PL-2 | Place resolution order: explicit path, then the folder the program sits in (drop-in), then the current folder, then the saved places. | M |
+| PL-3 | On first run it suggests candidate places (standard folders, Obsidian vaults, git repositories). Nothing is watched until you confirm. | M |
+| PL-4 | The viewer has "Add folder" with a server-side folder browser, so no path is ever typed. | M |
+| PL-5 | A place can be paused or removed without touching its files. | M |
+| PL-6 | System folders (AppData, Windows, Program Files) are never offered. | M |
+| PL-7 | Each place stores its memory either inside (`<place>/_symbiote/`) or centrally; Downloads and system-adjacent folders default to central. | M |
+
+## 3.2 Watcher
+
+| ID | Requirement | P |
+| --- | --- | --- |
+| WT-1 | Event-driven (operating system notifications), not a repeating full scan. | M |
+| WT-2 | A burst of changes becomes one batch (default wait 2 s). | M |
+| WT-3 | Files still being written (partial downloads, temp files) are ignored until stable. | M |
+| WT-4 | Create, change, delete and rename are all detected; a rename keeps the note's history. | M |
+| WT-5 | Every event is written to the log before memory changes; on restart the log and the folder are reconciled, so nothing is lost. | M |
+| WT-6 | It handles all file types, not only `.md`. Content is read only where the profile allows. | M |
+| WT-7 | Source of a change (push, edit, download, sync) is recorded when it can be told, and "unknown" when it cannot. | S |
+
+## 3.3 Memory, heat and ask
+
+| ID | Requirement | P |
+| --- | --- | --- |
+| MEM-1 | Every note has a summary, a vector (with the model name) and links. | M |
+| MEM-2 | Heat follows the real clock at all times. A note untouched for a year reads as cold. | M |
+| MEM-3 | One search lights a note faintly but never puts it in working memory; about four opens or two edits do. | M |
+| MEM-4 | A big batch adds little heat per file. | M |
+| MEM-5 | Links strengthen with use, decay with time, archive below a line, and can return. | M |
+| ASK-1 | Answers come with the notes and lines used. | M |
+| ASK-2 | Every figure in an answer must appear in the facts given to the model; otherwise it is blocked. | M |
+| ASK-3 | If nothing is close enough, or there is no data for advice, it says what is missing. | M |
+| ASK-4 | A correction weakens the wrong path and strengthens the right one. | S |
+
+## 3.4 Loops, nagging and profiles
+
+| ID | Requirement | P |
+| --- | --- | --- |
+| LOOP-1 | Open loops are found by plain rules (not by the model): tasks, dates, questions, promises, empty sections. | M |
+| LOOP-2 | Identical loops in duplicate copies of a note are shown once, with where else they appear. | M |
+| NAG-1 | A daily list of at most 5, ranked by urgency. | M |
+| NAG-2 | Ignored items escalate, then offer to plan a time slot. | M |
+| NAG-3 | Snooze and done are one action. | M |
+| NAG-4 | It learns when you act and which loop types you ignore. | S |
+| HYG-1 | Duplicate folders, near-identical files, stuck items, naming drift and orphans are reported as proposals with reasons. | S |
+| SHP-1 | A long or deeply indented block gets a suggested layout in `suggestions/`; the original is never edited; accept and reject are learned. | S |
+| DL-1 | The Downloads profile uses names, sizes and dates. It never interprets content: no text extraction, no model. Raw bytes of non-sensitive files may be hashed, only to find exact duplicates. | M |
+| DL-2 | Files with sensitive names are counted and listed to you. They are never opened (size and dates only), never sent to the model, never exported. | M |
+| DL-3 | Every proposed action is stored as a proposal; none is executed in v1. | M |
+| SCH-1 | Outline notes are parsed into topics; your notes are matched to topics. | M |
+| SCH-2 | Collected material is told apart from your own notes, with reasons shown, and you can override. | M |
+| SCH-3 | No grade estimate without topic weights and at least two timed attempts with marks. | M |
+
+## 3.5 API, viewer and privacy
+
+| ID | Requirement | P |
+| --- | --- | --- |
+| API-1 | A local API on 127.0.0.1 only, protected by a session token. | M |
+| API-2 | The API streams events live and serves the current graph with heat computed at request time. | M |
+| VW-1 | The viewer contains no baked-in data, folder paths or thresholds. Everything comes from the API. | M |
+| VW-2 | The viewer switches between places and shows the profile report of the selected place. | M |
+| VW-3 | It shows clear empty, loading and "daemon not running" states. | M |
+| PRIV-1 | Nothing leaves the laptop. Training exports (later) are opt-in per folder and never include photos, finance or ID documents. | M |
+| PRIV-2 | Version 1 writes only inside `_symbiote/` or the central store. | M |
+
+## 3.6 Non-functional
+
+| ID | Requirement |
+| --- | --- |
+| N-1 | Fully offline after setup. |
+| N-2 | Model plus memory plus program under about 10 GB on a 16 GB laptop. |
+| N-3 | Default model is Qwen3 4B. Answer time target under 30 s; the 8B model is tested later as an upgrade. |
+| N-4 | A first scan of about 400 notes finishes in under 30 minutes and can be stopped and resumed. A metadata-only scan (Downloads) of 5,000 files finishes in under 1 minute. |
+| N-5 | Plain formats: SQLite and JSON lines. |
+| N-6 | Every rate and threshold is a setting, never hard-coded. |
+| N-7 | One clock abstraction. Tests can set the time. |
+| N-8 | Every formula in Part 8 has an automated test. |
+
+# 4. Decisions
+
+| ID | Decision | Reason |
+| --- | --- | --- |
+| D-1 | Memory lives outside the model | Models change; memory must survive |
+| D-2 | One database per place, plus a small global registry | The place stays portable; places are listed centrally |
+| D-3 | SQLite in WAL mode, not a graph database | Built in, readable from other languages, enough for tens of thousands of items |
+| D-4 | Brute-force vector search first | Thousands of vectors need nothing special |
+| D-5 | Qwen3 4B default, 8B tested later | Fits 16 GB and is faster; code computes the numbers so a small model is enough |
+| D-6 | Code computes, the model words | Truth and testability |
+| D-7 | Rules before models for finding dates, tasks and sections | Predictable, testable, no hallucination |
+| D-8 | Read-only in v1 | Trust first; actions come with approval |
+| D-9 | Heat uses the real clock | The old frozen clock stopped cooling; one clock abstraction prevents a repeat |
+| D-10 | Place discovery is suggested, never automatic | You stay in control of what is watched |
+| D-11 | Three profiles only, until they work | Avoids a wish list |
+| D-12 | Downloads is the second folder, replacing the "messy downloads or repo" question | Metadata-only and very visible |
+| D-13 | Obsidian plugin moved early | Saves are not use; opens are the real signal |
+| D-14 | Training starts on a free cloud GPU, approved folders only, never photos, finance or ID documents | Privacy and hardware |
+| D-15 | Grade range held | No honest estimate without past papers and marks |
+| D-16 | Corrections are logged with their profile from day one | Training data later |
+| D-17 | Heat and link numbers are the ones the current page already uses; the server computes them and the page only draws | You have seen them work, so nothing changes visibly when the server takes over |
+| D-18 | New files are red until indexed and linked (at least 10 minutes); purple means heat only | One colour, one meaning |
+
+# 5. Architecture
+
+## 5.1 The parts
+
+| Part | Job |
+| --- | --- |
+| **Daemon** | One background process: runs the watcher for every confirmed place, runs jobs, serves the API |
+| **Registry** | Global database of places, settings and discovery candidates |
+| **Place memory** | Per-place database and files (schema in Part 6) |
+| **Watcher** | Operating-system file events per place, batching, stability checks |
+| **Readers** | Turn a file into text and facts; the profile decides which readers run |
+| **Profiles** | Detect kind of place, extract entities, run analysis, give advice, supply layouts |
+| **Brain** | Qwen3 4B in Ollama: summaries and wording only |
+| **Embedder** | `nomic-embed-text` in Ollama |
+| **Scheduler** | Daily jobs: decay sweep, loop refresh, nag list, journal |
+| **API** | Local HTTP: reads, a live event stream, and a few user actions |
+| **Viewer** | Static page, data from the API only |
+| **CLI** | `symbiote` commands for the same actions |
+| **Obsidian plugin** | Sends "opened" events (small, built early) |
+
+The rule from v0.1 stands: the memory and log belong to the core. The viewer, CLI and plugin only ask the API or send events.
+
+## 5.2 Process model
+
+```
+ symbiote (CLI)  ->  starts or contacts the daemon
+ daemon:
+    watcher threads (one observer per place)
+    job runner (summaries, embeddings, analysis)    <- uses Ollama
+    scheduler (daily jobs)
+    API server on 127.0.0.1:<port>  ->  serves viewer + /api/...
+ Obsidian plugin ->  POST /api/p/<id>/open
+```
+
+A single daemon avoids many scripts each with its own state. If the daemon is not running, the CLI starts it; the viewer shows a "not running" state with the one command to start it.
+
+## 5.3 Place resolution and discovery
+
+**Resolution order** (first that applies):
+
+1. An explicit path (`symbiote place D:\Study`).
+2. **Drop-in:** the program sits in a folder, so that folder is the place. This is the original "drop it into any folder" idea.
+3. The current folder, when run from a terminal inside it.
+4. The saved places in the registry.
+
+**Discovery** runs on first start and from "Find places" in the viewer. It proposes candidates only:
+
+| Candidate | How found |
+| --- | --- |
+| Standard folders | Downloads, Documents, Desktop, Pictures, Videos, Music (the operating system's known-folder locations) |
+| Obsidian vaults | Folders containing `.obsidian`, searched to a limited depth under your home folder |
+| Code repositories | Folders containing `.git`, same depth limit |
+
+Excluded always: AppData, Windows, Program Files and similar. Each candidate shows the reason it was suggested and buttons **Watch** and **Skip**. Skips are remembered. Candidates are not watched until confirmed (PL-3, D-10).
+
+**Add folder** in the viewer opens a folder browser served by the API (it lists directories on the laptop, limited to your home and drives, bound to localhost). This is how you add a folder without typing a path.
+
+**Storage location per place:** `inside` puts `_symbiote/` in the folder (right for vaults and repos, and it moves with the folder). `central` stores the same files under the user's app-data directory, keyed by place id (right for Downloads, so nothing is added to a folder you clear out often). Both use the same layout, and PRIV-2 holds for both.
+
+## 5.4 The watcher
+
+### What the current `symbiote_watch.py` does
+
+It takes one folder path on the command line, scans the whole folder every second with `os.walk`, and watches only `.md` files. It writes events next to the script, labels a change a "push" if the git HEAD moved, and serves the HTML from its own directory. It handles one place, polls the whole tree each second, and cannot see any file type except Markdown.
+
+### What the new watcher does
+
+| Concern | New design |
+| --- | --- |
+| Detection | `watchdog` observers (event-driven). A slow reconcile scan (default every 10 minutes) catches anything missed, and runs at start to catch changes made while off. |
+| Places | One observer per confirmed place, from the registry. No command-line path. |
+| File types | All types are recorded (name, kind, size, times). Content is read only when the place's profile allows it. |
+| Batching | Events collect for `debounce_seconds` (2); a quiet period closes the batch. The wait does not block other places. |
+| Partial files | A file whose size is still changing, or with a partial name (`.crdownload`, `.part`, `.tmp`, `~$`), is held until stable for 2 checks. |
+| Renames | Native move events, plus a hash match for rename-by-copy, so a note keeps its history. |
+| Ignored | Hidden folders, `_symbiote`, `node_modules`, `.git` internals, temp files. The list is a setting. |
+| Source | `push` when a git HEAD changed in the batch, `sync` when more than 50 files changed in 5 seconds, `download` in a download place, else `edit`; `unknown` when unsure. |
+| Order of work | Append to the log, then update memory (WT-5). On start, replay unapplied log entries, then reconcile with the folder. |
+| Event size | Events carry paths and metadata; link extraction and reading happen in the job runner, not the watcher. |
+
+## 5.5 Data flows
+
+**Placing a folder (once):** confirm place, create memory, walk the folder recording metadata, run the profile detector, readers produce text for allowed files, jobs write summaries and vectors, links are built, a report is written. Metadata is visible immediately; summaries arrive later as jobs finish.
+
+**Watching (always):** event, batch, log, memory update, heat added, loop refresh for changed text, trace message to the stream.
+
+**Asking:** embed the question, start notes from vector search, spread activation, collect facts, the model words an answer, the answer is checked (sources exist, every number is in the facts), memory updates with what was used.
+
+**Daily:** decay sweep (links archive or revive), loop refresh, urgency recompute, nag list for today, progress snapshot, journal note.
+
+## 5.6 The local API
+
+All under `http://127.0.0.1:<port>`; every request carries the session token; `p` is the place id.
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /api/health` | Daemon status, versions, model reachable or not |
+| `GET /api/config` | Thresholds and colour rules the viewer must use |
+| `GET /api/places` | Places with status, profile, counts |
+| `GET /api/discover` | Candidate places and reasons |
+| `POST /api/places` | Confirm a candidate or add a folder |
+| `PATCH /api/places/{p}` | Pause, resume, change storage, remove |
+| `GET /api/browse?path=` | Folder browser for Add folder |
+| `GET /api/p/{p}/graph` | Nodes, links, heat computed now |
+| `GET /api/p/{p}/stream` | Server-sent events: batches, heat changes, new links, jobs |
+| `GET /api/p/{p}/report` | The profile's report (Downloads, School) |
+| `GET /api/p/{p}/loops` | Open loops with urgency |
+| `POST /api/p/{p}/loops/{id}` | Done, snooze |
+| `POST /api/p/{p}/ask` | Ask a question |
+| `POST /api/p/{p}/open` | "Note opened" (from the plugin or the viewer) |
+| `POST /api/p/{p}/correct` | A correction |
+| `GET /api/p/{p}/progress` | Progress report |
+
+## 5.7 Event types
+
+Existing: `node_created`, `node_changed`, `node_removed`, `node_renamed`, `summary_written`, `link_formed`, `link_archived`, `link_revived`, `query_asked`, `answer_given`, `node_opened`, `correction_made`, `rules_changed`. New: `place_added`, `place_paused`, `profile_proposed`, `profile_confirmed`, `fact_proposed`, `fact_confirmed`, `loop_found`, `loop_closed`, `nudge_sent`, `nudge_outcome`, `suggestion_made`, `suggestion_outcome`, `analysis_run`.
+
+## 5.8 The viewer contract
+
+The viewer is a thin client. It must:
+
+1. Contain **no data, no folder paths and no thresholds**. On load it calls `/api/config`, `/api/places`, then the selected place's graph and report.
+2. Colour and size every note from the `score` and `state` fields the server sends, using the colour rules in `/api/config`. Change a setting and the picture changes with no edit to the page.
+3. Keep a place switcher and an Add folder control.
+4. Update live from the event stream, with no full reload.
+5. Show the selected profile's report panel (for Downloads: kinds, age, duplicates, biggest, installers; for School: coverage and empty sections), plus the open-loops panel.
+6. Show honest states: no places yet, scanning (with progress), daemon not running, model not reachable, and "not enough evidence".
+7. Present its explanations in minimisable glass windows (Agent, Memory, Report, Loops, Ask, Tools) whose text is built from computed facts, each line with a source.
+8. Show a new file as a red dot until it is indexed and linked (at least `new_file_red_minutes`); purple is used for heat only.
+9. Let any dot be reached: zoom toward the cursor, pan, focus, go to a note by name, and group far dots into clusters that open as you zoom.
+10. Serve its own three.js file, so the page works offline.
+
+The brain drawing is kept as it is. The surrounding look and feel is specified in the companion file, Part 2, and belongs to step W1.
+
+### 5.8.1 What the current page does (read from `symbiote-brain.html`)
+
+| Fact | Consequence for the design |
+| --- | --- |
+| About 50 KB of data (notes, written links, git history) is embedded in the page as one constant, and the search suggestions are typed in. | Replaced by the API; suggestions come from the place's hottest notes and most-searched words. |
+| New events arrive by the page fetching `events.jsonl` from the folder it is served from, every 1.5 seconds, and it keeps only `.md` files. | Replaced by the event stream (5.6); all file types are shown. |
+| Your searches and opens are kept in the browser's own storage. | They become `open` and search events on the server, so they survive a change of browser or device. |
+| Heat, link strength and decay are computed in the page. | The server computes them (8.2, 8.3); the page draws `score` and `state`. |
+| The clock follows real time (the old freeze is already fixed in this page). | Kept; the server uses the same single clock (8.1). |
+| Caps: starting notes plus 300 new ones, 7,000 links, 600 light bolts. | Replaced by drawing limits in settings plus clusters (Part 7). |
+| The camera moves only along one line (distance 90 to 700), cannot pan, and a click picks within 18 pixels. | Replaced by the navigation in the companion file, 2.5. |
+
+## 5.9 Privacy and safety boundaries
+
+| Boundary | Rule |
+| --- | --- |
+| Network | The API binds to 127.0.0.1 only; a session token is required; cross-origin requests are rejected. |
+| Writes | Only inside `_symbiote/` or the central store (PRIV-2). |
+| Path safety | Every path in an API call is resolved and must sit inside a registered place. |
+| Sensitive names | Files matching sensitive patterns (ID, passport, licence, receipt, invoice, statement, bank, tax, and similar, a setting) are marked `sensitive`. They are never opened or read, never put in a model prompt (the model gets only counts), never in logs shared outward, never in any export. |
+| Training exports | Off by default, per folder, and never for photos, finance or ID documents (D-14). |
+| Model prompts | Built only from data the profile marks as shareable. |
+
+## 5.10 Failure handling
+
+| Failure | Behaviour |
+| --- | --- |
+| Daemon crashes mid-update | On restart, replay the log from the last applied event, then reconcile with the folder. |
+| Ollama not running | Metadata, heat, loops and Downloads reports keep working; summaries and ask wait, and the viewer says why. |
+| Folder disappears (drive removed) | Place marked offline; nothing is deleted from memory; resumes when it returns. |
+| Huge batch | Batch factor limits heat; jobs queue with a cap on parallel model work. |
+| Unreadable file | Recorded with the reason; skipped by readers; shown in the report. |
+
+---
+
+# 6. Schema
+
+## 6.1 Storage layout
+
+**Global registry** (one per user, in the app-data directory):
+
+```
+symbiote/
+  registry.db          places, settings, discovery candidates
+  places/<place-id>/   central-storage places only (same layout as below)
+  logs/                daemon log
+```
+
+**Per place** (inside `<place>/_symbiote/` or `places/<place-id>/`):
+
+```
+config.json        settings that override the defaults (Part 7)
+memory.db          SQLite (WAL): notes, chunks, links, heat, loops, history
+events.jsonl       append-only log, the master record
+corrections.jsonl  your fixes, tagged with the profile
+report.md          the profile's latest report, readable in Obsidian
+map.md             what it found here
+journal/           daily notes of what it learned
+suggestions/       proposals (restructuring, tidy-up), never applied automatically
+versions/          snapshots of settings for rollback
+```
+
+The log is the master. `memory.db` can be rebuilt by replaying `events.jsonl`.
+
+## 6.2 Registry tables
+
+| Table | Columns | Meaning |
+| --- | --- | --- |
+| `places` | id, path, storage (`inside` or `central`), db_path, profile, profile_status, status (`active`, `paused`, `offline`), added, last_seen | Every place Symbiote knows |
+| `candidates` | path, reason, kind, state (`new`, `skipped`, `accepted`), time | Discovery suggestions |
+| `settings` | key, value | Global settings (port, model names, quiet hours) |
+
+## 6.3 Place tables (core)
+
+**meta:** key, value. Keys: `schema_version`, `embedding_model`, `brain_model`, `created`, `place_id`.
+
+**nodes** (every file and folder)
+
+| Column | Type | Meaning |
+| --- | --- | --- |
+| id | INTEGER PK | Item number |
+| kind | TEXT | `file` or `folder` |
+| name, ext | TEXT | Display name, lower-case extension |
+| path | TEXT unique | Path inside the place |
+| parent_id | INTEGER | Containing folder |
+| group_kind | TEXT | `document`, `image`, `video`, `audio`, `archive`, `installer`, `code`, `data`, `partial`, `other` |
+| content_hash | TEXT | Hash for files that are read or compared |
+| size_bytes, file_mtime, file_ctime | INTEGER, REAL | From the file system |
+| sensitive | INTEGER | 1 if a sensitive-name rule matched |
+| sensitive_reason | TEXT | Which rule (never the content) |
+| evidence_class | TEXT | `own_notes`, `collected` or `unknown` (School profile writes it) |
+| summary, summary_hash | TEXT | Short summary and the content hash it was written from |
+| embedding_model, vector | TEXT, BLOB | Model name and 32-bit float vector |
+| created, last_used | REAL | First seen, last open, edit or search |
+| edit_count, open_count, search_count | INTEGER | Counts |
+| heat, heat_time | REAL | Heat as stored and when (current heat is computed on read) |
+| state | TEXT | `active` or `removed` |
+
+**chunks** (parts of a note, so claims can cite lines)
+
+| Column | Meaning |
+| --- | --- |
+| id, node_id, ord | Chunk number, owning note, order |
+| heading_path | The headings above it, as text |
+| start_line, end_line | Line range in the file |
+| word_count | Size |
+| text_hash | Detects change |
+| vector, embedding_model | Vector and model name |
+
+**edges:** src, dst, kind (`lives_in`, `links_to`, `similar_to`, `used_with`), weight (0 to 1), created, last_used, state (`active` or `archived`). Primary key (src, dst, kind).
+
+**events:** id, time, type, detail (JSON), batch, source (`watcher`, `user`, `system`, `plugin`).
+
+**queries:** id, time, text, answer, best_similarity, known. **query_hits:** query_id, node_id, rank, activation, fired. **corrections:** id, time, query_id, wrong_node_id, right_node_id, note, profile.
+
+**habits:** key, window, count, updated. Keys look like `open:hour:14`, `nag:done:overdue_task`, `suggest:accepted:cause_chain`.
+
+## 6.4 Place tables (profile support, still core)
+
+| Table | Columns | Purpose |
+| --- | --- | --- |
+| `profiles` | path, profile, score, reasons (JSON), status (`proposed`, `confirmed`, `rejected`) | Which profile applies to which folder |
+| `entities` | id, kind, name, node_id, attrs (JSON), source_node_id, source_line | Typed things a profile finds |
+| `facts` | id, entity_id, key, value, source_node_id, source_line, status (`proposed`, `confirmed`, `rejected`) | Claims about the place, proposed then confirmed |
+| `evidence` | id, entity_id, node_id, type, strength, time | Why an entity scores what it does |
+| `loops` | id, node_id, line, text, kind (`task`, `question`, `promise`, `gap`, `todo`), due, start, priority, created, state (`open`, `done`, `snoozed`, `dismissed`), snoozed_until, dedupe_key, also_in (JSON), confidence | Open loops |
+| `nudges` | id, loop_id, time, level (0 to 3), channel, outcome (`done`, `snoozed`, `ignored`, `pending`) | What was sent and what happened |
+| `suggestions` | id, kind, target_node_id, text, sources (JSON), time, outcome (`pending`, `accepted`, `rejected`) | Proposals, never actions |
+| `progress` | date, metric, value | Daily snapshots for the progress report |
+
+Profile-only tables are created by the profile and named `p_<profile>_...`:
+
+| Table | Columns |
+| --- | --- |
+| `p_downloads_runs` | id, time, files, bytes, summary (JSON) |
+| `p_downloads_findings` | run_id, kind (`duplicate`, `partial`, `installer`, `archive_twin`, `stale`, `big`, `sensitive`), node_ids (JSON), bytes, detail (JSON) |
+| `p_school_topics` | id, entity_id, outline_node_id, title, level, weight, parent_id |
+| `p_school_assessments` | id, course_entity_id, kind (`past_paper`, `test`, `final`), date, marks_got, marks_total, time_limit_min |
+
+**Indexes:** nodes(path), nodes(state), nodes(group_kind), edges(src), edges(dst), events(time), events(batch), chunks(node_id), loops(state, due), nudges(loop_id), query_hits(query_id).
+
+## 6.5 Rebuild and migration
+
+- Schema version is in `meta`; migrations are numbered scripts that run in order and never drop data.
+- Rebuild: delete `memory.db`, replay `events.jsonl`, re-run jobs for summaries and vectors. Vectors store the embedding model; if it changes, all vectors are rebuilt.
+
+# 7. Settings
+
+All are in `config.json` with these defaults. Every one can be changed without editing code.
+
+| Group | Setting | Default | Meaning |
+| --- | --- | --- | --- |
+| Heat | heat_decay_tau_days | 14 | Heat fades as e^(-days / 14); half-life about 9.7 days |
+| | heat_open | 0.6 | Added by an open |
+| | heat_search_top3 / heat_search_other | 0.5, 0.3, 0.2 / 0.05 | Added to the top three results of a search, and to the rest |
+| | heat_create_factor | 0.5 | A new file adds this share of one edit's heat |
+| | batch_cap / batch_exponent / batch_numerator | 1.2 / 0.9 / 2 | Heat of an edit: min(cap, numerator / files^exponent) |
+| | score_k | 3 | score = 1 - e^(-heat / 3) |
+| | scored_score / hot_score | 0.12 / 0.5 | Lit line (heat 0.38), and working-memory line (heat 2.08) |
+| Links | strengthen_rate | 0.1 | Used together |
+| | link_decay_tau_days | 30 | Links fade as e^(-days / 30); half-life about 21 days. Folder links do not decay. |
+| | written_link_start / folder_link_weight | 0.6 / 0.5 | Starting strength |
+| | archive_below / revive_above | 0.12 / 0.2 | A link switches off below the first and back on above the second |
+| | wrong_link_factor / right_link_boost | 0.5 / 0.2 | Corrections |
+| Retrieval | start_notes | 5 | Seeds from the vector search |
+| | unknown_below | 0.35 | Below this, say not enough evidence |
+| | spread_hops / spread_fanout | 3 / 4 | How far and wide activation goes |
+| | fire_threshold / hot_discount | 0.42 / 0.22 | Signal needed, easier for hot notes |
+| | similar_count / similar_min | 3 / 0.6 | `similar_to` links per note |
+| | seen_weight / co_change_weight / open_sequence_weight | 0.2 / 0.25 / 0.3 | New `used_with` weights |
+| Watcher | debounce_seconds | 2 | Batch quiet period |
+| | stable_checks | 2 | Checks before a growing file counts |
+| | reconcile_minutes | 10 | Safety scan interval |
+| | sync_burst_files | 50 | Files in 5 s that count as a sync |
+| | ignore_patterns | list | Hidden, `_symbiote`, `node_modules`, temp |
+| Loops | promise_min_confidence | 0.6 | Below this, a promise is not nagged |
+| | urgency_weights | see 8.9 | Overdue, priority, profile boost, age |
+| Nagging | nag_max_per_day | 5 | List length |
+| | nag_escalate_after | 2 | Ignores before the next level |
+| | nag_default_hours | 09:00, 14:00, 19:00 | Until it has learned |
+| | nag_learn_min_samples | 10 | Actions before hours are learned |
+| | quiet_hours | 22:00 to 07:00 | No nudges |
+| Downloads | stale_days | 90 | "Untouched" |
+| | big_file_mb | 500 | Highlight threshold |
+| | partial_old_hours | 24 | A partial file this old is a leftover |
+| | sensitive_patterns | list | Name rules (Part 5.9) |
+| School | match_min | 0.55 | Chunk to topic closeness |
+| | depth_levels_words | 80 | Own-notes words for "deep" |
+| | evidence_scores | collected 0.15, own_notes 0.35, recall 0.55, practice 0.80, timed 1.00 | Priors |
+| | readiness_decay_per_day | 0.97 | Fading since last evidence |
+| Shape | shape_min_words | 120 | Block length that triggers advice |
+| Viewer | new_file_red_minutes | 10 | Minimum time a new file stays red |
+| | delay_base_ms / delay_cold_ms | 120 / 1100 | Display delay hint: hot notes recall at once, cold ones later (display only) |
+| | max_dots_drawn / max_links_drawn / max_bolts | 3000 / 7000 / 600 | Drawing limits; beyond them far dots group into clusters |
+
+# 8. Algorithms
+
+Each entry says what it achieves, what goes in and out, the steps, and how it is tested.
+
+## 8.1 Clock
+
+**Achieves:** one source of "now", so nothing can freeze.
+**Steps:** every component calls `clock.now()`, which returns the wall-clock time. Tests replace it with a fake clock they can move forward.
+**Test:** set heat 1.0, move the clock forward 365 days, read: below 0.001.
+
+## 8.2 Heat
+
+**Achieves:** a measure of how alive a note is for you right now. Heat rises when you use a note and fades when you do not. These are the numbers the current page already uses.
+
+**Stored:** `heat` and `heat_time`. **Read:** `heat_now = heat × e^(−days since heat_time ÷ 14)` (half-life about 9.7 days).
+**Score:** `score = 1 − e^(−heat_now ÷ 3)`. **Lit** above 0.12 (heat above about 0.38). **Working memory** above 0.5 (heat above about 2.08).
+**On an event:** first bring heat to now, then add the event's amount, then store with `heat_time = now`.
+
+| Event | Heat added | Notes |
+| --- | --- | --- |
+| open | 0.6 | From the plugin or the viewer; the real signal |
+| edit (save) | w | w is the batch weight below, at most 1.2 |
+| create | 0.5 × w | A new item |
+| search hit | 0.5, 0.3, 0.2 for the top three results, 0.05 for others | A result appearing is a weak signal |
+
+**Batch weight:** `w = min(1.2, 2 ÷ files^0.9)`, where files is the number of files in the batch. 1 file: 1.2. 5 files: 0.47. 20 files: 0.13. 400 files: 0.01. A bulk sync or a pushed patch therefore does not make everything important.
+
+**What this gives (within a day unless stated):**
+
+| You do | Score | Result |
+| --- | --- | --- |
+| 1 search, top result | 0.15 | Lit, faint |
+| 1 search, second result | 0.10 | Fading, not lit |
+| 1 open | 0.18 | Lit |
+| 1 edit | 0.33 | Lit |
+| 3 opens | 0.45 | Lit |
+| 4 opens | 0.55 | Working memory |
+| 2 edits | 0.55 | Working memory |
+| 4 opens, one a day for 4 days | 0.51 | Still just in working memory |
+| An edit inside a 20-file batch | 0.04 | Fading |
+| Any of the above, untouched for 1 year | 0.00 | Cold |
+
+**Tests:** each row above; the one-year row with the fake clock; batch weight values.
+
+## 8.3 Links: strengthen, decay, archive, correct
+
+**Achieves:** relationships that follow your use. Notes used together become closely linked; neglected links fade but are never lost.
+
+- **Strengthen:** when two notes are used together, `w = w + 0.1 × (1 − w)`.
+- **Decay:** `w_now = w × e^(−days since last use ÷ 30)`. A link unused for about 21 days is at half strength. Folder (`lives_in`) links do not decay.
+- **Archive and revive:** below 0.12, state becomes `archived` (shown dim, never deleted). If used again and back above 0.2, it becomes `active`.
+- **Starting strengths:** written link 0.6, folder link 0.5.
+- **New `used_with`:** changed together 0.25, retrieved together 0.2, opened in sequence 0.3 (from `open` events within a short window).
+- **Correct:** wrong link `w × 0.5`; right link `w + 0.2 × (1 − w)`, created if missing.
+
+**Test:** one unit test per formula, with the worked examples from the settings.
+
+## 8.4 Chunking and summaries
+
+**Achieves:** pieces small enough for a 4B model, and line ranges for citing sources.
+
+1. **Chunk** Markdown by headings (a chunk is a heading and its body, up to about 400 words; longer bodies split on paragraph breaks). Non-Markdown text splits on blank lines.
+2. Each chunk stores its `heading_path`, line range and a hash.
+3. **Summarise** each note from its heading outline plus the first lines of its biggest chunks (not the whole note), so the 4B model gets a bounded prompt. Long notes are summarised per chunk, then the chunk summaries are combined once.
+4. Store `summary_hash`. A summary is rewritten only when the content hash changes.
+5. Vectors: embed the summary (node level) and each chunk (chunk level).
+
+**Test:** a changed line re-embeds only the chunk it is in; an unchanged file triggers no model call.
+
+## 8.5 Retrieval and spreading activation
+
+**Achieves:** finds notes related to a question even when the question does not mention them.
+
+1. Embed the question. Compare with node vectors (brute force). Take the top 5 `active` notes as seeds with their similarity.
+2. If the best similarity is below 0.35, stop: "not enough evidence".
+3. **Spread:** each seed starts with activation equal to its similarity. A signal sent to a neighbour is `activation × weight`. A note fires when the signals it received add up to at least `0.42 − 0.22 × score` (hot notes need less). At most 3 hops and the 4 strongest active links per note.
+4. Collect fired notes ranked by activation. Take the best chunks of the top few (by chunk similarity) as the context.
+5. Every step emits a trace message (`seed`, `spread`, `fire`, `die`, `commit`).
+
+**Test:** the trace order is correct; on the test set, spreading scores at least as well as plain vector search.
+
+## 8.6 The truth guard
+
+**Achieves:** answers that cannot invent figures or sources.
+
+1. **Facts block.** For any answer that includes numbers (counts, dates, percentages), code builds a facts block first (for example, "overdue tasks: 3; Romberg: 52 days; source note and line"). The model receives only the facts block and the context chunks.
+2. **Citation check.** The answer must cite chunk or note ids from the context. Any citation not in the context is removed and the answer is flagged.
+3. **Number guard.** Every number in the answer text is extracted and must occur in the facts block or the context. If one does not, the answer is regenerated once with the instruction to use only the given figures; if it still fails, the figure is replaced with "[not in the data]" and the answer is flagged.
+4. **No-evidence path.** If the profile cannot compute the thing asked (for example a grade with no marks), code returns a "not enough evidence" result that names the missing data, and the model words only that.
+5. **Sensitive filter.** Facts and context never include items marked sensitive. For those, only counts appear.
+
+**Test:** a prompt that tempts the model to invent a figure is blocked; a missing-data question returns the missing-data message.
+
+## 8.7 The open-loop finder (plain rules)
+
+**Achieves:** collects everything you left hanging, with no model involved, so it is predictable and testable.
+
+Rules per line of text, with the line number kept:
+
+| Rule | Matches | Becomes |
+| --- | --- | --- |
+| Checkbox | `- [ ] text` (open) | `task` |
+| Done | `- [x] text` | ignored (counted as closed) |
+| Task dates | `📅` due, `🛫` start, `⏳` scheduled, `➕` created, `✅` done, `🔼 🔽 ⏫` priority, `🔁` repeat, each followed by `YYYY-MM-DD` | fills due, start, priority |
+| Marker | `TODO`, `FIXME`, `XXX`, `???`, `ask <name>`, `to check`, `check ` at line start | `question` or `todo` |
+| Promise | phrases such as "I should", "I need to", "I will", "next I will", "must" in your own notes | `promise`, confidence 0.3 to 0.6, not nagged below the setting |
+| Gap | a heading with no body and no sub-headings | `gap` (a parent heading with children is not a gap) |
+
+**Duplicates:** loops get `dedupe_key = hash(normalised text + due)`. If the same loop appears in several notes (for example two copies of a course folder), one loop is kept and the others go in `also_in`.
+**Refresh:** only changed notes are re-parsed. A loop whose line is gone, or turned `[x]`, becomes `done` with the time it was seen closed.
+
+**Test on your vault:** finds Romberg (52 days overdue), the two PPS items (32 days), and "Third taylor polynomial???" once each, not twice.
+
+## 8.8 Urgency and the nag list
+
+**Achieves:** a short list of what to look at today, in a sensible order, that gets better with your behaviour.
+
+**Urgency (0 to 1), starting weights, tuned later:**
+
+```
+urgency = 0.45 × overdue + 0.20 × priority + 0.20 × profile_boost + 0.15 × age
+overdue = min(days overdue, 30) ÷ 30        (0 if not yet due; small ramp as the date nears)
+priority = 1 for ⏫, 0.6 for 🔼, 0.3 normal, 0.1 for 🔽
+profile_boost = supplied by the profile (School: exam closeness × topic weight)
+age = min(days since created, 60) ÷ 60
+```
+
+**Daily list:** the top `nag_max_per_day` open loops by urgency, skipping snoozed ones and low-confidence promises.
+
+**Escalation:** each time an item is shown and ignored, its level rises: 0 plain note, 1 reminder, 2 firm, 3 "plan it": offers a concrete 20-minute slot instead of repeating. Done or snooze resets it.
+
+**Learning when to nag:** a histogram of `done` actions by hour per loop kind (in `habits`). After `nag_learn_min_samples` actions it schedules that kind at the hours you act most; before that it uses the default hours. Loop kinds with near-zero done rate over 20 nudges are quietened and reported in the weekly progress.
+
+**Delivery:** a desktop notification from the daemon, plus the `today` list in the viewer. The notification method is chosen once the operating system is confirmed.
+
+**Test:** ranking order on a fixed set; escalation levels; quiet hours; the learned hour moves after 10 recorded actions.
+
+## 8.9 Hygiene and structure advice (Generic profile)
+
+**Achieves:** tells you how the place should be arranged, from evidence about the place.
+
+| Check | Method | Proposal |
+| --- | --- | --- |
+| Duplicate folders | Compare folder pairs by name similarity and the overlap of file hashes | "Num and 05 Numerical methods share 6 of 6 files. Keep the numbered one?" |
+| Near-identical files | Same hash, or same normalised name | List with sizes |
+| Stuck items | Files in an inbox-like folder older than 14 days | Propose a target from your README rules |
+| Naming drift | Mixed patterns (all caps, a date inside a title, "Untitled") | Propose one pattern from the majority |
+| Orphans | Notes with no links | List |
+| Missing outline | A folder of study notes with no outline note | Ask |
+
+Proposals go to `suggestions/` and the `suggestions` table. A later step turns an approved proposal into an action.
+
+**Behavioural advice** (where you actually look, what you open together) needs `open` events. It stays off until the plugin has provided enough of them (default: 200 opens).
+
+## 8.10 Shape: restructuring long paragraphs
+
+**Achieves:** helps you present a long block of thought in a clearer form, learning the layouts you prefer.
+
+1. **Detect:** a block over `shape_min_words` words, or an indented chain more than 4 levels deep.
+2. **Classify the idea** by rules first: a chain of "so", "hence", "causes", "therefore", "leads to" is a cause chain; "vs", "whereas", "compared with" is a comparison; numbered or "first, then" is a procedure; "is defined as" is a definition; numbers and units with a result is a worked example. The 4B model decides only when rules disagree.
+3. **Propose a layout** for that type: cause chain as one line per step with arrows; comparison as a small table; procedure as numbered steps; definition as one sentence plus "typical question". The layout set comes from the profile and from layouts you accepted.
+4. **Use only your own words.** The proposal rearranges and shortens what you wrote; it adds no new facts. Each line points to the source line.
+5. **Output** goes to `suggestions/<note>.md`. The original is untouched. Accepting or rejecting is logged and shifts which layout is offered first for that kind of idea.
+
+**Test:** a fixed paragraph (the induction-motor torque note) produces a chain with every line mapped to a source line and no added facts.
+
+## 8.11 Downloads analysis (names, sizes, dates only)
+
+**Achieves:** a clear picture of a messy folder and a list of safe proposals, without interpreting any file's content.
+
+Inputs are name, extension, size and times. The only time bytes are read is to hash non-sensitive files when looking for exact duplicates; sensitive-named files are never opened. Steps:
+
+| Analyzer | Method |
+| --- | --- |
+| Kind | Extension to `group_kind` using a settings map |
+| Age | Buckets by modified time: under 7 days, under 30, under 90, older. (Last-opened time is not used: it is unreliable on many systems.) |
+| Exact duplicates | Group by size; for groups with more than one file, compare a hash of the first 64 KB, then a full hash for the remaining candidates |
+| Copy-pattern duplicates | Names like `file (1).pdf`, `file - Copy.pdf`, `file(2).pdf` grouped with `file.pdf` |
+| Partial leftovers | `.crdownload`, `.part`, `.tmp`, `.download` older than 24 h |
+| Installers | `.exe`, `.msi`, `.pkg`, `.dmg`, `.apk` older than 30 days (a proxy for "probably installed"; an installed-program check is a later refinement) |
+| Archive twins | A `.zip` whose name matches a sibling folder; the archive's file list (metadata only) is compared with the folder's names |
+| Biggest | Top 20 by size, with the cumulative share of space |
+| Sensitive | Name rules flag files that look like IDs, receipts, statements, and so on. They are counted and listed to you, **never opened (size and dates only), not sent to the model, not exported** |
+| Space | Reclaimable space is the sum of sizes of the proposed items, computed by code |
+
+**Output:** a `p_downloads_runs` row, findings in `p_downloads_findings`, `report.md`, and `GET /report` for the viewer. Proposals such as "move 38 school-looking files to School" (name match against known place names) are stored as pending; none is executed.
+
+**Test:** a prepared folder with known duplicates, partials, installers and sensitive-named files produces exactly the expected findings; no content is interpreted, and a guard test fails if any sensitive-named file is opened or if any code other than the duplicate hasher reads a file.
+
+## 8.12 School: outline, evidence and coverage
+
+**Achieves:** an honest picture of how much of each course your own notes cover, and where the holes are.
+
+1. **Find the outline note.** Candidates: a title with outline, syllabus, framework, topics, module, or a course code pattern; a note with many headings and few words each. You confirm one per course.
+2. **Parse topics.** Headings of level 2 to 3 become topics in `p_school_topics`. Default weights are equal and labelled "equal weights, low confidence". Facts such as "final exam is 60%" or "finals start 9 Nov" are proposed with their source line and need your confirmation.
+3. **Classify notes by evidence** (`own_notes` or `collected`), with reasons shown:
+   - created in one burst with large size and few later edits points to collected;
+   - structured, polished, repeated "Typical questions" or LaTeX-heavy style points to collected;
+   - many small edits over several days, informal or fragmentary text, personal asides point to own notes;
+   - a front-matter field `source:` or your mark `#mine` overrides everything.
+   Classification is a proposal; your override is stored and teaches the weights.
+4. **Match to topics.** Each chunk is compared with each topic (heading plus first lines). A chunk joins its top 2 topics when similarity is at least 0.55; an exact heading match counts as a strong match.
+5. **Depth per topic:** 0 none; 1 collected material only; 2 own notes under 80 words; 3 own notes of 80 words or more.
+6. **Readiness per topic** is the highest evidence score available (`collected` 0.15, `own_notes` 0.35, `recall` 0.55, `practice` 0.80, `timed` 1.00), times `0.97^(days since that evidence)`. Course readiness is the weighted sum.
+7. **Gaps:** empty headings, topics at depth 0 or 1, topics fading, listed with the exam countdown.
+8. **Grade range (held):** unavailable until topic weights are confirmed and there are at least two `p_school_assessments` with marks. Then readiness at the time of each attempt is compared with the mark, and the range is widened by the observed error plus a margin. Fewer than two, and the answer is the missing-data message.
+
+**Test on your vault:** Numerical methods shows mostly collected material with 4 own-note files; PPS Topic 9 shows 22 of 27 headings as gaps; asking for a grade returns the missing-data message.
+
+## 8.13 Habits, progress and calibration
+
+**Achieves:** it learns you from counts, and shows you the learning, including where it was wrong.
+
+- **Habits:** every open, edit, search, accept, reject, snooze and ignore increments a counter by hour, kind and place.
+- **Progress:** each day, snapshot open loops, closed loops, suggestions accepted, reminders acted on, and (School) coverage per course. `GET /progress` compares now with 7 and 30 days ago.
+- **Calibration log:** every prediction (urgency order, estimates when unlocked) is stored with its outcome, so errors are visible, and ranges widen or narrow from them.
+
+# 9. How the algorithms work together
+
+**When a file changes (the watching loop):**
+
+```
+file event
+  -> watcher batches it (5.4: debounce, stable checks)
+  -> log event written first
+  -> node updated (hash, size, times, sensitive flag)
+  -> heat added with batch factor (8.2)
+  -> profile decides what may be read
+       allowed: chunk (8.4) -> loops refreshed (8.7) -> summary + vectors (8.4, if model up)
+       not allowed (sensitive): metadata only
+  -> links updated (8.3: changed together, similar_to refresh)
+  -> trace message to the viewer stream
+```
+
+**When you ask a question:**
+
+```
+question -> retrieval + spreading (8.5) -> facts block by code (8.6)
+        -> model words the answer from facts + context
+        -> truth guard checks citations and numbers (8.6)
+        -> answer with sources
+        -> heat (search/open), links strengthened (8.3), habits counted (8.13)
+```
+
+**Each day:**
+
+```
+decay sweep (8.3) -> loops refreshed -> urgency (8.8) -> nag list
+   -> hygiene and profile reports (8.9, 8.11, 8.12) -> progress snapshot (8.13) -> journal note
+```
+
+**Why they fit:** heat says what is alive, loops and urgency say what needs attention, profile analyses say what the place lacks, and the truth guard makes sure anything said about those is backed by code. Habits close the circle: what you do with each suggestion changes the next one.
+
+---
+
+# 10. Profiles
+
+## 10.1 What a profile is
+
+A profile is a folder of code and settings inside Symbiote that gives meaning to one kind of place. The core calls it only through these entry points:
+
+| Entry point | Job |
+| --- | --- |
+| `detect(folder)` | Score 0 to 1 how well this folder fits, with reasons |
+| `readers()` | Which readers may run (this is also the privacy gate) |
+| `extract(node)` | Entities and facts, each with a source line |
+| `analyze()` | The profile's algorithms; writes a report |
+| `advise()` | Suggestions, each with sources; "not enough evidence" when data is missing |
+| `loops()` | Extra open-loop rules and the urgency boost |
+| `shapes()` | Layouts for Shape |
+
+A profile owns tables named `p_<profile>_...` and cannot alter core tables. It lists `shareable` fields (what the model may see). Everything else stays out of prompts.
+
+## 10.2 Detection
+
+For each top-level folder (and each project-looking subfolder), every installed profile returns a score. The Generic profile is the fallback.
+
+```
+score = 0.5 × rule_signals + 0.3 × meaning + 0.2 × your_history
+meaning = closeness between the folder's summary centroid and the profile's description vector
+your_history = how you answered for similar folders before (accept / reject)
+```
+
+A score of 0.7 or more is proposed ("This looks like school work. Use the School profile?"). Lower scores stay Generic. Your answer is stored in `profiles` and moves `your_history` for similar folders.
+
+| Profile | Strong signals |
+| --- | --- |
+| Downloads | The folder is the system Downloads location; mixed file kinds; many installers, archives and partial files; flat structure; many different dates |
+| School | Mostly Markdown; words such as exam, lesson, topic, outline, syllabus, module, tutorial; a module code pattern (for example three letters, three letters, three digits); many headings per note |
+| Generic | Anything else; also the base layer under every other profile |
+
+(Code, Photos, Music and the rest are parked, see 10.6. A repository today gets Generic: open loops from `TODO` and `FIXME`, hygiene, and heat.)
+
+## 10.3 Generic profile (open loops, nagging, hygiene, shape)
+
+**Scope:** works on any place, and runs underneath every other profile.
+
+**What it achieves:**
+
+| Feature | What you get |
+| --- | --- |
+| Open loops (8.7) | One list of everything you left hanging, from any note, with source lines |
+| Nagging (8.8) | At most 5 items a day, ranked, escalating, learning your hours |
+| Hygiene (8.9) | Duplicate folders, strays, naming drift, orphans, as proposals |
+| Shape (8.10) | A clearer layout for a long paragraph, as a suggestion file |
+| Habits and progress (8.13) | Counts of what you do and a report of what changed |
+
+**Readers allowed:** Markdown and plain text only, in confirmed places. Files marked sensitive are never read.
+**First visible result:** `symbiote today` and the viewer's loops panel on your vault, showing the 3 overdue items and the "Ask sir" question once each.
+
+## 10.4 Downloads profile (second folder, v0)
+
+**Scope (v0):** names, sizes and dates. It never interprets content. It hashes the raw bytes of non-sensitive files only to find exact duplicates, and never opens a sensitive-named file.
+
+**What it achieves:** shows what is in a messy folder and what is safe to tidy, with the space you would regain, computed by code.
+
+**The report you see:**
+
+| Section | Content |
+| --- | --- |
+| Overview | Files, total size, by kind, by age bucket |
+| Duplicates | Groups, copies, wasted space |
+| Leftovers | Partial and temp files older than 24 hours |
+| Installers | Older than 30 days, size |
+| Archive twins | A zip beside its extracted folder |
+| Biggest | Top 20 and their share of the space |
+| Stale | Untouched for 90 days |
+| Sensitive (not read) | A count and your own list of names that look like IDs, receipts, statements |
+| Proposals | Each tidy-up as a pending suggestion with the space gained |
+
+**Readers allowed:** none. **Model sees:** counts and group names only, never sensitive file names.
+**Actions:** none in v1. The "hands" step (S8) will add approved moves.
+
+**Later refinements (not v0):** compare installers with the list of installed programs; route files to other places by name; read non-sensitive documents for better routing.
+
+## 10.5 School profile
+
+**Scope:** Markdown study material. PDFs, past papers and scans come with the PDF reader.
+
+**What it achieves:** the honest map between your course outline and what you have actually written, plus the gaps and the exam countdown. It also feeds urgency (a topic that is weak and heavily weighted close to an exam rises in the nag list).
+
+| Output | Content |
+| --- | --- |
+| Course coverage | Per course: topics, depth 0 to 3, evidence class, empty headings |
+| Evidence report | Which notes were classed as collected or your own, with reasons and a button to override |
+| Gaps list | Empty headings, topics at depth 0 or 1, topics fading |
+| Facts to confirm | Exam date, exam weight, topic weights, each with its source line |
+| Countdown | Days to each confirmed exam |
+| Grade range | Locked, with the message naming what is missing (weights and two timed attempts with marks) |
+
+**Readers allowed:** Markdown and text. **Model sees:** the topic names, coverage numbers computed by code, and your note chunks (only non-sensitive).
+**First visible result:** Numerical methods mostly collected material; PPS Topic 9 with 22 of 27 headings empty.
+
+## 10.6 Parked profiles
+
+Kept in the catalogue and not built until the three above work: Code, Photos, Music, Movies and TV (names only), Notes and journal, Work documents, Finance, Books and papers, Projects, Recordings, Design assets, Data files, Identity and admin documents, Backups. Each needs a reader or a profile of its own; the shared algorithm toolkit (name parser, duplicate finder, version chains, time clustering, gap finder, staleness, interval detector, extractor, similarity grouping, taste profile, anomaly check, router) is in the earlier catalogue and stays valid.
+
+---
+
+# 11. Technology
+
+| Area | Choice | Why |
+| --- | --- | --- |
+| Language | Python 3.11 | Already the plan; runs on your Dell |
+| Store | SQLite (`sqlite3`, WAL mode) | Built in, one file per place, readable from other languages |
+| Vectors | NumPy brute force | Thousands of vectors need no special store |
+| File events | `watchdog` | Native operating-system notifications |
+| API | FastAPI with Uvicorn; server-sent events for the stream | Simple, async, one process |
+| CLI | Typer | Matches the plan |
+| Config and validation | Pydantic | Settings with defaults and checks |
+| Model calls | HTTP to Ollama (`httpx`) | Local, replaceable |
+| Brain | Qwen3 4B (default); 8B tested later | Fits 16 GB; code does the numbers |
+| Embedder | `nomic-embed-text` | Already chosen |
+| Tests | pytest with a fake clock | Every formula in Part 8 |
+| Viewer | Static HTML and JavaScript served by the API; keeps whichever 3D library the current page uses | Thin client, data from the API only |
+| Obsidian plugin | TypeScript, Obsidian plugin API | Sends "opened" events |
+| Notifications | Chosen at the step that builds nagging, once the operating system is confirmed | Depends on Windows |
+| Autostart | A Windows startup entry or scheduled task (if Windows) | So the watcher runs without you starting it |
+
+Exact package versions are pinned during S0 and S1 after checking what installs cleanly on your machine; I have not pinned them here because I cannot verify current versions from this document.
+
+## Repository layout
+
+```
+symbiote/
+  pyproject.toml
+  src/symbiote/
+    core/        clock.py config.py db.py migrations/ events.py heat.py links.py
+                 chunker.py retrieve.py truth.py loops.py nag.py habits.py progress.py
+    places/      registry.py resolve.py discover.py storage.py
+    watch/       watcher.py batcher.py stability.py reconcile.py
+    readers/     markdown.py text.py
+    brain/       ollama.py prompts.py
+    profiles/    base.py detect.py
+                 generic/   profile.json shapes.json ...
+                 downloads/ profile.json analyze.py schema.sql ...
+                 school/    profile.json analyze.py schema.sql ...
+    api/         app.py routes/ stream.py browse.py auth.py
+    cli.py
+  viewer/        index.html app.js style.css   (no data inside)
+  obsidian-plugin/
+  tests/         unit/ fixtures/ (small copies of your folders' shapes)
+  docs/          SPEC.md (written at S7)
+```
+
+---
+
+# 12. Build plan
+
+## 12.1 Order
+
+This follows the advice you pasted, with **one change**: the watcher, API and viewer come before summaries and the graph, because that is what you asked to see now, and none of it needs a model. Everything that needs the model (S2, S3) waits behind it.
+
+| # | Step | What it builds | You will see | Depends on |
+| --- | --- | --- | --- | --- |
+| 1 | **S0** Install and measure | Ollama, Qwen3 4B, `nomic-embed-text`; time one prompt and one embedding | Real speed and memory numbers; 8B tried once | none (parallel with 2 to 5) |
+| 2 | **S1** Foundations | Repo, clock, config, schema and migrations, registry, place resolution, discovery, metadata scanner, Markdown reader, `symbiote` with no arguments | `symbiote` finds places, asks once, scans, shows counts | none |
+| 3 | **W1** Watcher, API, viewer shell | Event-driven watcher, event log, simple heat (create, edit, open), API, event stream, data-driven viewer | Change a file and see it in the viewer within seconds; switch places; add a folder without typing a path | 2 |
+| 4 | **P0** Profile framework | Loader, detection, confirm flow, Generic profile | Each place gets a proposed profile and asks you once | 3 |
+| 5 | **D0** Downloads v0 | The analyzers in 8.11, report, API route | Open Downloads and see the report | 4 |
+| 6 | **L1** Open loops | Rules in 8.7, `symbiote today`, loops panel | Your 3 overdue tasks and the question, each once | 4 |
+| 7 | **PL** Obsidian plugin | Sends `open` events | Opening a note raises its heat | 3 |
+| 8 | **S2** Summaries, vectors, ask | Chunker, summaries, embeddings, truth guard, `ask` | Answers with sources and "not enough evidence" | 1 and S0 |
+| 9 | **S3** Graph and spreading | `similar_to` links, activation, trace | Related notes surface; trace order correct | 8 |
+| 10 | **S5** Update rules | Full heat, link strengthen, decay, archive, corrections, habits, tests | Heat and links follow use over days | 3, 9 |
+| 11 | **N1** Nagging | Urgency, daily list, escalation, snooze, notification, learned hours | A real notification at a sensible time | 6, 10 |
+| 12 | **SC** School profile | Outline, evidence, coverage, gaps, countdown | Honest coverage per course | 8, 6 |
+| 13 | **H1** Hygiene and Shape | 8.9 and 8.10 | Duplicate-folder report; a suggested layout for a long paragraph | 6, 8 |
+| 14 | **S7** Freeze formats | `docs/SPEC.md` | Another program can read the data | all above |
+| 15 | **S8** Hands with approval | Approved moves and renames | Any action waits for you | 14 |
+| later | Training | Corrections are already logged per profile; fine-tune on a free cloud GPU, approved folders only | | weeks of data |
+| held | Grade range | Unlocks with weights and two timed attempts | | past papers |
+
+## 12.2 First steps in detail
+
+### S1 Foundations (the first thing to build)
+
+| Task | Done when |
+| --- | --- |
+| 1. Create the repo layout and `pyproject.toml`; `symbiote --help` runs | The command exists |
+| 2. `clock.py` and a fake clock for tests | A test moves time forward a year |
+| 3. `config.py` with the defaults in Part 7 and per-place overrides | Defaults load; override test passes |
+| 4. `db.py` and migration 001 with the core tables of Part 6 | A new `memory.db` has every table and index |
+| 5. `registry.py` with `places`, `candidates`, `settings` | A place can be added, paused, removed |
+| 6. `resolve.py`: explicit path, drop-in, current folder, saved places | One test per rule, in that order |
+| 7. `discover.py`: standard folders, `.obsidian`, `.git`, depth limit, exclusions | Finds your vault and Downloads; never offers AppData or Windows |
+| 8. Metadata scanner: name, ext, size, times, `group_kind`, sensitive flag; resumable | 5,000 files in under a minute; note count equals file count |
+| 9. Markdown reader (headings, links, tags, front matter) | Written-link count matches your vault (692) |
+| 10. `symbiote` with no arguments: start, discover, ask to confirm, scan, print counts | Runs with no folder path |
+
+### W1 Watcher, API, viewer shell
+
+| Task | Done when |
+| --- | --- |
+| 1. `watcher.py`: one `watchdog` observer per active place from the registry | Starts with no path argument |
+| 2. `batcher.py`: 2-second quiet period closes a batch; the batch factor is attached | 20 files saved together make one batch |
+| 3. `stability.py`: ignore partial names and growing files | A simulated download is recorded once, when complete |
+| 4. Rename detection (move event plus hash match) | A renamed note keeps its id and history |
+| 5. Event log first, then memory; startup replay and reconcile scan | Kill the process mid-batch, restart, nothing lost |
+| 6. `heat.py` with 8.2 (create, edit, open, search) | Test table from 8.2 passes; one-year test passes |
+| 7. API: health, config, places, discover, browse, graph, stream, token and localhost binding | Another machine cannot connect; a request without the token is refused |
+| 8. Viewer shell: place switcher, Add folder (browser panel), live updates from the stream, honest states | The page has no paths, data or thresholds in its source |
+| 9. Change colours by editing a setting | Edit `hot_score`, reload, the picture changes with no page edit |
+| 10. Look and feel from the companion file, Part 2: glass agent windows, red new files, zoom and focus, clusters, offline three.js | The UI checklist in that file passes |
+
+### D0 Downloads v0
+
+| Task | Done when |
+| --- | --- |
+| 1. Fixture folder with known duplicates, partials, installers, archive twins, sensitive-named files | Fixture committed |
+| 2. Analyzers one by one (8.11) | Each has a test that matches the fixture exactly |
+| 3. A guard test that fails if a sensitive-named file is opened, or if code other than the duplicate hasher reads a file | Passes |
+| 4. Report, API route, viewer panel, `report.md` | Open Downloads in the viewer and read the report |
+| 5. Proposals stored as pending | None executed; reclaimable space matches the sum of listed items |
+
+## 12.3 Definition of done for every step
+
+1. The test named in the table passes.
+2. The thing in "You will see" works on your laptop with your own folders.
+3. Settings, not code, hold every number.
+4. The step is written into the progress log with what changed.
+
+# 13. Risks and open items
+
+| Risk | What we do |
+| --- | --- |
+| The 4B model writes weak summaries | Rules and code carry the facts; corrections; test set; try 8B once S2 works |
+| Watcher misses events (network drives, sleep) | Reconcile scan at start and every 10 minutes |
+| Heat constants feel wrong | They are settings; the table in 8.2 shows exactly what each action does; tune from real use |
+| Discovery is slow or noisy | Depth limit, exclusion list, results are only suggestions |
+| A sensitive file escapes the name rules | Downloads v0 never reads content at all; elsewhere only Markdown and text in confirmed places are read; you can mark any file or folder as no-read |
+| Place memory inside a folder you tidy often | Central storage for such places |
+| Doing too much | Three profiles only; the viewer shell before any viewer polish |
+
+## To confirm (none blocks S0 to W1)
+
+1. **Is the Dell on Windows?** Needed at N1 (notifications) and for autostart.
+2. **Which duplicate course folders are real?** Needed at H1 and SC.
+3. **Install the Obsidian plugin?** Needed at PL.
+4. **Is 10 minutes right for a new file to stay red?** It is a setting.
+5. The 3D library is three.js (r128) and is kept; no answer needed.
