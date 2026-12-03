@@ -23,8 +23,8 @@ def batches(pl):
 def test_baseline_counts_and_ignores(home):
     root, pl = mk(home)
     files = [r for r, n in pl.mem.nodes.items() if n['k'] == 'f']
-    on_disk = [os.path.relpath(os.path.join(d, f), root).replace(os.sep, '/') for d, _, fs in os.walk(root) for f in fs
-               if '/.obsidian' not in os.path.join(d, f) and '/_symbiote' not in os.path.join(d, f)]
+    rels = [os.path.relpath(os.path.join(d, f), root).replace(os.sep, '/') for d, _, fs in os.walk(root) for f in fs]
+    on_disk = [r for r in rels if not r.startswith('.obsidian/') and '_symbiote/' not in r]
     assert sorted(files) == sorted(on_disk)                  # every file recorded, hidden and _symbiote skipped
     assert all(n['c'] is None for n in pl.mem.nodes.values())  # nothing from the baseline is "new"
     assert batches(pl) == 0

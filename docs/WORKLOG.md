@@ -2,6 +2,22 @@
 
 Newest first. One entry per change set: what changed, why, how it was checked.
 
+## 2026-12-03: test fixes after the first Windows run (5 failed, 44 passed)
+
+**Result on Windows (Python 3.14.3):** 5 tests failed. All five were faults in the tests, not in Symbiote.
+
+**Causes and fixes**
+- 4 tests (`test_discovery_offers_the_right_places`, `test_browse_is_limited_and_add_folder_works`, `test_graph_report_why_never_leak_sensitive_names`, `test_vault_loops_and_live_stream`): pytest's default temp folder on Windows is under `AppData\Local\Temp`. Symbiote refuses to watch or browse anything under `AppData` (by design), so the tests' fake home was rejected (403, no `id`, no `profile`). Reproduced on Linux by pointing the temp folder at an `AppData` path. Fix: new `pytest.ini` keeps test folders inside the repo (`--basetemp=.pytest_tmp`, added to `.gitignore`). No change to Symbiote.
+- `test_baseline_counts_and_ignores`: the test filtered hidden files with `'/.obsidian'` but built the path with the Windows separator `\`, so the filter never matched. Fix: normalise to `/` before filtering. No change to Symbiote.
+
+**Checked:** 49 pass normally, and 49 pass with the temp folder under an `AppData` path (the Windows situation, simulated).
+
+**Good news from the Windows run:** the new tests passed on Windows, including the shortcut (.lnk) parser, the recent-files reader, and the notification-mode tests with the stand-in notifier.
+
+**Still not checked on Windows:** the real `ReadDirectoryChangesW` call (`python symbiote_watch.py bench`, then the AGENT feed line).
+
+**Note:** if the repo itself sits in a folder whose path contains an excluded name (such as `AppData` or `node_modules`), those four tests will fail again for the same reason.
+
 ## 2026-12-03: D-19 built, change notifications first
 
 **Changed** (`symbiote_watch.py`, `tests/test_notify.py`)
