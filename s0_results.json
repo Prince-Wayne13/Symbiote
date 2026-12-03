@@ -1,43 +1,48 @@
 {
   "ollama_version": "0.40.19",
-  "measured": "2026-12-03 17:12",
+  "measured": "2026-12-03 17:24",
   "brain": {
-    "model": "qwen3:4b",
-    "load_seconds": 11.6,
+    "model": "qwen3:4b-instruct-2507-q4_K_M",
+    "load_seconds": 11.1,
     "memory_gb": 2.97,
     "on_gpu_gb": 0.0,
     "short_test": {
-      "seconds": 30.5,
-      "prompt_tokens": 22,
-      "answer_tokens": 120,
-      "prompt_tokens_per_s": 17.3,
+      "seconds": 10.0,
+      "prompt_tokens": 17,
+      "answer_tokens": 35,
+      "prompt_tokens_per_s": 14.0,
       "answer_tokens_per_s": 4.1,
-      "hit_token_cap": true,
-      "thinking_leaked": true,
-      "reply": "Hmm, the user is asking about what a folder is, but they specified \"/no_think\" at the beginning. That seems odd because \"/no_think\" isn't a standard command in any context I know. Maybe they meant to say something else, like a typo or a test. I should clarify that in my response to avoid confusion.\n\nThe user wants the answer in two sentences. So, I need to be concise and stick to the facts. A folder is a digital container used in file systems to organize files and other folders. It's a fundamental concept in computing for managing data."
+      "hit_token_cap": false,
+      "thinking_leaked": false,
+      "reply": "A folder is a digital container used to organize and store files, such as documents, images, or other data. It helps users keep their information sorted and easily accessible."
     },
     "real_test": {
-      "seconds": 189.4,
-      "prompt_tokens": 1403,
-      "answer_tokens": 250,
-      "prompt_tokens_per_s": 17.1,
-      "answer_tokens_per_s": 2.3,
-      "hit_token_cap": true,
+      "seconds": 48.9,
+      "prompt_tokens": 716,
+      "answer_tokens": 36,
+      "prompt_tokens_per_s": 18.7,
+      "answer_tokens_per_s": 3.4,
+      "hit_token_cap": false,
       "thinking_leaked": false,
-      "reply": "We are given a block of text that repeats several statements. We need to extract two pieces of information:\n\n1. How fast does heat decay?\n2. What is an open loop?\n\nLet's look for the relevant parts in the text:\n\n- \"Heat in the memory decays with a time constant of fourteen days after the last open.\" \n  This tells us that the heat decay has a time constant of 14 days.\n\n- \"Open loops are tasks, dates, questions and promises that were left hanging.\"\n  This defines what an open loop is.\n\nThe text repeats the same information multiple times, but we can extract the key points.\n\nSo:\n- Heat decay time constant: 14 days.\n- Open loop: tasks, dates, questions and promises that were left hanging.\n\nWe are to answer in at most three sentences.\n\nLet's write:\n\nThe heat in memory decays with a time constant of fourteen days after the last open. \nAn open loop is a task, date, question, or promise that was left hanging.\n\nBut note: the problem says \"how fast does heat decay\". The time constant is 14 days, which is the characteristic time for decay. So we can say the decay rate is characterized by"
+      "reply": "Heat in memory decays with a time constant of fourteen days after the last use. An open loop is a task, date, question, or promise that was left hanging."
     },
-    "answer_seconds": 189.4,
-    "prompt_tokens_per_s": 17.1,
-    "answer_tokens_per_s": 2.3,
-    "reply": "We are given a block of text that repeats several statements. We need to extract two pieces of information:\n\n1. How fast does heat decay?\n2. What is an open loop?\n\nLet's look for the relevant parts in the text:\n\n- \"Heat in the memory decays with a time constant of fourteen days after the last open.\" \n  This tells us that the heat decay has a time constant of 14 days.\n\n- \"Open loops are tasks, dates, questions and promises that were left hanging.\"\n  This defines what an open loop is.\n\nThe text repeats the same information multiple times, but we can extract the key points.\n\nSo:\n- Heat decay time constant: 14 days.\n- Open loop: tasks, dates, questions and promises that were left hanging.\n\nWe are to answer in at most three sentences.\n\nLet's write:\n\nThe heat in memory decays with a time constant of fourteen days after the last open. \nAn open loop is a task, date, question, or promise that was left hanging.\n\nBut note: the problem says \"how fast does heat decay\". The time constant is 14 days, which is the characteristic time for decay. So we can say the decay rate is characterized by"
+    "answer_seconds": 48.9,
+    "prompt_tokens_per_s": 18.7,
+    "answer_tokens_per_s": 3.4,
+    "reply": "Heat in memory decays with a time constant of fourteen days after the last use. An open loop is a task, date, question, or promise that was left hanging.",
+    "capabilities": [
+      "tools",
+      "thinking",
+      "completion"
+    ]
   },
   "embedder": {
     "768": {
-      "chunks_per_s": 4.6,
+      "chunks_per_s": 7.0,
       "vector_length_returned": 768
     },
     "256": {
-      "chunks_per_s": 5.9,
+      "chunks_per_s": 8.0,
       "vector_length_returned": 256
     },
     "note": "If 256 shows length 768, the server ignored the setting; truncate and re-normalise in code (S2b)."
