@@ -1505,6 +1505,102 @@ def browse(path):
     return {'path': rp, 'parent': parent, 'dirs': out, 'roots': False}
 
 
+
+_PS_PICKER = r"""
+$ErrorActionPreference = 'Stop'
+Add-Type -TypeDefinition @'
+using System; using System.Runtime.InteropServices;
+public static class SymPick {
+ [ComImport, Guid("DC1C5A9C-E88A-4dde-A5A1-60F82A20AEF7")] class FileOpenDialogRCW {}
+ [ComImport, Guid("43826D1E-E718-42EE-BC55-A1E261C37BFE"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+ interface IShellItem { void BindToHandler(IntPtr p, ref Guid b, ref Guid r, out IntPtr o); void GetParent(out IShellItem s); void GetDisplayName(uint n, [MarshalAs(UnmanagedType.LPWStr)] out string name); void GetAttributes(uint m, out uint a); void Compare(IShellItem s, uint h, out int o); }
+ [ComImport, Guid("42f85136-db7e-439c-85f1-e4075d135fc8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+ interface IFileOpenDialog {
+  [PreserveSig] int Show(IntPtr hwnd);
+  void SetFileTypes(uint c, IntPtr t); void SetFileTypeIndex(uint i); void GetFileTypeIndex(out uint i);
+  void Advise(IntPtr p, out uint c); void Unadvise(uint c);
+  void SetOptions(uint o); void GetOptions(out uint o);
+  void SetDefaultFolder(IShellItem s); void SetFolder(IShellItem s); void GetFolder(out IShellItem s);
+  void GetCurrentSelection(out IShellItem s);
+  void SetFileName([MarshalAs(UnmanagedType.LPWStr)] string n); void GetFileName([MarshalAs(UnmanagedType.LPWStr)] out string n);
+  void SetTitle([MarshalAs(UnmanagedType.LPWStr)] string t);
+  void SetOkButtonLabel([MarshalAs(UnmanagedType.LPWStr)] string t); void SetFileNameLabel([MarshalAs(UnmanagedType.LPWStr)] string t);
+  void GetResult(out IShellItem s);
+ }
+ [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+ public static string Pick(string title) {
+  var d = (IFileOpenDialog)new FileOpenDialogRCW();
+  uint o; d.GetOptions(out o); d.SetOptions(o | 0x20 | 0x40 | 0x800); // pick folders, file-system only, path must exist
+  d.SetTitle(title); d.SetOkButtonLabel("Select folder");
+  int hr = d.Show(GetForegroundWindow());
+  if (hr == unchecked((int)0x800704C7)) return "";
+  if (hr != 0) throw new Exception("dialog failed " + hr);
+  IShellItem it; d.GetResult(out it); string path; it.GetDisplayName(0x80058000, out path); return path;
+ }
+}
+'@
+[Console]::Out.Write([SymPick]::Pick('Choose a folder for Symbiote to watch'))
+"""
+
+_PS_WINFORMS = r"""
+Add-Type -AssemblyName System.Windows.Forms
+$f = New-Object System.Windows.Forms.FolderBrowserDialog
+$f.Description = 'Choose a folder for Symbiote to watch'
+$o = New-Object System.Windows.Forms.Form; $o.TopMost = $true
+if ($f.ShowDialog($o) -eq 'OK') { [Console]::Out.Write($f.SelectedPath) }
+"""
+
+_TK_PICKER = (
+    "import tkinter as tk\nfrom tkinter import filedialog\n"
+    "r=tk.Tk();r.withdraw();r.attributes('-topmost',True)\n"
+    "print(filedialog.askdirectory(title='Choose a folder for Symbiote to watch',mustexist=True) or '',end='')"
+)
+
+
+def _run_picker(cmd, **kw):
+    flags = 0x08000000 if os.name == 'nt' else 0  # CREATE_NO_WINDOW: no flashing console, dialog still shows
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=600, creationflags=flags, **kw)
+    return r.returncode, r.stdout.strip(), r.stderr.strip()
+
+
+def pick_folder_native():
+    """Open the operating system's own folder dialog (the Explorer window you see in Save As).
+    Returns (path or None, error text or None). path None with no error means the person cancelled."""
+    attempts = []
+    if os.name == 'nt':
+        import tempfile
+        fd, ps1 = tempfile.mkstemp(suffix='.ps1')
+        with os.fdopen(fd, 'w', encoding='utf-8-sig') as f:
+            f.write(_PS_PICKER)
+        attempts.append(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-STA', '-File', ps1])
+        attempts.append([sys.executable.replace('pythonw.exe', 'python.exe'), '-c', _TK_PICKER])
+        fd2, ps2 = tempfile.mkstemp(suffix='.ps1')
+        with os.fdopen(fd2, 'w', encoding='utf-8-sig') as f:
+            f.write(_PS_WINFORMS)
+        attempts.append(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-STA', '-File', ps2])
+    elif sys.platform == 'darwin':
+        attempts.append(['osascript', '-e', 'POSIX path of (choose folder with prompt "Choose a folder for Symbiote to watch")'])
+    else:
+        attempts.append(['zenity', '--file-selection', '--directory', '--title=Choose a folder for Symbiote to watch'])
+        attempts.append(['kdialog', '--getexistingdirectory', os.path.expanduser('~')])
+        attempts.append([sys.executable, '-c', _TK_PICKER])
+    last = 'No folder dialog is available on this computer.'
+    for cmd in attempts:
+        try:
+            rc, out, err = _run_picker(cmd)
+        except Exception as ex:
+            last = str(ex)
+            continue
+        if rc == 0:
+            if len(out) > 1:
+                out = out.rstrip('/\\') if not (os.name == 'nt' and len(out) <= 3) else out
+            return (out, None) if out and os.path.isdir(out) else (None, None)
+        if rc == 1 and not err and 'zenity' in cmd[0]:
+            return None, None  # zenity: cancelled
+        last = err or ('dialog exited with code %s' % rc)
+    return None, last
+
+
 class Daemon:
     def __init__(self):
         os.makedirs(home_dir(), exist_ok=True)
@@ -1676,6 +1772,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 d.registry.save()
                 d.cand_cache = None
                 return self._send(200, {'ok': True, 'note': 'The place is no longer watched. Its memory is kept.'})
+        if method == 'POST' and path == '/api/pick-folder':
+            path_, err_ = pick_folder_native()
+            return self._send(200, {'path': path_, 'error': err_, 'unavailable': bool(err_)})
         if method == 'GET' and path == '/api/browse':
             return self._send(200, browse(g('path', '')))
         if method == 'POST' and path == '/api/shutdown':

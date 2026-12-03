@@ -4,7 +4,7 @@
 <meta name="color-scheme" content="dark">
 <title>Symbiote · living memory</title>
 <style>
-:root{--void:#02040c;--ice:#7fd8ff;--text:#e3eeff;--text2:#8fa8cf;--heat:#a65cff;--new:#ff4d5e;--written:#3373ff;--together:#1ae6cc;--seen:#ffb833;--needs:#ffc85a;--glass:rgba(8,18,44,.58);--edge:rgba(127,216,255,.3);color-scheme:dark}
+:root{--void:#02040c;--ice:#7fd8ff;--text:#e3eeff;--text2:#8fa8cf;--heat:#a65cff;--new:#ff4d5e;--written:#3373ff;--together:#1ae6cc;--seen:#ffb833;--needs:#ffc85a;--glass:rgba(6,6,8,.52);--edge:rgba(255,255,255,.26);color-scheme:dark}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0;background:var(--void);color:var(--text);font:13px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
@@ -66,13 +66,57 @@ code{background:rgba(127,216,255,.12);padding:2px 7px;border-radius:5px;color:va
  .win.free{position:relative!important;left:auto!important;top:auto!important;width:100%}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* ───────── HUD skin: neutral black glass, hairlines, square corners (surroundings only; the brain is untouched) ───────── */
+:root{--mono:ui-monospace,"SF Mono","Cascadia Mono",Consolas,"Liberation Mono",monospace;--line:rgba(255,255,255,.22);--wash:rgba(255,255,255,.07)}
+body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:.01em}
+button,input,select{border-radius:0}
+button{background:transparent;border:1px solid var(--line);font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--text)}
+button:hover{background:var(--wash);border-color:rgba(255,255,255,.6)}
+input,select{background:rgba(0,0,0,.45);border:0;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:12px;letter-spacing:.04em}
+input:focus{box-shadow:none;border-bottom-color:#fff}
+select option{background:#0a0a0c;color:#fff}
+#top{padding:0 0 8px;border-bottom:1px solid var(--line);left:20px;right:20px}
+#brand{font-family:var(--mono);font-weight:700;font-size:13px;letter-spacing:.34em;color:#fff;padding-right:14px;margin-right:6px;border-right:1px solid var(--line)}
+#top button,#top select,#top input{min-height:28px}
+.win{border-radius:0;border:1px solid var(--line);background:var(--glass);box-shadow:none}
+.win::before,.win::after{width:12px;height:12px;border-color:#fff;opacity:1}
+.wh{border-bottom:1px solid var(--line);background:linear-gradient(90deg,var(--wash),transparent)}
+.wh b{font-family:var(--mono);font-size:10px;letter-spacing:.3em;color:#fff;display:flex;align-items:center;gap:8px}
+.wh b::before{content:"";width:6px;height:6px;background:#fff;display:inline-block}
+.wh button{border-color:transparent;font-size:14px;letter-spacing:0}
+.wh button:hover{border-color:var(--line)}
+h4{font-family:var(--mono);font-size:10px;letter-spacing:.28em;color:rgba(255,255,255,.9);font-weight:600;padding-bottom:3px;border-bottom:1px solid var(--line)}
+.k,.fl,.loop,.cand{border-bottom:1px solid rgba(255,255,255,.1)}
+.k span:last-child,.k b{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.bar{border-radius:0;background:rgba(255,255,255,.12)}.bar i{background:#fff}
+code{background:var(--wash);border-radius:0;color:#fff;font-family:var(--mono)}
+.fl .why{color:#fff;font-family:var(--mono);text-decoration:underline;text-underline-offset:3px}
+.tag{font-family:var(--mono)}
+#dock button{background:rgba(6,6,8,.6);color:#fff;letter-spacing:.24em}
+#chips button{border-radius:0;font-size:10px;color:var(--text2)}#chips button:hover{color:#fff}
+#ask{padding:10px 12px 12px;background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line)}
+#q{border-radius:0;font-size:15px;border:0;border-bottom:1px solid var(--line);background:transparent;padding:8px 2px}
+#q:focus{border-bottom-color:#fff}
+#go{border-radius:0;background:#fff;color:#000;border-color:#fff;font-weight:700;letter-spacing:.2em}
+#go:hover{background:#cfd6da}
+#tip{background:rgba(6,6,8,.92);border-radius:0;border:1px solid var(--line);font-family:var(--mono);font-size:11px}
+#down{background:rgba(0,0,0,.88)}#down div{border-radius:0;background:rgba(6,6,8,.9)}
+#brw{border-radius:0}#brw div:hover{background:var(--wash)}
+#frame i{position:fixed;width:26px;height:26px;border:2px solid rgba(255,255,255,.75);pointer-events:none;z-index:9}
+#frame i:nth-child(1){left:6px;top:6px;border-right:0;border-bottom:0}#frame i:nth-child(2){right:6px;top:6px;border-left:0;border-bottom:0}
+#frame i:nth-child(3){left:6px;bottom:6px;border-right:0;border-top:0}#frame i:nth-child(4){right:6px;bottom:6px;border-left:0;border-top:0}
+#brainBtn{margin-left:auto}
+#reveal{position:fixed;right:20px;top:calc(10px + env(safe-area-inset-top,0px));z-index:50;display:none;background:rgba(6,6,8,.6)}
+body.brainonly #reveal{display:block}
+body.brainonly #top,body.brainonly #ask,body.brainonly #hint,body.brainonly #frame{display:none}
 </style></head><body>
-<canvas id="c"></canvas><div id="lb"></div><div id="tip"></div>
-<div id="top"><span id="brand">SYMBIOTE</span><select id="placeSel" aria-label="Place"></select><button id="addBtn">Add folder</button><button id="findBtn">Find places</button>
- <input id="goto" list="gl" placeholder="Go to note…" autocomplete="off" aria-label="Go to note" style="width:170px"><datalist id="gl"></datalist><button id="resetView">Reset view</button></div>
+<canvas id="c"></canvas><div id="frame"><i></i><i></i><i></i><i></i></div><div id="lb"></div><div id="tip"></div>
+<div id="top"><span id="brand">SYMBIOTE</span><select id="placeSel" aria-label="Place"></select><button id="addBtn">+ Add folder</button><button id="findBtn">Find places</button>
+ <input id="goto" list="gl" placeholder="Go to note…" autocomplete="off" aria-label="Go to note" style="width:170px"><datalist id="gl"></datalist><button id="resetView">Reset view</button><button id="brainBtn" title="Hide everything except the brain (H)">Brain only</button></div><button id="reveal" title="Show windows (H)">Show panels</button>
 <div id="cols"><div class="col" id="colL"></div><div class="col" id="colR"></div></div><div id="float"></div>
 <div id="dock"></div>
-<div id="ask"><div id="chips"></div><div id="arow"><input id="q" placeholder="Ask this place something…" autocomplete="off" aria-label="Ask"><button id="go">Search</button></div></div>
+<div id="ask"><div id="chips"></div><div id="arow"><input id="q" placeholder="Ask this place something…" autocomplete="off" aria-label="Ask"><button id="go">Send</button></div></div>
 <div id="hint">wheel zoom · right-drag pan · double-click focus · H hide windows</div>
 <div id="down"><div><b style="letter-spacing:.14em;color:var(--ice)">SYMBIOTE IS NOT RUNNING</b><p class="mut">The page cannot reach the background program. Start it with one command, then this page reconnects by itself:</p><p><code>python symbiote_watch.py</code></p></div></div>
 <script src="vendor/three.min.js"></script>
@@ -103,7 +147,7 @@ function mkWin(id,title,col,minDefault){
  w.style.pointerEvents='auto';applyMin(o);return o}
 function applyMin(o){o.el.classList.toggle('min',!!o.min);o.dock.style.display=o.min?'':'none'}
 function setMin(id,m){const o=WINS[id];o.min=m;if(!m&&isPhone())for(const k in WINS)if(k!==id){WINS[k].min=true;applyMin(WINS[k])}applyMin(o);LAYOUT[id]=Object.assign(LAYOUT[id]||{},{min:m});saveLayout()}
-let hidden=false;function toggleAll(){hidden=!hidden;$('cols').style.display=$('float').style.display=hidden?'none':'';$('dock').style.display=hidden?'none':''}
+let hidden=false;function toggleAll(){hidden=!hidden;$('cols').style.display=$('float').style.display=hidden?'none':'';$('dock').style.display=hidden?'none':'';document.body.classList.toggle('brainonly',hidden)}$('brainBtn').onclick=toggleAll;$('reveal').onclick=toggleAll;
 function resetLayout(){LAYOUT={};saveLayout();location.reload()}
 mkWin('agent','AGENT','colL',false);mkWin('loops','LOOPS','colL',true);mkWin('memory','MEMORY','colR',false);mkWin('report','REPORT','colR',true);mkWin('places','PLACES','colR',true);mkWin('tools','TOOLS','colR',true);
 if(isPhone())for(const k in WINS)if(!(LAYOUT[k]&&LAYOUT[k].min===false)){WINS[k].min=true;applyMin(WINS[k])}
@@ -131,7 +175,7 @@ function renderPlacesWin(){const b=WINS.places.body;if(b.dataset.busy)return;
  b.querySelectorAll('.skip').forEach(x=>x.onclick=async()=>{const c=CANDS[+x.dataset.i];await api('/api/discover/skip',{method:'POST',body:{path:c.path}});CANDS.splice(+x.dataset.i,1);renderPlacesWin()});
  const r=$('refind');if(r)r.onclick=()=>loadCands(true)}
 $('findBtn').onclick=()=>{setMin('places',false);loadCands(true)};
-$('addBtn').onclick=async()=>{setMin('places',false);const b=WINS.places.body;b.dataset.busy=1;await browse('')};
+$('addBtn').onclick=async()=>{const bt=$('addBtn');bt.disabled=true;bt.textContent='Choose a folder…';try{const r=await api('/api/pick-folder',{method:'POST',body:{}});if(r.path){const p=await api('/api/places',{method:'POST',body:{path:r.path}});await pollPlaces();selectPlace(p.id);return}if(!r.unavailable)return;addFeed({kind:'WARN',head:'The folder window could not open',detail:(r.error||'')+' Using the built-in folder browser instead.'})}catch(e){addFeed({kind:'WARN',head:'Could not add that folder',detail:e.message});return}finally{bt.disabled=false;bt.textContent='+ Add folder'}setMin('places',false);const b=WINS.places.body;b.dataset.busy=1;await browse('')};
 async function browse(path){const b=WINS.places.body;try{const j=await api('/api/browse?path='+encodeURIComponent(path));
   b.innerHTML=`<h4>ADD FOLDER</h4><div class="mut" style="word-break:break-all">${esc(j.path||'Choose a location')}</div><div id="brw">${j.parent!==null&&!j.roots?'<div data-p="'+esc(j.parent)+'">↑ up</div>':j.roots?'':'<div data-p="">↑ locations</div>'}${j.dirs.map(d=>`<div data-p="${esc(d.path)}">▸ ${esc(d.name)}</div>`).join('')||'<div class="mut">No sub-folders</div>'}</div><div class="row"><button id="useF" ${j.roots?'disabled':''}>Use this folder</button><button id="cancelF">Cancel</button></div>`;
   b.querySelectorAll('#brw div[data-p]').forEach(d=>d.onclick=()=>browse(d.dataset.p));$('cancelF').onclick=()=>{delete b.dataset.busy;renderPlacesWin()};
