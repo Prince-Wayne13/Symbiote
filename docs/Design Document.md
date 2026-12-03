@@ -180,6 +180,7 @@ Priority: **M** must, **S** should, **L** later.
 | D-16 | Corrections are logged with their profile from day one | Training data later |
 | D-17 | Heat and link numbers are the ones the current page already uses; the server computes them and the page only draws | You have seen them work, so nothing changes visibly when the server takes over |
 | D-18 | New files are red until indexed and linked (at least 10 minutes); purple means heat only | One colour, one meaning |
+| D-19 | Detect changes with the operating system's own change notifications first, called directly on Windows with no extra library; polling only as a fallback | Notifications cost almost nothing while idle. Rescanning a large folder every second wastes CPU and disk (see 5.4.1) |
 
 # 5. Architecture
 
@@ -260,6 +261,40 @@ It takes one folder path on the command line, scans the whole folder every secon
 | Source | `push` when a git HEAD changed in the batch, `sync` when more than 50 files changed in 5 seconds, `download` in a download place, else `edit`; `unknown` when unsure. |
 | Order of work | Append to the log, then update memory (WT-5). On start, replay unapplied log entries, then reconcile with the folder. |
 | Event size | Events carry paths and metadata; link extraction and reading happen in the job runner, not the watcher. |
+
+### 5.4.1 D-19: change notifications first, polling as fallback
+
+**Status:** built (3 December 2026) and tested with a stand-in for the Windows notifier. **Not yet run on a real Windows machine.** Recorded 3 December 2026.
+
+**Where the code is today.** `symbiote_watch.py` does not follow the table above yet. It rescans the whole folder (names, sizes, modified times) about once a second. That is simple and safe, but the cost grows with the number of files. A small notes folder is fine. A Downloads folder with tens of thousands of files would rescan constantly. This has not been measured, so the point where it becomes slow is unknown.
+
+**Decision.** Use the operating system's change notifications as the main way to detect changes (on Windows, the `ReadDirectoryChangesW` interface, called directly from Python with the built-in `ctypes`). Keep polling, but only as a fallback. The choice is made per place, at start, and shown in the AGENT window ("Detecting changes: notifications" or "Detecting changes: polling, and why").
+
+| Rule | Detail |
+| --- | --- |
+| Primary | Notifications for each watched place. The program does nothing between events. |
+| Safety net | A slow reconcile scan (default every 10 minutes, a setting) and one scan at start and when the laptop wakes, to catch anything missed or changed while off. |
+| Fallback to polling | If the Windows call is not available (Mac and Linux for now), if starting it fails, if the observer reports an error, if the place is on a network or removable drive where notifications are unreliable, or if a start-up self-test fails (see below). The reason is written to the log and shown in the AGENT window. Nothing is lost, it is only slower and heavier. |
+| Self-test | When a place starts, the program checks that notifications actually arrive (it creates a tiny hidden marker file, `.symbiote-selftest-<random>`, in the watched folder, waits for its notification, then deletes it; if the folder cannot be written to, polling is used). If no event arrives within a few seconds, it falls back to polling for that place. This is the "if it works" test: notifications are used only when proven on this machine. |
+| Stability | Unchanged. A change is accepted only after the file looks the same on 2 checks, so half-finished downloads and saves stay quiet. Events trigger the check, and the check reads size and modified time only. |
+| Batching | Unchanged. Events collect for `debounce_seconds` (2). 20 saves at once are still one batch. |
+| Ordering | Unchanged. Append to the log first, then update memory (WT-5). |
+| Opens | Unaffected. Opens come from the recent-files list (separate thread), not from change notifications. |
+
+**Why the direct Windows call and not the `watchdog` library.**
+- Both use the same Windows mechanism underneath, so idle cost is the same (near zero). The difference is the layer on top.
+- Calling it directly removes the library's extra threads, event objects and queue. Less work per event, and the biggest saving is when thousands of files change at once.
+- We choose the buffer size (large, to avoid dropped events) and ask only for the change types we use (name, size, modified time), so Windows reports less.
+- No dependency to install, nothing to break when a library updates, and the installers stay as they are.
+- This has not been benchmarked. The expected gain over `watchdog` is small in everyday use and larger in bursts. The first build should include a simple measurement (CPU and events per second while 5,000 files change) so the choice is confirmed with numbers, not assumed.
+
+**Cost and trade-offs.**
+- Expected result: edits appear within about 2 to 3 seconds (the debounce), with near-zero idle CPU and disk.
+- More code to write and test than using a library, and it is Windows-only. Mac and Linux stay on polling until a notification backend is added for them (a later decision, and `watchdog` can be used there without affecting Windows).
+- Risk: notifications can overflow or drop events when thousands of files change at once. The reconcile scan after a large batch, and the 10-minute scan, cover this.
+- The tests must cover both modes, and must prove that a file the program should not read is still never opened in either mode.
+
+**Not decided here.** Whether to build it now. That needs your approval before any patch is made.
 
 ## 5.5 Data flows
 

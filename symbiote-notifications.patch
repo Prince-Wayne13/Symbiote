@@ -1,0 +1,516 @@
+From 6d2b083dceb4ad7afb79708cb81008517bc87035 Mon Sep 17 00:00:00 2001
+From: Prince Msowoya <prince@localhost>
+Date: Thu, 3 Dec 2026 07:58:58 +0000
+Subject: [PATCH] D-19: Windows change notifications first (ctypes), polling
+ fallback, self-test, bench command
+
+---
+ docs/Design Document.md |  35 +++++++
+ docs/WORKLOG.md         |  28 +++++
+ symbiote_watch.py       | 224 +++++++++++++++++++++++++++++++++++++++-
+ tests/test_notify.py    | 110 ++++++++++++++++++++
+ 4 files changed, 394 insertions(+), 3 deletions(-)
+ create mode 100644 tests/test_notify.py
+
+diff --git a/docs/Design Document.md b/docs/Design Document.md
+index 901fb9d..ad27d83 100644
+--- a/docs/Design Document.md	
++++ b/docs/Design Document.md	
+@@ -180,6 +180,7 @@ Priority: **M** must, **S** should, **L** later.
+ | D-16 | Corrections are logged with their profile from day one | Training data later |
+ | D-17 | Heat and link numbers are the ones the current page already uses; the server computes them and the page only draws | You have seen them work, so nothing changes visibly when the server takes over |
+ | D-18 | New files are red until indexed and linked (at least 10 minutes); purple means heat only | One colour, one meaning |
++| D-19 | Detect changes with the operating system's own change notifications first, called directly on Windows with no extra library; polling only as a fallback | Notifications cost almost nothing while idle. Rescanning a large folder every second wastes CPU and disk (see 5.4.1) |
+ 
+ # 5. Architecture
+ 
+@@ -261,6 +262,40 @@ It takes one folder path on the command line, scans the whole folder every secon
+ | Order of work | Append to the log, then update memory (WT-5). On start, replay unapplied log entries, then reconcile with the folder. |
+ | Event size | Events carry paths and metadata; link extraction and reading happen in the job runner, not the watcher. |
+ 
++### 5.4.1 D-19: change notifications first, polling as fallback
++
++**Status:** built (3 December 2026) and tested with a stand-in for the Windows notifier. **Not yet run on a real Windows machine.** Recorded 3 December 2026.
++
++**Where the code is today.** `symbiote_watch.py` does not follow the table above yet. It rescans the whole folder (names, sizes, modified times) about once a second. That is simple and safe, but the cost grows with the number of files. A small notes folder is fine. A Downloads folder with tens of thousands of files would rescan constantly. This has not been measured, so the point where it becomes slow is unknown.
++
++**Decision.** Use the operating system's change notifications as the main way to detect changes (on Windows, the `ReadDirectoryChangesW` interface, called directly from Python with the built-in `ctypes`). Keep polling, but only as a fallback. The choice is made per place, at start, and shown in the AGENT window ("Detecting changes: notifications" or "Detecting changes: polling, and why").
++
++| Rule | Detail |
++| --- | --- |
++| Primary | Notifications for each watched place. The program does nothing between events. |
++| Safety net | A slow reconcile scan (default every 10 minutes, a setting) and one scan at start and when the laptop wakes, to catch anything missed or changed while off. |
++| Fallback to polling | If the Windows call is not available (Mac and Linux for now), if starting it fails, if the observer reports an error, if the place is on a network or removable drive where notifications are unreliable, or if a start-up self-test fails (see below). The reason is written to the log and shown in the AGENT window. Nothing is lost, it is only slower and heavier. |
++| Self-test | When a place starts, the program checks that notifications actually arrive (it creates a tiny hidden marker file, `.symbiote-selftest-<random>`, in the watched folder, waits for its notification, then deletes it; if the folder cannot be written to, polling is used). If no event arrives within a few seconds, it falls back to polling for that place. This is the "if it works" test: notifications are used only when proven on this machine. |
++| Stability | Unchanged. A change is accepted only after the file looks the same on 2 checks, so half-finished downloads and saves stay quiet. Events trigger the check, and the check reads size and modified time only. |
++| Batching | Unchanged. Events collect for `debounce_seconds` (2). 20 saves at once are still one batch. |
++| Ordering | Unchanged. Append to the log first, then update memory (WT-5). |
++| Opens | Unaffected. Opens come from the recent-files list (separate thread), not from change notifications. |
++
++**Why the direct Windows call and not the `watchdog` library.**
++- Both use the same Windows mechanism underneath, so idle cost is the same (near zero). The difference is the layer on top.
++- Calling it directly removes the library's extra threads, event objects and queue. Less work per event, and the biggest saving is when thousands of files change at once.
++- We choose the buffer size (large, to avoid dropped events) and ask only for the change types we use (name, size, modified time), so Windows reports less.
++- No dependency to install, nothing to break when a library updates, and the installers stay as they are.
++- This has not been benchmarked. The expected gain over `watchdog` is small in everyday use and larger in bursts. The first build should include a simple measurement (CPU and events per second while 5,000 files change) so the choice is confirmed with numbers, not assumed.
++
++**Cost and trade-offs.**
++- Expected result: edits appear within about 2 to 3 seconds (the debounce), with near-zero idle CPU and disk.
++- More code to write and test than using a library, and it is Windows-only. Mac and Linux stay on polling until a notification backend is added for them (a later decision, and `watchdog` can be used there without affecting Windows).
++- Risk: notifications can overflow or drop events when thousands of files change at once. The reconcile scan after a large batch, and the 10-minute scan, cover this.
++- The tests must cover both modes, and must prove that a file the program should not read is still never opened in either mode.
++
++**Not decided here.** Whether to build it now. That needs your approval before any patch is made.
++
+ ## 5.5 Data flows
+ 
+ **Placing a folder (once):** confirm place, create memory, walk the folder recording metadata, run the profile detector, readers produce text for allowed files, jobs write summaries and vectors, links are built, a report is written. Metadata is visible immediately; summaries arrive later as jobs finish.
+diff --git a/docs/WORKLOG.md b/docs/WORKLOG.md
+index c9a446d..514eab5 100644
+--- a/docs/WORKLOG.md
++++ b/docs/WORKLOG.md
+@@ -2,6 +2,34 @@
+ 
+ Newest first. One entry per change set: what changed, why, how it was checked.
+ 
++## 2026-12-03: D-19 built, change notifications first
++
++**Changed** (`symbiote_watch.py`, `tests/test_notify.py`)
++- `WinNotifier`: calls `ReadDirectoryChangesW` directly through `ctypes` (256 KB buffer, name/size/last-write/creation changes, whole tree). Stopped cleanly with `CancelIoEx`.
++- Notifications only wake the existing scan/stability/batching code. When idle the watcher sleeps (5 s tick for the cooling sweep) and does not scan. A full safety-net scan runs every 10 minutes (`reconcile_seconds`).
++- Start-up self-test with a hidden marker file. Falls back to polling, with a reason, if: not Windows, network or removable drive, `use_notifications` off, notifier cannot start, no event arrives in 4 s, or Windows reports an error later.
++- Each place reports `detect` (mode and reason) in the places API, plus an AGENT feed line.
++- New command: `python symbiote_watch.py bench`.
++- New settings: `use_notifications`, `reconcile_seconds`, `notify_selftest_seconds`.
++
++**Measured** (Linux build machine, 5,000 files): one rescan = 70 ms (65 ms CPU). Polling once a second therefore costs about 6.5% of a CPU core all day while idle. Windows is likely slower. The notification half of `bench` only runs on Windows and has **not** been run yet.
++
++**Checked:** 49 tests pass, including a stand-in notifier: idle means zero scans for 7 s; a new file is picked up and confirmed on repeated checks; a failed self-test, and a failure mid-run, both fall back to polling and keep working.
++
++**Not checked:** the real Windows call (`ctypes`). Needs a run on Windows: `python symbiote_watch.py bench`, then watch the AGENT feed for "Detecting changes: notifications".
++
++**Known test quirk:** running the whole suite many times in a row can fail with "no free port near 18700" because the server does not reuse ports still in TIME_WAIT. Waiting about a minute clears it. It happens without these changes too. Not changed (reusing ports is risky on Windows).
++
++## 2026-12-03: design decision D-19 recorded (no code changed)
++
++**Decision:** detect changes with the operating system's change notifications first, and fall back to polling only if they are not installed, fail, or fail a start-up self-test. Reason: avoid the CPU and disk cost of rescanning large folders every second. Details are in `docs/Design Document.md`, section 5.4.1 and row D-19.
++
++**Found while writing it:** the Design Document already described an event-driven watcher with a slow reconcile scan, but the built code polls. D-19 closes that gap on paper. The code is not changed yet.
++
++**Chosen:** call the Windows interface directly (`ReadDirectoryChangesW` through `ctypes`) rather than the `watchdog` library: fewer layers, less cost per event, no dependency. Mac and Linux stay on polling for now. First build must include a measurement.
++
++**Open:** whether to build it now.
++
+ ## 2026-12-03: opens from the operating system (watched folder only)
+ 
+ **Why:** heat only came from edits and from opens pressed inside the page. Playing a video or opening an image in Windows was invisible. Scope must stay inside the folder the person chose.
+diff --git a/symbiote_watch.py b/symbiote_watch.py
+index 1f11514..585a525 100644
+--- a/symbiote_watch.py
++++ b/symbiote_watch.py
+@@ -52,6 +52,7 @@ DEFAULTS = {
+     # readers (profile decides who may read)
+     'readable_extensions': ['.md', '.markdown', '.txt'], 'max_read_kb': 2048,
+     # loops (8.7)
++    'use_notifications': True, 'reconcile_seconds': 600, 'notify_selftest_seconds': 4,
+     'watch_opens': True, 'opens_poll_seconds': 2, 'opens_min_gap_seconds': 20,
+     'loop_markers': ['TODO', 'FIXME', 'XXX', 'ask', 'to check', 'check', '???'], 'loops_shown': 20,
+     # downloads (8.11)
+@@ -802,6 +803,8 @@ class Place:
+         self.index_q = []
+         self.stop = threading.Event()
+         self.thread = None
++        self.wake, self.notifier, self.settle_until = threading.Event(), None, 0.0
++        self.detect = {'mode': 'polling', 'reason': 'not started yet'}
+         self.last_snapshot = 0.0
+         self.head = None
+         self.recent_bursts = []
+@@ -958,7 +961,7 @@ class Place:
+ 
+     def _public(self):
+         return {'id': self.id, 'name': self.name, 'path': self.path, 'profile': self.profile, 'status': self.status,
+-                'paused': self.meta.get('status') == 'paused', 'counts': {'files': sum(1 for n in self.mem.nodes.values() if n['k'] == 'f')}}
++                'paused': self.meta.get('status') == 'paused', 'detect': self.detect, 'counts': {'files': sum(1 for n in self.mem.nodes.values() if n['k'] == 'f')}}
+ 
+     # ── why card
+     def why(self, node_id):
+@@ -1180,11 +1183,26 @@ class Place:
+             self.index_pending(initial=True)
+             self.set_status('watching', 'Watching %s' % self.name, len(self.mem.nodes), len(self.mem.nodes))
+             last_sweep = 0.0
++            last_poll = time.time()  # the start-up reconcile just ran, so the next safety-net rescan is a full interval away
++            self.start_detection(CFG())
+             while not self.stop.is_set():
+                 cfg = CFG()
+-                time.sleep(cfg['poll_seconds'])
+                 try:
+-                    self.poll(cfg)
++                    if self.notifier:
++                        # idle: sleep until Windows reports a change (or 5 s for the cooling sweep). No scanning.
++                        busy = bool(self.pending or self.buf) or time.time() < self.settle_until
++                        self.wake.wait(cfg['poll_seconds'] if busy else 5.0)
++                        if self.stop.is_set():
++                            break
++                        self.wake.clear()
++                        now = time.time()
++                        do_poll = bool(self.pending or self.buf) or now < self.settle_until or now - last_poll >= cfg['reconcile_seconds']
++                    else:
++                        time.sleep(cfg['poll_seconds'])
++                        do_poll = True
++                    if do_poll:
++                        self.poll(cfg)
++                        last_poll = time.time()
+                     if time.time() - last_sweep > 5:
+                         last_sweep = time.time()
+                         self.sweep_tiers()
+@@ -1198,6 +1216,61 @@ class Place:
+             traceback.print_exc()
+             self.set_status('error', 'The watcher for this place stopped. See the daemon log.')
+ 
++    def poke(self):
++        cfg = CFG()
++        self.settle_until = time.time() + cfg['stable_checks'] * cfg['poll_seconds'] + cfg['debounce_seconds'] + 1
++        self.wake.set()
++
++    def start_detection(self, cfg):
++        """Use Windows change notifications if they are proven to work here; otherwise poll, and say why."""
++        reason = None
++        if not cfg.get('use_notifications', True):
++            reason = 'switched off in settings'
++        else:
++            ok, why = WinNotifier.supported(self.path)
++            reason = None if ok else why
++        n = None
++        if reason is None:
++            seen, marker = threading.Event(), '.symbiote-selftest-' + secrets.token_hex(4)
++
++            def on_event(name):
++                if name is None or name == marker:
++                    seen.set()
++                if name is None or notify_relevant(name, CFG()):
++                    self.poke()
++            n = WinNotifier(self.path, on_event, self.notify_failed)
++            try:
++                n.start()
++                mp = os.path.join(self.path, marker)
++                with open(mp, 'w') as f:
++                    f.write('x')
++                try:
++                    if not seen.wait(cfg.get('notify_selftest_seconds', 4)):
++                        reason = 'start-up test failed: no notification arrived'
++                finally:  # keep the marker until its event arrives, then always remove it
++                    try:
++                        os.remove(mp)
++                    except OSError:
++                        pass
++            except Exception as ex:
++                reason = 'could not start (%s)' % ex
++            if reason:
++                n.close()
++                n = None
++        self.notifier = n
++        self.detect = {'mode': 'notifications', 'reason': None} if n else {'mode': 'polling', 'reason': reason}
++        head = 'Detecting changes: notifications' if n else 'Detecting changes: polling'
++        detail = 'Windows tells Symbiote when something changes; a full rescan runs every %d min as a safety net.' % (cfg['reconcile_seconds'] // 60) if n else reason
++        self.emit('feed', {'lines': [self.feed('INFO', head, detail)]})
++
++    def notify_failed(self, why):
++        if self.stop.is_set():
++            return
++        self.notifier = None
++        self.detect = {'mode': 'polling', 'reason': 'notifications stopped: ' + why}
++        self.emit('feed', {'lines': [self.feed('WARN', 'Detecting changes: back to polling', why)]})
++        self.wake.set()
++
+     def wait_offline(self):
+         while not self.stop.is_set() and not os.path.isdir(self.path):
+             time.sleep(3)
+@@ -1505,6 +1578,9 @@ class Place:
+ 
+     def shutdown(self):
+         self.stop.set()
++        self.wake.set()
++        if self.notifier:
++            self.notifier.close()
+         try:
+             self.snapshot(True)
+         except Exception:
+@@ -1593,6 +1669,104 @@ def recent_opens(since, state):
+     return res
+ 
+ 
++
++# ───────────────────────────── change notifications (D-19) ─────────────────────────────
++# Windows can tell us when something in a folder changes, so nothing has to be rescanned while idle.
++# We call ReadDirectoryChangesW directly (ctypes, built in; no extra library). The notification only
++# WAKES the existing stability and batching logic: it never decides what changed, the scan still does.
++def parse_notify_buffer(buf):
++    """FILE_NOTIFY_INFORMATION records -> list of (action, path relative to the watched folder)."""
++    import struct
++    out, pos, n = [], 0, len(buf)
++    while pos + 12 <= n:
++        nxt, act, ln = struct.unpack_from('<III', buf, pos)
++        out.append((act, bytes(buf[pos + 12:pos + 12 + ln]).decode('utf-16-le', 'replace')))
++        if not nxt:
++            break
++        pos += nxt
++    return out
++
++
++def notify_relevant(name, cfg):
++    """False for events inside ignored places (hidden folders, _symbiote, node_modules...) so they do not wake the watcher."""
++    ign, part = cfg['ignore_patterns'], cfg['partial_patterns']
++    for comp in name.replace('\\', '/').split('/'):
++        if comp and match_any(comp, ign) and not match_any(comp, part):
++            return False
++    return True
++
++
++class WinNotifier:
++    FILTER = 0x01 | 0x02 | 0x08 | 0x10 | 0x40  # file name, folder name, size, last write, creation
++
++    def __init__(self, path, on_event, on_fail):
++        self.path, self.on_event, self.on_fail = path, on_event, on_fail
++        self.closing, self.thread, self.handle, self.k = False, None, None, None
++
++    @staticmethod
++    def supported(path):
++        if os.name != 'nt':
++            return False, 'change notifications are only built for Windows so far'
++        try:
++            import ctypes
++            root = os.path.splitdrive(os.path.abspath(path))[0] + '\\'
++            kind = ctypes.windll.kernel32.GetDriveTypeW(root)
++            if kind in (2, 4):
++                return False, 'this is a %s drive, where notifications are unreliable' % ('network' if kind == 4 else 'removable')
++            return True, None
++        except Exception as ex:
++            return False, 'Windows interface not available (%s)' % ex
++
++    def start(self):
++        import ctypes
++        from ctypes import wintypes
++        k = self.k = ctypes.WinDLL('kernel32', use_last_error=True)
++        k.CreateFileW.restype = wintypes.HANDLE
++        k.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID, wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
++        k.ReadDirectoryChangesW.restype = wintypes.BOOL
++        k.ReadDirectoryChangesW.argtypes = [wintypes.HANDLE, wintypes.LPVOID, wintypes.DWORD, wintypes.BOOL, wintypes.DWORD, wintypes.LPVOID, wintypes.LPVOID, wintypes.LPVOID]
++        k.CancelIoEx.argtypes = [wintypes.HANDLE, wintypes.LPVOID]
++        k.CloseHandle.argtypes = [wintypes.HANDLE]
++        # list-directory access, share everything, open the directory itself (backup semantics)
++        h = k.CreateFileW(self.path, 0x0001, 0x7, None, 3, 0x02000000, None)
++        if h is None or h == ctypes.c_void_p(-1).value:
++            raise OSError('could not open the folder for watching (error %d)' % ctypes.get_last_error())
++        self.handle = h
++        self.thread = threading.Thread(target=self._loop, name='notify', daemon=True)
++        self.thread.start()
++
++    def _loop(self):
++        import ctypes
++        from ctypes import wintypes
++        k, h = self.k, self.handle
++        buf = ctypes.create_string_buffer(256 * 1024)
++        ret = wintypes.DWORD(0)
++        while not self.closing:
++            ok = k.ReadDirectoryChangesW(h, buf, len(buf), True, self.FILTER, ctypes.byref(ret), None, None)
++            if self.closing:
++                return
++            if not ok:
++                self.on_fail('Windows reported error %d' % ctypes.get_last_error())
++                return
++            if ret.value == 0:
++                self.on_event(None)  # buffer overflowed: some events were lost, so ask for a full scan
++                continue
++            for _act, name in parse_notify_buffer(ctypes.string_at(buf, ret.value)):
++                self.on_event(name)
++
++    def close(self):
++        self.closing = True
++        if self.k and self.handle:
++            try:
++                self.k.CancelIoEx(self.handle, None)
++                if self.thread:
++                    self.thread.join(2)
++                self.k.CloseHandle(self.handle)
++            except Exception:
++                pass
++            self.handle = None
++
++
+ # ───────────────────────────── the daemon ─────────────────────────────
+ ALLOWED_ROOT_NAMES = ('/mnt', '/media', '/Volumes')
+ 
+@@ -2109,10 +2283,54 @@ def cmd_today(show_all=False):
+         print('No open loops found (or no places are being watched yet).')
+ 
+ 
++
++def cmd_bench():
++    """Measure what polling costs and what notifications cost, so the choice is confirmed with numbers."""
++    import tempfile, shutil
++    N = 5000
++    d = tempfile.mkdtemp(prefix='symbiote-bench-')
++    try:
++        for i in range(N):
++            with open(os.path.join(d, 'f%05d.txt' % i), 'w') as f:
++                f.write('x')
++        cfg = CFG()
++        t, c = time.perf_counter(), time.process_time()
++        for _ in range(5):
++            scan_tree(d, cfg)
++        wall, cpu = (time.perf_counter() - t) / 5, (time.process_time() - c) / 5
++        print('POLLING: one rescan of %d files takes %.0f ms (%.0f ms of CPU).' % (N, wall * 1000, cpu * 1000))
++        print('         At one rescan per second that is about %.1f%% of one CPU core, all day, even when nothing changes.' % (cpu * 100))
++        if os.name != 'nt':
++            print('NOTIFICATIONS: skipped (Windows only so far).')
++            return
++        ev = [0]
++        wn = WinNotifier(d, lambda name: ev.__setitem__(0, ev[0] + 1), lambda why: print('notifier failed:', why))
++        wn.start()
++        time.sleep(0.5)
++        c = time.process_time()
++        time.sleep(5)
++        print('NOTIFICATIONS: idle for 5 s used %.0f ms of CPU (polling would have used about %.0f ms).' % ((time.process_time() - c) * 1000, cpu * 5000))
++        ev[0], c, t = 0, time.process_time(), time.perf_counter()
++        for i in range(N):
++            with open(os.path.join(d, 'g%05d.txt' % i), 'w') as f:
++                f.write('y')
++        last, quiet = -1, 0
++        while quiet < 3:
++            time.sleep(0.3)
++            quiet = quiet + 1 if ev[0] == last else 0
++            last = ev[0]
++        print('NOTIFICATIONS: %d files created -> %d events, %.0f ms of CPU (includes writing the files), %.1f s elapsed.' % (N, ev[0], (time.process_time() - c) * 1000, time.perf_counter() - t))
++        wn.close()
++    finally:
++        shutil.rmtree(d, ignore_errors=True)
++
++
+ def main(argv):
+     cmd = argv[0] if argv else ''
+     if cmd == 'serve':
+         return serve(True)
++    if cmd == 'bench':
++        return cmd_bench()
+     if cmd == 'today':
+         return cmd_today('--all' in argv)
+     if cmd == 'status':
+diff --git a/tests/test_notify.py b/tests/test_notify.py
+new file mode 100644
+index 0000000..37722bb
+--- /dev/null
++++ b/tests/test_notify.py
+@@ -0,0 +1,110 @@
++import os, struct, time, threading
++import symbiote_watch as sw
++import fixtures as fx
++from test_watch import mk
++
++
++def rec(action, name, last=False):
++    b = name.encode('utf-16-le')
++    size = 12 + len(b)
++    size += (-size) % 4
++    nxt = 0 if last else size
++    return struct.pack('<III', nxt, action, len(b)) + b + b'\x00' * (size - 12 - len(b))
++
++
++def test_parse_notify_buffer_reads_every_record():
++    buf = rec(1, 'a.txt') + rec(3, 'sub\\b c.md') + rec(2, 'é.txt', last=True)
++    assert sw.parse_notify_buffer(buf) == [(1, 'a.txt'), (3, 'sub\\b c.md'), (2, 'é.txt')]
++
++
++def test_ignored_places_do_not_wake_the_watcher():
++    cfg = sw.CFG()
++    assert not sw.notify_relevant('.git\\index', cfg)
++    assert not sw.notify_relevant('_symbiote\\db', cfg)
++    assert not sw.notify_relevant('node_modules\\x\\y.js', cfg)
++    assert sw.notify_relevant('notes\\a.md', cfg)
++    assert sw.notify_relevant('movie.mp4.crdownload', cfg)  # partial downloads still count
++
++
++class FakeNotifier:
++    """Behaves like the Windows notifier: reports names of new entries, and can be told to fail."""
++    fail_start = False
++
++    def __init__(self, path, on_event, on_fail):
++        self.path, self.on_event, self.on_fail, self.closing = path, on_event, on_fail, False
++
++    @staticmethod
++    def supported(path):
++        return True, None
++
++    def start(self):
++        if FakeNotifier.fail_start:
++            raise OSError('simulated failure')
++        self.seen = set(os.listdir(self.path))
++        threading.Thread(target=self._loop, daemon=True).start()
++
++    def _loop(self):
++        while not self.closing:
++            cur = set(os.listdir(self.path))
++            for n in cur - self.seen:
++                self.on_event(n)
++            self.seen = cur
++            time.sleep(0.02)
++
++    def close(self):
++        self.closing = True
++
++
++def wait(cond, secs=8):
++    end = time.time() + secs
++    while time.time() < end:
++        if cond():
++            return True
++        time.sleep(0.05)
++    return False
++
++
++def test_notification_mode_is_idle_then_reacts_to_a_change(home, monkeypatch):
++    monkeypatch.setattr(sw, 'WinNotifier', FakeNotifier)
++    root, pl = mk(home)
++    polls = []
++    real = pl.poll
++    pl.poll = lambda cfg: (polls.append(1), real(cfg))[1]
++    pl.start()
++    try:
++        assert wait(lambda: pl.detect['mode'] == 'notifications')
++        time.sleep(7)  # idle: only the safety-net rescan (every 10 min) could poll, so nothing should
++        assert len(polls) == 0
++        (root / 'Fresh note.md').write_text('# fresh\n')
++        assert wait(lambda: 'Fresh note.md' in pl.mem.nodes)
++        assert len(polls) >= 2  # woken, then confirmed stable on repeated checks
++    finally:
++        pl.shutdown()
++
++
++def test_failed_selftest_falls_back_to_polling_with_a_reason(home, monkeypatch):
++    monkeypatch.setattr(sw, 'WinNotifier', FakeNotifier)
++    FakeNotifier.fail_start = True
++    try:
++        root, pl = mk(home)
++        pl.start()
++        assert wait(lambda: pl.detect['mode'] == 'polling' and 'simulated failure' in pl.detect['reason'])
++        (root / 'Fresh note.md').write_text('# fresh\n')
++        assert wait(lambda: 'Fresh note.md' in pl.mem.nodes)  # polling still works
++    finally:
++        FakeNotifier.fail_start = False
++        pl.shutdown()
++
++
++def test_mid_run_failure_switches_to_polling(home, monkeypatch):
++    monkeypatch.setattr(sw, 'WinNotifier', FakeNotifier)
++    root, pl = mk(home)
++    pl.start()
++    try:
++        assert wait(lambda: pl.detect['mode'] == 'notifications')
++        pl.notify_failed('Windows reported error 5')
++        assert pl.detect['mode'] == 'polling' and 'error 5' in pl.detect['reason']
++        (root / 'Fresh note.md').write_text('# fresh\n')
++        assert wait(lambda: 'Fresh note.md' in pl.mem.nodes)
++    finally:
++        pl.shutdown()
+-- 
+2.43.0
+

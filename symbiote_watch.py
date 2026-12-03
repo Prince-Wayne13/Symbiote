@@ -52,6 +52,8 @@ DEFAULTS = {
     # readers (profile decides who may read)
     'readable_extensions': ['.md', '.markdown', '.txt'], 'max_read_kb': 2048,
     # loops (8.7)
+    'use_notifications': True, 'reconcile_seconds': 600, 'notify_selftest_seconds': 4,
+    'watch_opens': True, 'opens_poll_seconds': 2, 'opens_min_gap_seconds': 20,
     'loop_markers': ['TODO', 'FIXME', 'XXX', 'ask', 'to check', 'check', '???'], 'loops_shown': 20,
     # downloads (8.11)
     'stale_days': 90, 'big_file_mb': 500, 'partial_old_hours': 24, 'installer_old_days': 30,
@@ -801,6 +803,8 @@ class Place:
         self.index_q = []
         self.stop = threading.Event()
         self.thread = None
+        self.wake, self.notifier, self.settle_until = threading.Event(), None, 0.0
+        self.detect = {'mode': 'polling', 'reason': 'not started yet'}
         self.last_snapshot = 0.0
         self.head = None
         self.recent_bursts = []
@@ -957,7 +961,7 @@ class Place:
 
     def _public(self):
         return {'id': self.id, 'name': self.name, 'path': self.path, 'profile': self.profile, 'status': self.status,
-                'paused': self.meta.get('status') == 'paused', 'counts': {'files': sum(1 for n in self.mem.nodes.values() if n['k'] == 'f')}}
+                'paused': self.meta.get('status') == 'paused', 'detect': self.detect, 'counts': {'files': sum(1 for n in self.mem.nodes.values() if n['k'] == 'f')}}
 
     # ── why card
     def why(self, node_id):
@@ -1110,6 +1114,17 @@ class Place:
             self.after_user_event(rel, before)
             return {'ok': True, 'id': node_id}
 
+    def record_open(self, rel, source):
+        with self.lock:
+            n = self.mem.nodes.get(rel)
+            if n is None or n['s'] or n['k'] != 'f':
+                return False  # unknown, a folder, or a sensitive-looking name: never recorded
+            before = score_of(heat_now(n, Clock.now(), CFG()), CFG())
+            self.append([{'type': 'open', 'path': rel}])
+            self.snapshot()
+            self.after_user_event(rel, before, source)
+            return True
+
     def forget(self):
         with self.lock:
             self.append([{'type': 'forget'}])
@@ -1136,13 +1151,13 @@ class Place:
                 chips.append({'label': 'what do I like?', 'kind': 'term'})
             return chips
 
-    def after_user_event(self, rel, before):
+    def after_user_event(self, rel, before, source=None):
         cfg = CFG()
         n = self.mem.nodes.get(rel)
         if not n:
             return
         sc = score_of(heat_now(n, Clock.now(), cfg), cfg)
-        lines = [self.feed('OPEN', '%s opened' % self.disp(rel), 'heat +%.1f, opened %d time%s' % (cfg['heat_open'], n['op'], '' if n['op'] == 1 else 's'),
+        lines = [self.feed('OPEN', '%s opened' % self.disp(rel), 'heat +%.1f, opened %d time%s%s' % (cfg['heat_open'], n['op'], '' if n['op'] == 1 else 's', ' (' + source + ')' if source else ''),
                            {'path': rel if not self.path_hidden(rel) else None})]
         if before < cfg['hot_score'] <= sc:
             lines.append(self.feed('HEAT', '%s reached working memory' % self.disp(rel), '%d open%s, %d edit%s, %d search%s' % (n['op'], '' if n['op'] == 1 else 's', n['ed'], '' if n['ed'] == 1 else 's', n['se'], '' if n['se'] == 1 else 'es'), {'path': rel}))
@@ -1168,11 +1183,26 @@ class Place:
             self.index_pending(initial=True)
             self.set_status('watching', 'Watching %s' % self.name, len(self.mem.nodes), len(self.mem.nodes))
             last_sweep = 0.0
+            last_poll = time.time()  # the start-up reconcile just ran, so the next safety-net rescan is a full interval away
+            self.start_detection(CFG())
             while not self.stop.is_set():
                 cfg = CFG()
-                time.sleep(cfg['poll_seconds'])
                 try:
-                    self.poll(cfg)
+                    if self.notifier:
+                        # idle: sleep until Windows reports a change (or 5 s for the cooling sweep). No scanning.
+                        busy = bool(self.pending or self.buf) or time.time() < self.settle_until
+                        self.wake.wait(cfg['poll_seconds'] if busy else 5.0)
+                        if self.stop.is_set():
+                            break
+                        self.wake.clear()
+                        now = time.time()
+                        do_poll = bool(self.pending or self.buf) or now < self.settle_until or now - last_poll >= cfg['reconcile_seconds']
+                    else:
+                        time.sleep(cfg['poll_seconds'])
+                        do_poll = True
+                    if do_poll:
+                        self.poll(cfg)
+                        last_poll = time.time()
                     if time.time() - last_sweep > 5:
                         last_sweep = time.time()
                         self.sweep_tiers()
@@ -1185,6 +1215,61 @@ class Place:
         except Exception:
             traceback.print_exc()
             self.set_status('error', 'The watcher for this place stopped. See the daemon log.')
+
+    def poke(self):
+        cfg = CFG()
+        self.settle_until = time.time() + cfg['stable_checks'] * cfg['poll_seconds'] + cfg['debounce_seconds'] + 1
+        self.wake.set()
+
+    def start_detection(self, cfg):
+        """Use Windows change notifications if they are proven to work here; otherwise poll, and say why."""
+        reason = None
+        if not cfg.get('use_notifications', True):
+            reason = 'switched off in settings'
+        else:
+            ok, why = WinNotifier.supported(self.path)
+            reason = None if ok else why
+        n = None
+        if reason is None:
+            seen, marker = threading.Event(), '.symbiote-selftest-' + secrets.token_hex(4)
+
+            def on_event(name):
+                if name is None or name == marker:
+                    seen.set()
+                if name is None or notify_relevant(name, CFG()):
+                    self.poke()
+            n = WinNotifier(self.path, on_event, self.notify_failed)
+            try:
+                n.start()
+                mp = os.path.join(self.path, marker)
+                with open(mp, 'w') as f:
+                    f.write('x')
+                try:
+                    if not seen.wait(cfg.get('notify_selftest_seconds', 4)):
+                        reason = 'start-up test failed: no notification arrived'
+                finally:  # keep the marker until its event arrives, then always remove it
+                    try:
+                        os.remove(mp)
+                    except OSError:
+                        pass
+            except Exception as ex:
+                reason = 'could not start (%s)' % ex
+            if reason:
+                n.close()
+                n = None
+        self.notifier = n
+        self.detect = {'mode': 'notifications', 'reason': None} if n else {'mode': 'polling', 'reason': reason}
+        head = 'Detecting changes: notifications' if n else 'Detecting changes: polling'
+        detail = 'Windows tells Symbiote when something changes; a full rescan runs every %d min as a safety net.' % (cfg['reconcile_seconds'] // 60) if n else reason
+        self.emit('feed', {'lines': [self.feed('INFO', head, detail)]})
+
+    def notify_failed(self, why):
+        if self.stop.is_set():
+            return
+        self.notifier = None
+        self.detect = {'mode': 'polling', 'reason': 'notifications stopped: ' + why}
+        self.emit('feed', {'lines': [self.feed('WARN', 'Detecting changes: back to polling', why)]})
+        self.wake.set()
 
     def wait_offline(self):
         while not self.stop.is_set() and not os.path.isdir(self.path):
@@ -1463,13 +1548,223 @@ class Place:
         self.stop.clear()
         self.thread = threading.Thread(target=self.run, name='place-' + self.id, daemon=True)
         self.thread.start()
+        if CFG().get('watch_opens', True):
+            threading.Thread(target=self.watch_opens, name='opens-' + self.id, daemon=True).start()
+
+    def watch_opens(self):
+        """Count opens that happen outside Symbiote (double-click in Explorer, a video player, an image viewer),
+        for files inside THIS place only. Everything else the OS reports is dropped on the spot."""
+        root = os.path.normcase(os.path.realpath(self.path))
+        state, last_fire, since = {}, {}, Clock.now()
+        recent_opens(0, state)  # remember what already exists so old history is not replayed as new opens
+        while not self.stop.wait(max(1.0, CFG().get('opens_poll_seconds', 2))):
+            if not CFG().get('watch_opens', True):
+                continue
+            try:
+                for tgt, mt in recent_opens(since, state):
+                    full = os.path.normcase(os.path.realpath(tgt))
+                    if not full.startswith(root + os.sep):
+                        continue  # outside the chosen folder: ignored, never stored
+                    rel = os.path.relpath(full, root).replace(os.sep, '/')
+                    with self.lock:
+                        key = next((r for r in self.mem.nodes if os.path.normcase(r) == os.path.normcase(rel)), None)
+                    if key is None or time.time() - last_fire.get(key, 0) < CFG().get('opens_min_gap_seconds', 20):
+                        continue
+                    last_fire[key] = time.time()
+                    self.record_open(key, 'seen by the operating system')
+                since = Clock.now() - 1
+            except Exception:
+                traceback.print_exc()
 
     def shutdown(self):
         self.stop.set()
+        self.wake.set()
+        if self.notifier:
+            self.notifier.close()
         try:
             self.snapshot(True)
         except Exception:
             pass
+
+
+
+# ───────────────────────────── opens from the operating system ─────────────────────────────
+# When you open a file, Windows (and most Linux desktops) records it in a "recent files" list.
+# We read only that list, and only keep entries that point INSIDE a folder you chose to watch.
+def recent_sources():
+    out = []
+    if os.name == 'nt':
+        d = os.path.join(os.environ.get('APPDATA', ''), 'Microsoft', 'Windows', 'Recent')
+        if os.path.isdir(d):
+            out.append(('lnk', d))
+    else:
+        x = os.path.join(os.path.expanduser('~'), '.local', 'share', 'recently-used.xbel')
+        if os.path.isfile(x):
+            out.append(('xbel', x))
+    return out
+
+
+def parse_lnk_target(path):
+    """Read the target path out of a Windows .lnk shortcut (binary parse; nothing is executed)."""
+    import struct
+    try:
+        b = open(path, 'rb').read(65536)
+        if len(b) < 0x4C or struct.unpack_from('<I', b, 0)[0] != 0x4C:
+            return None
+        flags = struct.unpack_from('<I', b, 0x14)[0]
+        pos = 0x4C
+        if flags & 1:  # has link target id list
+            pos += 2 + struct.unpack_from('<H', b, pos)[0]
+        if not flags & 2:  # no link info
+            return None
+        base = pos
+        size, hsize, lflags = struct.unpack_from('<III', b, base)
+        if not lflags & 1:
+            return None
+        if hsize >= 0x24:
+            off = struct.unpack_from('<I', b, base + 0x1C)[0]
+            if off:
+                e = b.index(b'\x00\x00', base + off)
+                e += (e - (base + off)) % 2
+                return b[base + off:e].decode('utf-16-le')
+        off = struct.unpack_from('<I', b, base + 0x10)[0]
+        e = b.index(b'\x00', base + off)
+        return b[base + off:e].decode('mbcs' if os.name == 'nt' else 'latin-1')
+    except Exception:
+        return None
+
+
+def recent_opens(since, state):
+    """Yield (absolute_path, time) for files the OS says were opened after `since`."""
+    res = []
+    for kind, src in recent_sources():
+        if kind == 'lnk':
+            try:
+                entries = [e for e in os.scandir(src) if e.name.lower().endswith('.lnk')]
+            except OSError:
+                continue
+            for e in entries:
+                try:
+                    mt = e.stat().st_mtime
+                except OSError:
+                    continue
+                if mt <= since or state.get(e.path) == mt:
+                    continue
+                state[e.path] = mt
+                tgt = parse_lnk_target(e.path)
+                if tgt:
+                    res.append((tgt, mt))
+        else:
+            try:
+                import xml.etree.ElementTree as ET
+                for bm in ET.parse(src).getroot().iter('bookmark'):
+                    v = bm.get('visited') or bm.get('modified') or ''
+                    t = datetime.datetime.strptime(v[:19], '%Y-%m-%dT%H:%M:%S').replace(tzinfo=datetime.timezone.utc).timestamp()
+                    href = urllib.parse.unquote(bm.get('href', ''))
+                    if t > since and href.startswith('file://') and state.get(href) != t:
+                        state[href] = t
+                        res.append((href[7:], t))
+            except Exception:
+                continue
+    return res
+
+
+
+# ───────────────────────────── change notifications (D-19) ─────────────────────────────
+# Windows can tell us when something in a folder changes, so nothing has to be rescanned while idle.
+# We call ReadDirectoryChangesW directly (ctypes, built in; no extra library). The notification only
+# WAKES the existing stability and batching logic: it never decides what changed, the scan still does.
+def parse_notify_buffer(buf):
+    """FILE_NOTIFY_INFORMATION records -> list of (action, path relative to the watched folder)."""
+    import struct
+    out, pos, n = [], 0, len(buf)
+    while pos + 12 <= n:
+        nxt, act, ln = struct.unpack_from('<III', buf, pos)
+        out.append((act, bytes(buf[pos + 12:pos + 12 + ln]).decode('utf-16-le', 'replace')))
+        if not nxt:
+            break
+        pos += nxt
+    return out
+
+
+def notify_relevant(name, cfg):
+    """False for events inside ignored places (hidden folders, _symbiote, node_modules...) so they do not wake the watcher."""
+    ign, part = cfg['ignore_patterns'], cfg['partial_patterns']
+    for comp in name.replace('\\', '/').split('/'):
+        if comp and match_any(comp, ign) and not match_any(comp, part):
+            return False
+    return True
+
+
+class WinNotifier:
+    FILTER = 0x01 | 0x02 | 0x08 | 0x10 | 0x40  # file name, folder name, size, last write, creation
+
+    def __init__(self, path, on_event, on_fail):
+        self.path, self.on_event, self.on_fail = path, on_event, on_fail
+        self.closing, self.thread, self.handle, self.k = False, None, None, None
+
+    @staticmethod
+    def supported(path):
+        if os.name != 'nt':
+            return False, 'change notifications are only built for Windows so far'
+        try:
+            import ctypes
+            root = os.path.splitdrive(os.path.abspath(path))[0] + '\\'
+            kind = ctypes.windll.kernel32.GetDriveTypeW(root)
+            if kind in (2, 4):
+                return False, 'this is a %s drive, where notifications are unreliable' % ('network' if kind == 4 else 'removable')
+            return True, None
+        except Exception as ex:
+            return False, 'Windows interface not available (%s)' % ex
+
+    def start(self):
+        import ctypes
+        from ctypes import wintypes
+        k = self.k = ctypes.WinDLL('kernel32', use_last_error=True)
+        k.CreateFileW.restype = wintypes.HANDLE
+        k.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID, wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+        k.ReadDirectoryChangesW.restype = wintypes.BOOL
+        k.ReadDirectoryChangesW.argtypes = [wintypes.HANDLE, wintypes.LPVOID, wintypes.DWORD, wintypes.BOOL, wintypes.DWORD, wintypes.LPVOID, wintypes.LPVOID, wintypes.LPVOID]
+        k.CancelIoEx.argtypes = [wintypes.HANDLE, wintypes.LPVOID]
+        k.CloseHandle.argtypes = [wintypes.HANDLE]
+        # list-directory access, share everything, open the directory itself (backup semantics)
+        h = k.CreateFileW(self.path, 0x0001, 0x7, None, 3, 0x02000000, None)
+        if h is None or h == ctypes.c_void_p(-1).value:
+            raise OSError('could not open the folder for watching (error %d)' % ctypes.get_last_error())
+        self.handle = h
+        self.thread = threading.Thread(target=self._loop, name='notify', daemon=True)
+        self.thread.start()
+
+    def _loop(self):
+        import ctypes
+        from ctypes import wintypes
+        k, h = self.k, self.handle
+        buf = ctypes.create_string_buffer(256 * 1024)
+        ret = wintypes.DWORD(0)
+        while not self.closing:
+            ok = k.ReadDirectoryChangesW(h, buf, len(buf), True, self.FILTER, ctypes.byref(ret), None, None)
+            if self.closing:
+                return
+            if not ok:
+                self.on_fail('Windows reported error %d' % ctypes.get_last_error())
+                return
+            if ret.value == 0:
+                self.on_event(None)  # buffer overflowed: some events were lost, so ask for a full scan
+                continue
+            for _act, name in parse_notify_buffer(ctypes.string_at(buf, ret.value)):
+                self.on_event(name)
+
+    def close(self):
+        self.closing = True
+        if self.k and self.handle:
+            try:
+                self.k.CancelIoEx(self.handle, None)
+                if self.thread:
+                    self.thread.join(2)
+                self.k.CloseHandle(self.handle)
+            except Exception:
+                pass
+            self.handle = None
 
 
 # ───────────────────────────── the daemon ─────────────────────────────
@@ -1988,10 +2283,54 @@ def cmd_today(show_all=False):
         print('No open loops found (or no places are being watched yet).')
 
 
+
+def cmd_bench():
+    """Measure what polling costs and what notifications cost, so the choice is confirmed with numbers."""
+    import tempfile, shutil
+    N = 5000
+    d = tempfile.mkdtemp(prefix='symbiote-bench-')
+    try:
+        for i in range(N):
+            with open(os.path.join(d, 'f%05d.txt' % i), 'w') as f:
+                f.write('x')
+        cfg = CFG()
+        t, c = time.perf_counter(), time.process_time()
+        for _ in range(5):
+            scan_tree(d, cfg)
+        wall, cpu = (time.perf_counter() - t) / 5, (time.process_time() - c) / 5
+        print('POLLING: one rescan of %d files takes %.0f ms (%.0f ms of CPU).' % (N, wall * 1000, cpu * 1000))
+        print('         At one rescan per second that is about %.1f%% of one CPU core, all day, even when nothing changes.' % (cpu * 100))
+        if os.name != 'nt':
+            print('NOTIFICATIONS: skipped (Windows only so far).')
+            return
+        ev = [0]
+        wn = WinNotifier(d, lambda name: ev.__setitem__(0, ev[0] + 1), lambda why: print('notifier failed:', why))
+        wn.start()
+        time.sleep(0.5)
+        c = time.process_time()
+        time.sleep(5)
+        print('NOTIFICATIONS: idle for 5 s used %.0f ms of CPU (polling would have used about %.0f ms).' % ((time.process_time() - c) * 1000, cpu * 5000))
+        ev[0], c, t = 0, time.process_time(), time.perf_counter()
+        for i in range(N):
+            with open(os.path.join(d, 'g%05d.txt' % i), 'w') as f:
+                f.write('y')
+        last, quiet = -1, 0
+        while quiet < 3:
+            time.sleep(0.3)
+            quiet = quiet + 1 if ev[0] == last else 0
+            last = ev[0]
+        print('NOTIFICATIONS: %d files created -> %d events, %.0f ms of CPU (includes writing the files), %.1f s elapsed.' % (N, ev[0], (time.process_time() - c) * 1000, time.perf_counter() - t))
+        wn.close()
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
 def main(argv):
     cmd = argv[0] if argv else ''
     if cmd == 'serve':
         return serve(True)
+    if cmd == 'bench':
+        return cmd_bench()
     if cmd == 'today':
         return cmd_today('--all' in argv)
     if cmd == 'status':
