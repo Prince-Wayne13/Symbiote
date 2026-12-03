@@ -3,7 +3,7 @@
 *A free, offline AI you drop into any folder. It learns the place, shows its memory as a living 3D brain, and answers questions from that memory.*
 
 - **Project name:** Symbiote AI
-- **Document version:** 0.3 (updated 3 December 2026; adds readers, search and learning signals; the Design Document is the full plan)
+- **Document version:** 0.4 (updated 3 December 2026; adds the profile brain and the mascot, on top of readers, search and learning signals; the Design Document is the full plan)
 - **Prepared by:** Prince Msowoya
 - **Date:** 3 December 2026
 - **Built on:** Dell Latitude, 16 GB RAM
@@ -14,6 +14,8 @@ This is the plan to follow. It says what we build, why each step comes in that o
 > **Update, 2 December 2026 (version 0.2).** The full plan is now the **Design Document**, with the **What I want to see now** file for the first visible milestone. What changed here: the default model is Qwen3 4B (8B tested later); Downloads is the second folder; training starts on a free cloud GPU for approved folders only (never photos, finance or ID documents); the heat and link numbers are the ones the current page already uses; and the build order has changed. Added since v0.1: place profiles (Generic, Downloads, School), open loops and nagging, and a viewer that takes all its data from the local API. The 3D viewer step S3b is replaced by W1 in the Design Document.
 
 > **Update, 3 December 2026 (version 0.3).** Symbiote now reads PDF, PPTX, DOCX and XLSX files (small ones), searches them by keyword with no model and by meaning with the embedder, and shows sources before the answer. Summaries are written lazily. Each answer gets a one-tap "got it / still lost", and the data collected is tied to visible results (design 8.16). Downloads is read only when you switch it on for that folder. Details are in the Design Document, sections 3.7, 5.11, 5.12, 8.14 to 8.16 and 12.4. Added here: FR-29 to FR-41, N-11 to N-13, journeys 6 and 7, schema 8.1a, settings, steps S2a to S2c, DD-12 to DD-17.
+
+> **Update, 3 December 2026 (version 0.4).** Each folder now gets a profile type (Generic, School, Projects, Work, Downloads, Images or Video) chosen by code from a fingerprint and confirmed once by you. Each type runs a fixed list of checks. The small model only picks the type and may smooth wording; code writes the report sentences and checks the result. A small floating mascot shows reports and advice and opens the brain page on a click. Details are in the Design Document, sections 3.8, 5.13, 8.17, 10.7 and 12.5. Added here: FR-42 to FR-53, N-14, settings, steps MC1, PB1 and MC2, DD-18 to DD-24.
 
 ## Key decisions at a glance
 
@@ -32,6 +34,8 @@ This is the plan to follow. It says what we build, why each step comes in that o
 | How we build | One step at a time. Each step ends with something you can see working and a test that proves it. |
 | Readers | PDF, PPTX, DOCX and XLSX under a size cap, in a time-limited subprocess. No OCR. Downloads is read only when switched on per folder. |
 | Search | Keyword search (SQLite FTS5) first, then fused with vector search. Sources appear before the answer. |
+| Profile brain | Each folder gets one type from a fingerprint, confirmed once. Each type runs a fixed list of checks. The model only picks the type (fingerprint in, one short line out). Code writes the report sentences; the model may smooth wording and code checks it. The model never reads documents and nothing is summarised on this path. |
+| Mascot | A floating, always-on-top character in its own process (`tkinter`, standard library). A click opens the brain page. A speech bubble shows reports and advice. Greetings and nudges come from templates. It cannot chat. Original character only. |
 | Learning signals | Citations per slide or page, questions with no answer, topics asked about but never opened, deadlines in files, and a one-tap rating. Nothing is collected that does not feed a visible result. |
 
 # Part A: Requirements
@@ -127,6 +131,18 @@ Priority: must (version 1), should (version 1 if time allows), later.
 | FR-39 | Topics asked about but never opened, and repeated questions, are listed as insights. | should |
 | FR-40 | Dates found in files are proposed as facts with their source line, and compared with activity in the folder to show deadline risk. | should |
 | FR-41 | No insight is shown from fewer than the minimum number of events. Every insight shows its evidence. | must |
+| FR-42 | Every place has one profile type: Generic, School, Projects, Work, Downloads, Images or Video. | must |
+| FR-43 | The type is proposed from a fingerprint of the folder computed by code (file kinds, a `.git` folder, course-style names, ages, sizes). You confirm it once, and your answer is remembered for similar folders. | must |
+| FR-44 | Each profile runs a fixed list of checks from a registry in code. The model cannot add or invent a check. | must |
+| FR-45 | The model gets the fingerprint only (no file contents, no names) and answers in a fixed short line: profile, confidence, reason. A reply in any other shape is discarded and the code's top choice is used. | must |
+| FR-46 | Report sentences are written by code with the numbers in them. The model may smooth the wording. Code checks that no number or name was added and falls back to the plain sentence. | must |
+| FR-47 | On this path the model never reads documents and nothing is summarised. | must |
+| FR-48 | A small borderless, transparent, always-on-top, draggable mascot window floats over the screen and remembers its position. It plays a light idle animation that can be turned off. | must |
+| FR-49 | A click on the mascot opens the existing brain page in the browser. | must |
+| FR-50 | A speech-bubble window beside the mascot shows the reports and advice from the profile algorithms, read from the local API. | must |
+| FR-51 | Greetings and nudges are templates written in code. What you are working on comes from the folder and file activity already recorded, with no file read. Nudges share the daily limit of the nag list. | should |
+| FR-52 | The mascot is a separate process, uses the standard library only, computes nothing and changes nothing. If it stops, the daemon carries on. | must |
+| FR-53 | The mascot has no chat in version 1. The character is original. The study app may later feed it through the same interface. | must |
 
 ## 5. Non-functional requirements
 
@@ -145,6 +161,7 @@ Priority: must (version 1), should (version 1 if time allows), later.
 | N-11 | Sources appear in under 1 second of a question, and the full answer in under 30 seconds (S0 measures both). |
 | N-12 | Indexing never slows the person's work: it runs only when idle and at below-normal priority. |
 | N-13 | Only derived numbers and short chunks are stored. Never keystrokes, screenshots or audio. |
+| N-14 | The mascot and the profile brain never slow the person's work: idle-only background jobs, short bursts, a low animation rate, measured in MC1. |
 
 ## 6. User journeys
 
@@ -289,6 +306,9 @@ Editing or moving files. The open internet. Several people sharing one memory. R
 - Dell: if there is no dedicated graphics card, S0 sets the answer-time budgets for the reader steps.
 - Is `numpy` acceptable as an optional dependency (a pure-Python fallback is used without it)?
 - Switch on content reading in Downloads for your folder? It stays off until you say so.
+- Do the summary steps (DD-13, S2c) stay, given that you do not want summaries or the model reading documents? DD-22 covers the profile path only.
+- Which checks does the Work profile run? Generic checks only until you choose.
+- Mascot: is the order MC1, PB1, MC2 right? An original character by me, or your own artwork? On by default, or opt in?
 
 ## Done check
 
@@ -543,6 +563,11 @@ Dates found in files are stored as proposed facts with their source line. New ev
 | ctx\_tokens / answer\_max\_tokens / think | 4096 / 250 / false | Prompt window, answer cap, thinking mode |
 | insight\_min\_events | 20 | Events needed before an insight is shown |
 | dodged\_min\_asks | 3 | Asks about a topic with no open, to count as dodged |
+| profile\_confirm\_min | 0.7 | A type scoring at least this is proposed |
+| profile\_model\_enabled / profile\_model\_timeout\_s | true / 60 | Ask the small model to pick the type; give up after this wait |
+| wording\_polish | false | Let the model smooth report wording |
+| mascot\_enabled / mascot\_fps | false / 5 | Opt in; frames per second of the idle animation (0 is off) |
+| mascot\_poll\_seconds / mascot\_nudges\_per\_day | 30 / 5 | How often it asks the API; nudges a day, shared with the nag list |
 
 These are starting guesses. Step S5 tunes them on the test set.
 
@@ -626,6 +651,27 @@ Each step says what we do, why it comes now, what you will see working after it,
 - **Why now:** This is the first behaviour that answers, and the first data that feeds a visible result. It also gives a baseline score to beat later.
 - **After this step:** You ask about a lecture file and the sources light up before the answer streams in. After a week of use the insights panel shows hard slides and missing material.
 - **Test:** Ten questions in `eval/testset.jsonl` with known answers; record the baseline score. It must say it does not know when nothing is close. A made-up number is blocked. An insight with too little history is withheld. A rating changes the chunk's "still lost" rate. (FR-4, FR-5, FR-8, FR-11, FR-34, FR-37 to FR-41)
+
+### MC1: Mascot shell
+
+- **What we do:** A floating mascot window with `tkinter` only: borderless, transparent, always on top, draggable, position remembered, a light idle animation. A click opens the brain page. A speech bubble shows placeholder report text.
+- **Why now:** It is what you want to see next, and it needs no model and none of the new algorithms.
+- **After this step:** A character floats over your screen. Click it and the brain page opens. Close it and the daemon keeps running.
+- **Test:** It stays on top of normal windows on the Dell, idle CPU is measured and logged, and behaviour over fullscreen video is tested and written down. (FR-48, FR-49, FR-52, N-14)
+
+### PB1: Profile brain
+
+- **What we do:** The fingerprint, the seven profile types, the fixed registry of checks, the narrow model pick with its fixed answer format and strict parser, report templates, the wording check with its fallback, and `symbiote profiles`.
+- **Why now:** The mascot needs real reports to show, and the profiles decide which checks run on which folder.
+- **After this step:** Each folder shows a proposed type with a confidence and a one-line reason. You confirm once.
+- **Test:** The same folder gives the same fingerprint and the same sentences. A reply in the wrong shape is thrown away. A smoothed sentence with an added number is rejected. It works with the model off. No fingerprint field holds a file or folder name. (FR-42 to FR-47)
+
+### MC2: Mascot connected
+
+- **What we do:** A small `now` call on the local API, the real report sentences in the bubble, and greeting and nudge templates by profile.
+- **Why now:** It joins the two earlier steps.
+- **After this step:** The mascot greets you by name, says which folder you are in with real minutes, and shows that folder's report.
+- **Test:** The text matches the report and the activity log, and no file was opened to produce it. (FR-50, FR-51)
 
 ### S3: Graph and spreading activation
 
@@ -723,6 +769,13 @@ The test set has right answers, so the model cannot learn only to please you.
 | DD-15 | Extraction runs in a time-limited subprocess with zip checks | One bad file must not stop the daemon |
 | DD-16 | The one-tap rating is the learning-outcome signal | Activity is not learning; this is the cheapest honest measure |
 | DD-17 | No insight without minimum history and its evidence | Early patterns from a few events mislead |
+| DD-18 | Profile types are Generic, School, Projects, Work, Downloads, Images and Video, chosen from a fingerprint and confirmed once | One folder, one meaning, one list of checks |
+| DD-19 | Each profile's checks are a fixed list in code; the model only picks the profile | No invented analysis |
+| DD-20 | The model gets the fingerprint only and answers in a fixed short line; any other reply is discarded | Small model, short job, cannot ramble |
+| DD-21 | Code writes the report sentences; the model may only smooth wording and code checks it | The chat model invented numbers |
+| DD-22 | On the profile path the model never reads documents and nothing is summarised | You do not want it. Effect on lazy summaries (DD-13) is an open question |
+| DD-23 | The mascot is a viewer in its own `tkinter` process, standard library only; a click opens the brain page; a bubble shows reports | No new install; the study app can feed it later |
+| DD-24 | Greetings and nudges are templates; "you are studying X" comes from recorded activity, not file contents; original character only | Instant, honest, no copying |
 
 ## Risks
 

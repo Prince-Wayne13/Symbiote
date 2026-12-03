@@ -2,6 +2,23 @@
 
 Newest first. One entry per change set: what changed, why, how it was checked.
 
+## 2026-12-03: design v1.3 and requirements v0.4: profile brain and mascot (no code changed)
+
+**Why:** you confirmed that Symbiote should give each folder a profile type and a fixed list of checks, keep the small model on a narrow job, and show the results through a floating mascot that opens the brain on a click. These were agreed in conversation and are now written into the plan.
+
+**Changed** (`docs/Design Document.md`, `docs/Requirements and Build Plan (v0.2).md`)
+- Design: new requirements PB-1 to PB-11 and MS-1 to MS-11 (3.8); decisions D-28 to D-36; sections 5.13 (mascot), 8.17 (profile brain), 10.7 (profile types by fingerprint), 12.5; new API call `GET /api/p/{p}/now`; settings; build steps MC1, PB1, MC2; risks and open items.
+- Requirements: FR-42 to FR-53, N-14, settings, steps MC1, PB1, MC2, DD-18 to DD-24, open questions.
+- Amended: 2.2 (four more named profile types, D-11 amended not removed), 2.3 (mascot no longer out of scope), 10.2 and 10.6 (Projects, Work, Images, Video moved out of parked).
+
+**Checked:** documents only. Nothing was measured. The mascot's CPU cost, its behaviour over fullscreen video, and the fingerprint signals are targets for MC1 and PB1 to confirm.
+
+**Conflict found, not resolved:** you said you do not want summaries or the model reading documents. D-32 applies that to the profile path only. Lazy summaries (D-22, S2c) and the writing steps in `docs/Emergent Pipeline (1).md` (stage 5, W1 to W3) are unchanged until you decide. That file was not edited.
+
+**Choices made while writing (change them if wrong):** the model sees no file or folder names, only counts and flags; the type score now uses the model's pick instead of the summary-meaning term (10.7); the Work profile has no checks of its own yet because none were named; the mascot is opt in; MC1, PB1, MC2 is the build order (taken from your last message).
+
+**Open:** Work profile checks, build order, mascot art, mascot default, and the summaries question.
+
 ## 2026-12-03: design v1.2 and requirements v0.3: readers, search, learning signals (no code changed)
 
 **Why:** the next step is to let Symbiote read small study and work files (PDF, PPTX, DOCX, XLSX) and to make sure the data it gathers feeds something visible.
