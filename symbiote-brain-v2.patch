@@ -1,0 +1,276 @@
+diff --git a/symbiote-brain.html b/symbiote-brain.html
+index 0cee025..2f88dbd 100644
+--- a/symbiote-brain.html
++++ b/symbiote-brain.html
+@@ -130,7 +130,7 @@ body.brainonly #top,body.brainonly #ask,body.brainonly #hint,body.brainonly #fra
+ </style></head><body>
+ <canvas id="c"></canvas><div id="frame"><i></i><i></i><i></i><i></i></div><div id="lb"></div><div id="tip"></div>
+ <div id="top"><span id="brand">SYMBIOTE</span><select id="placeSel" aria-label="Place"></select><button id="addBtn">+ Add folder</button><button id="findBtn">Find places</button>
+- <input id="goto" list="gl" placeholder="Go to note…" autocomplete="off" aria-label="Go to note" style="width:170px"><datalist id="gl"></datalist><button id="resetView">Reset view</button><button id="brainBtn" title="Hide everything except the brain (H)">Brain only</button></div><button id="reveal" title="Show windows (H)">Show panels</button>
++ <input id="goto" list="gl" placeholder="Go to note…" autocomplete="off" aria-label="Go to note" style="width:170px"><datalist id="gl"></datalist><button id="resetView">Reset view</button><button id="layBtn" title="Change the layout: Brain, Stars or Clusters (L)">Layout</button><button id="dimBtn" title="Switch between a 3D and a flat 2D brain (D)">2D</button><button id="brainBtn" title="Hide everything except the brain (H)">Brain only</button></div><button id="reveal" title="Show windows (H)">Show panels</button>
+ <div id="iso" hidden><div id="isoBar"><button id="isoBack" title="Back (Esc)">← Back</button><span id="isoPath"></span><span id="isoN"></span><button id="isoListBtn" class="sm" title="Show these as a list">List</button></div><div id="isoList" hidden></div></div>
+ <div id="cols"><div class="col" id="colL"></div><div class="col" id="colR"></div></div><div id="float"></div>
+ <div id="dock"></div>
+@@ -207,10 +207,10 @@ function mkNode(d){const par=d.par&&NODES.get(d.par);const r=()=>(Math.random()-
+ function fields(d){return{name:d.n,k:d.k,g:d.g,sz:d.sz,mt:d.mt,c:d.c,i:d.i,s:d.s,h:d.h,op:d.op,se:d.se,ed:d.ed,x:d.x,par:d.par,p:d.p}}
+ function upsert(d,flash){let n=NODES.get(d.id);if(!n){n=mkNode(d);NODES.set(d.id,n);LIST.push(n);DIRTY=true;if(flash)n.act=1}else{Object.assign(n,fields(d));if(flash)n.act=Math.max(n.act,.8)}return n}
+ function removeNode(id){const n=NODES.get(id);if(!n)return;NODES.delete(id);LIST=LIST.filter(x=>x!==n);DIRTY=true;if(SEL===n)SEL=null}
+-function setEdges(es){EDGES=[];for(const e of es){const a=NODES.get(e.a),b=NODES.get(e.b);if(a&&b){const old=EKEY.get(e.a+e.b+e.t);EDGES.push({a,b,t:e.t,w:e.w,on:e.on,born:old?old.born:(ready?performance.now():0)})}}EKEY.clear();for(const e of EDGES)EKEY.set(e.a.id+e.b.id+e.t,e)}
++function setEdges(es){EDGES=[];for(const n of LIST)n.deg=0;for(const e of es){const a=NODES.get(e.a),b=NODES.get(e.b);if(a)a.deg=(a.deg||0)+1;if(b)b.deg=(b.deg||0)+1}for(const e of es){const a=NODES.get(e.a),b=NODES.get(e.b);if(a&&b){const old=EKEY.get(e.a+e.b+e.t);EDGES.push({a,b,t:e.t,w:e.w,on:e.on,born:old?old.born:(ready?performance.now():0)})}}EKEY.clear();for(const e of EDGES)EKEY.set(e.a.id+e.b.id+e.t,e)}
+ const EKEY=new Map();let ready=false;
+-async function loadGraph(){if(!PID)return;const id=PID;try{const g=await api(`/api/p/${id}/graph?skip_days=${SKIP}`);if(id!==PID)return;const seen=new Set();for(const d of g.nodes){seen.add(d.id);upsert(d,false)}for(const n of [...LIST])if(!seen.has(n.id))removeNode(n.id);
+- for(const n of LIST){if(n.c!=null&&!n.initDone){n.initDone=1}}setEdges(g.edges);COUNTS=g.counts;SEQ=g.seq;renderMemory();refreshGoto();if(!ES)openStream();ready=true;DIRTY=true;
++async function loadGraph(){if(!PID)return;const id=PID;try{const g=await api(`/api/p/${id}/graph?skip_days=${SKIP}`);if(id!==PID)return;const seen=new Set(),first=!LIST.length;for(const d of g.nodes){seen.add(d.id);upsert(d,false)}for(const n of [...LIST])if(n.k!=='v'&&!seen.has(n.id))removeNode(n.id);DIRTY=true;if(first&&VIEW==='brain')reshape();if(first&&VIEW==='stars')STARINIT=true;if(first)WARM=performance.now()+4000;
++ for(const n of LIST){if(n.c!=null&&!n.initDone){n.initDone=1}}setEdges(g.edges);COUNTS=g.counts;SEQ=g.seq;renderMemory();refreshGoto();if(first&&VIEW!=='clusters'){relayout();settleNow(230,700)}if(!ES)openStream();ready=true;DIRTY=true;
+  if(!window.__fit){window.__fit=1;}}catch(e){}}
+ setInterval(()=>{if(PID&&!replaying)loadGraph()},60000);
+ function openStream(){if(ES)ES.close();const id=PID;ES=new EventSource(`/api/p/${id}/stream?since=${SEQ}&t=${encodeURIComponent(TOKEN)}`);
+@@ -265,7 +265,7 @@ async function whyCard(n){SEL=n;const w=$('why');if(!n){w.innerHTML='';return}tr
+ /* ───────── 3D ───────── */
+ const cv=$('c'),R=new THREE.WebGLRenderer({canvas:cv,antialias:true});R.setClearColor(0x02040c,1);
+ const S=new THREE.Scene(),cam=new THREE.PerspectiveCamera(55,1,.5,4000),piv=new THREE.Group();S.add(piv);
+-const U={pr:{value:1},time:{value:0},scored:{value:.12},hot:{value:.5},maxpx:{value:150},cHeat:{value:new THREE.Vector3(.65,.36,1)},cNew:{value:new THREE.Vector3(1,.3,.37)},cIce:{value:new THREE.Vector3(.5,.85,1)},cUn:{value:new THREE.Vector3(.18,.26,.5)}};
++const U={bright:{value:0},pr:{value:1},time:{value:0},scored:{value:.12},hot:{value:.5},maxpx:{value:150},cHeat:{value:new THREE.Vector3(.65,.36,1)},cNew:{value:new THREE.Vector3(1,.3,.37)},cIce:{value:new THREE.Vector3(.5,.85,1)},cUn:{value:new THREE.Vector3(.18,.26,.5)}};
+ let CAP=0,P,Z,AA,SS,HH,NW,pg,pts;
+ function alloc(n){if(n<=CAP)return;CAP=Math.max(n,1024)*2;P=new Float32Array(CAP*3);Z=new Float32Array(CAP);AA=new Float32Array(CAP);SS=new Float32Array(CAP);HH=new Float32Array(CAP);NW=new Float32Array(CAP);
+  if(pts){piv.remove(pts);pg.dispose()}pg=new THREE.BufferGeometry();const d=(a,n)=>{const x=new THREE.BufferAttribute(a,n);x.setUsage(THREE.DynamicDrawUsage);return x};
+@@ -273,18 +273,18 @@ function alloc(n){if(n<=CAP)return;CAP=Math.max(n,1024)*2;P=new Float32Array(CAP
+  pts=new THREE.Points(pg,nm);pts.frustumCulled=false;piv.add(pts)}
+ const nm=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:U,
+ vertexShader:`uniform float pr;uniform float maxpx;attribute float size;attribute float a;attribute float s;attribute float h;attribute float nw;varying float vA;varying float vS;varying float vH;varying float vN;void main(){vA=a;vS=s;vH=h;vN=nw;vec4 m=modelViewMatrix*vec4(position,1.0);float px=size*(1.0+0.4*s+0.8*a+0.9*nw)*(300.0/-m.z)*pr;gl_PointSize=min(px,maxpx*pr);gl_Position=projectionMatrix*m;}`,
+-fragmentShader:`uniform float time;uniform float scored;uniform float hot;uniform vec3 cHeat;uniform vec3 cNew;uniform vec3 cIce;uniform vec3 cUn;varying float vA;varying float vS;varying float vH;varying float vN;
++fragmentShader:`uniform float bright;uniform float time;uniform float scored;uniform float hot;uniform vec3 cHeat;uniform vec3 cNew;uniform vec3 cIce;uniform vec3 cUn;varying float vA;varying float vS;varying float vH;varying float vN;
+ void main(){float d=length(gl_PointCoord-0.5)*2.0;float sc=1.0/(1.0+0.9*vN+0.4*vS+0.8*vA);float dd=d/ (1.0/ (1.0+0.9*vN)) ;
+-float disc=1.0-smoothstep(0.34,0.38,d);float rim=smoothstep(0.34,0.38,d)*(1.0-smoothstep(0.44,0.5,d));float halo=pow(max(0.0,1.0-d),2.0)*(vA*0.7+vS*0.14+vN*0.25);
++float disc=1.0-smoothstep(0.34,0.38,d);float rim=smoothstep(0.34,0.38,d)*(1.0-smoothstep(0.44,0.5,d));float halo=pow(max(0.0,1.0-d),2.0)*(0.22*bright+vA*0.7+vS*0.14+vN*0.25);
+ vec3 col;float al;
+-if(vH>0.5){col=cIce*(disc*0.18+rim*1.3);al=max(disc*0.25,rim);}
+-else{float k=smoothstep(scored*0.25,scored*1.5,vS);vec3 base=mix(cUn*0.8,cHeat*(0.5+0.5*vS),k);base=mix(base,vec3(0.85,0.93,1.0),vA);base=mix(base,cNew,vN);
++if(vH>0.5){col=cIce*(disc*mix(0.18,0.45,bright)+rim*mix(1.3,1.6,bright))+cIce*halo*1.4*bright;al=max(max(disc*mix(0.25,0.5,bright),rim),halo*bright);}
++else{float k=smoothstep(scored*0.25,scored*1.5,vS);vec3 base=mix(mix(cUn*0.8,vec3(0.30,0.50,1.0)*0.75,bright),cHeat*(0.5+0.5*vS),k);base=mix(base,vec3(0.85,0.93,1.0),vA);base=mix(base,cNew,vN);
+ float core=smoothstep(0.22,0.0,d)*step(hot,vS);
+-col=base*disc+mix(base,vec3(1.0),0.3)*0.9*rim+mix(vec3(0.3,0.45,0.9),mix(cHeat,cNew,vN),max(k,vN))*halo+vec3(1.0)*core*0.8;
++col=base*disc*mix(1.0,0.85,bright)+mix(base,vec3(1.0),mix(0.3,0.55,bright))*mix(0.9,1.2,bright)*rim+mix(vec3(0.3,0.45,0.9),mix(cHeat,cNew,vN),max(k,vN))*halo+vec3(1.0)*core*0.8;
+ float ph=fract(time*0.55);float rr=0.5+0.42*ph;float ring=smoothstep(0.05,0.0,abs(d-rr))*(1.0-ph)*vN;col+=cNew*ring*1.4;al=max(max(max(disc*0.95,rim),halo),max(ring,core));}
+ if(al<0.01)discard;gl_FragColor=vec4(col,al);}`});
+ /* edges */
+-let EC=0,EP,ECo,eg,el;const COL={dir:[.25,.3,.45],wiki:[.2,.4,.85],co:[.1,.9,.8],seen:[1,.72,.2]};
++let EC=0,EP,ECo,eg,el;const COL={dir:[.25,.3,.45],dirStar:[.3,.5,1],wiki:[.2,.4,.85],co:[.1,.9,.8],seen:[1,.72,.2]};
+ function allocE(n){if(n<=EC)return;EC=Math.max(n,2048)*2;EP=new Float32Array(EC*6);ECo=new Float32Array(EC*6);if(el){piv.remove(el);eg.dispose()}eg=new THREE.BufferGeometry();const a=new THREE.BufferAttribute(EP,3),b=new THREE.BufferAttribute(ECo,3);a.setUsage(THREE.DynamicDrawUsage);b.setUsage(THREE.DynamicDrawUsage);eg.setAttribute('position',a);eg.setAttribute('color',b);el=new THREE.LineSegments(eg,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,opacity:.8,blending:THREE.AdditiveBlending,depthWrite:false}));el.frustumCulled=false;piv.add(el)}
+ /* bolts */
+ const SG=8,MB=120;const bArr=new Float32Array(MB*SG*6),bg=new THREE.BufferGeometry(),bat=new THREE.BufferAttribute(bArr,3);bat.setUsage(THREE.DynamicDrawUsage);bg.setAttribute('position',bat);
+@@ -292,8 +292,9 @@ const bl=new THREE.LineSegments(bg,new THREE.LineBasicMaterial({color:0xe8efff,t
+ let bolts=[];function seedBolt(n){const a=new THREE.Vector3(Math.random()-.5,Math.random()-.5,Math.random()-.5).normalize().multiplyScalar(200);bolts.push({A:a,n,t0:performance.now(),dur:520,hit:false})}
+ /* camera */
+ let dist=340,pan={x:0,y:0},focus=null,rotY=0;const tv=new THREE.Vector3(),tv2=new THREE.Vector3();
+-const DMIN=5,DMAX=1400;
+-function resetView(instant){if(ISO||CAMT)isoReset();focus=null;SEL=null;if($('why'))$('why').innerHTML='';if(instant){dist=innerWidth<innerHeight?520:340;pan={x:0,y:0};piv.rotation.set(0,0,0)}else{fly={d:innerWidth<innerHeight?520:340,x:0,y:0,t:performance.now()}}}
++const DMIN=5,DMAX=3200;
++function fitDist(){let R=0;for(const n of LIST)if(!n.hide){const r=Math.hypot(n.pos[0],n.pos[1],FLAT?0:n.pos[2]);if(r>R)R=r}if(R<60)return innerWidth<innerHeight?520:340;const side=(hidden||isPhone())?40:2*380,px=Math.max(240,Math.min(innerWidth-side,innerHeight-200))/2;return Math.max(DMIN,Math.min(DMAX,R*innerHeight/(2*Math.tan(cam.fov*Math.PI/360)*px)))}
++function resetView(instant){if(ISO||CAMT)isoReset();focus=null;SEL=null;if($('why'))$('why').innerHTML='';if(!instant&&LIST.length){fly={d:VIEW==='brain'?(innerWidth<innerHeight?520:340):fitDist(),x:0,y:0,t:performance.now()};if(FLAT)piv.rotation.set(0,0,0);return}if(instant){dist=innerWidth<innerHeight?520:340;pan={x:0,y:0};piv.rotation.set(0,0,0)}else{fly={d:innerWidth<innerHeight?520:340,x:0,y:0,t:performance.now()}}}
+ let fly=null;
+ function flyTo(n){focus=n;SEL=n;const g=n.gk&&GROUPS.get(n.gk);if(g)g.pin=true;whyCard(n)}
+ $('resetView').onclick=()=>resetView(false);
+@@ -306,15 +307,33 @@ cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);PT.set(e
+ cv.addEventListener('pointermove',e=>{const p=PT.get(e.pointerId);if(!p){hover(e.clientX,e.clientY);return}const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;mv+=Math.abs(dx)+Math.abs(dy);
+  const panBy=(dx,dy)=>{const hH=Math.tan(cam.fov*Math.PI/360)*dist;pan.x-=dx/innerHeight*2*hH;pan.y+=dy/innerHeight*2*hH;focus=null;CAMT=null};
+  if(PT.size===2){const [a,b]=[...PT.values()],d=Math.hypot(a.x-b.x,a.y-b.y);if(pinch){zoomAt(pinch/d,(a.x+b.x)/2,(a.y+b.y)/2)}pinch=d;panBy(dx/2,dy/2)}
+- else if((drag&&drag.btn===2)||ISO)panBy(dx,dy);else{CAMT=null;piv.rotation.y+=dx*.005;piv.rotation.x=Math.max(-1.4,Math.min(1.4,piv.rotation.x+dy*.005));idle=0}});
++ else if((drag&&drag.btn===2)||FLAT)panBy(dx,dy);else{CAMT=null;piv.rotation.y+=dx*.005;piv.rotation.x=Math.max(-1.4,Math.min(1.4,piv.rotation.x+dy*.005));idle=0}});
+ cv.addEventListener('pointerup',e=>{PT.delete(e.pointerId);pinch=0;if(mv<6&&PT.size===0&&drag&&drag.btn!==2){const it=pick(e.clientX,e.clientY),now=performance.now();if(it){if(it.grp){flyToGroup(it.grp)}else if(canOpen(it.n)){isoPress(it.n)}else if(now-lastTap<350&&it.n===SEL){flyTo(it.n)}else{SEL=it.n;whyCard(it.n);if(ISO&&!$('isoList').hidden)isoList()}}else{if(SEL){SEL=null;whyCard(null)}}lastTap=now}drag=null});
+ cv.addEventListener('dblclick',e=>{const it=pick(e.clientX,e.clientY);if(it&&!it.grp&&!canOpen(it.n))flyTo(it.n)});
+ function flyToGroup(g){isoEnter({kind:'grp',key:g.key,label:g.label})}
+ /* ───────── isolated view: press a bubble (cluster or folder) to see only its contents, laid out flat and labelled.
+    Back (or Esc) steps out one level at a time; the brain returns exactly as it was. ───────── */
+ let ISO=null,CAMT=null,CAM0=null,HOME=new Map(),RESTORE=0;
+-function isoKids(c){if(c.kind==='grp'){const g=GROUPS.get(c.key);return g?g.members.filter(n=>!n.hide):[]}return LIST.filter(n=>n.par===c.id&&!n.hide)}
+-function canOpen(n){return n&&(n.k==='d'||n.k==='r')&&LIST.some(m=>m.par===n.id)}
++let FLAT=sstore.get('symb-flat')==='1';
++/* Three looks: 'brain' (default: the original Symbiote brain, one organic force graph), 'stars' (a hub per
++   folder, kind hubs for crowded folders) and 'clusters' (one bubble per folder on a sphere). */
++const VIEWS=['brain','stars','clusters'],LNAME={brain:'Brain',stars:'Stars',clusters:'Clusters'};
++let STARINIT=false;
++// stars start spread out: hubs placed around the centre (bigger hubs further out), each file next to its hub
++function starShape(){const hubs=LIST.filter(n=>n.k==='d'||n.k==='v'||n.k==='r');hubs.forEach((h,i)=>{if(h.k==='r'){h.pos=[0,0,0];return}const ct=1-2*(i+.5)/hubs.length,st=Math.sqrt(1-ct*ct),ph=i*2.399963,R=180+25*Math.sqrt(h.kids||1);h.pos=[R*st*Math.cos(ph),R*ct*.8,FLAT?0:R*st*Math.sin(ph)];h.vel=[0,0,0]});
++ for(const n of LIST){if(n.k!=='f')continue;const p=NODES.get(n.hub||n.par);const b=p?p.pos:[0,0,0],r=()=>(Math.random()-.5)*50;n.pos=[b[0]+r(),b[1]+r(),FLAT?0:b[2]+r()];n.vel=[0,0,0]}}
++let VIEW=VIEWS.includes(sstore.get('symb-view'))?sstore.get('symb-view'):'brain',WARM=0;
++function setView(l){VIEW=l;sstore.set('symb-view',l);$('layBtn').textContent='Layout: '+LNAME[l];if(ISO)isoReset();
++ if(l==='brain')reshape();if(l==='stars')STARINIT=true;DIRTY=true;WARM=performance.now()+3500;U.bright.value=l==='stars'?1:0;
++ if(l==='clusters')fly={d:innerWidth<innerHeight?520:340,x:0,y:0,t:performance.now()};clearTimeout(setView.t);setView.t=setTimeout(()=>{if(!ISO&&!SEL)resetView()},l==='clusters'?1200:2600)}
++// the brain starts from an ellipsoid shell, like the original, then settles
++function settleNow(steps,ms){const t=performance.now();for(let k=0;k<steps&&performance.now()-t<ms;k++)phys();WARM=performance.now()+3000}
++function reshape(){for(const n of LIST){const u=Math.random()*2-1,a=Math.random()*6.283,r=Math.sqrt(1-u*u);n.pos=[150*r*Math.cos(a),130*u,FLAT?0:150*r*Math.sin(a)];n.vel=[0,0,0]}}
++function setFlat(f){FLAT=f;sstore.set('symb-flat',f?'1':'0');$('dimBtn').textContent=f?'3D':'2D';$('dimBtn').title=f?'Switch to the 3D brain (D)':'Switch to a flat 2D brain (D)';
++ CAMT={d:dist,x:pan.x,y:pan.y,rx:0,ry:0};if(!f)for(const n of LIST)n.pos[2]+=(Math.random()-.5)*30;DIRTY=true;if(ISO)isoRefresh(true)}
++$('dimBtn').onclick=()=>setFlat(!FLAT);$('layBtn').onclick=()=>setView(VIEWS[(VIEWS.indexOf(VIEW)+1)%3]);$('layBtn').textContent='Layout: '+LNAME[VIEW];U.bright.value=VIEW==='stars'?1:0;$('dimBtn').textContent=FLAT?'3D':'2D';
++function isoKids(c){if(c.kind==='grp'){const g=GROUPS.get(c.key);return g?g.members.filter(n=>!n.hide):[]}if(String(c.id).startsWith('v:'))return LIST.filter(n=>n.hub===c.id&&!n.hide);return LIST.filter(n=>n.par===c.id&&n.k!=='v'&&!n.hide)}
++function canOpen(n){return n&&(n.k==='v'||((n.k==='d'||n.k==='r')&&LIST.some(m=>m.par===n.id)))}
+ function isoEnter(c){if(!ISO){CAM0={d:dist,x:pan.x,y:pan.y,rx:piv.rotation.x,ry:piv.rotation.y};ISO={stack:[]}}
+  ISO.stack.push(c);focus=null;fly=null;isoRefresh(true)}
+ function isoRefresh(fit){const top=ISO.stack[ISO.stack.length-1];let ms=isoKids(top);
+@@ -325,9 +344,11 @@ function isoRefresh(fit){const top=ISO.stack[ISO.stack.length-1];let ms=isoKids(
+   const now=new Set(ms),old=ISO.members.filter(n=>now.has(n)),had=new Set(old),add=ms.filter(n=>!had.has(n)).sort(cmp);
+   ISO.len=LIST.length;ISO.at=performance.now();if(!add.length&&old.length===ISO.members.length)return;ms=old.concat(add)}
+  for(const n of LIST)n.isoT=null;
+- const N=ms.length,sp=N>300?8:N>120?10:N>40?14:22;
+- ms.forEach((n,i)=>{if(!GROUPED&&!HOME.has(n))HOME.set(n,n.pos.slice());const r=sp*Math.sqrt(i+.5),a=i*2.399963;n.isoT=[r*Math.cos(a),r*Math.sin(a),0];n.isoR=i});
+- ISO.members=ms;ISO.len=LIST.length;ISO.at=performance.now();ISO.R=sp*Math.sqrt(N)+10;
++ const N=ms.length,sp=N>300?13:N>120?16:N>40?22:34;let R;
++ if(FLAT){ms.forEach((n,i)=>{const r=sp*Math.sqrt(i+.5),a=i*2.399963;n.isoT=[r*Math.cos(a),r*Math.sin(a),0];n.isoR=i});R=sp*Math.sqrt(N)+10}
++ else{R=sp*1.25*Math.cbrt(N)+12;ms.forEach((n,i)=>{const u=N<12?1:.25+.75*((i*.7548776662+.5)%1),rad=R*Math.cbrt(u),ct=1-2*(i+.5)/N,st=Math.sqrt(Math.max(0,1-ct*ct)),ph=i*2.399963;n.isoT=[rad*st*Math.cos(ph),rad*ct,rad*st*Math.sin(ph)];n.isoR=i});R+=10}
++ for(const n of ms)if(!GROUPED&&!HOME.has(n))HOME.set(n,n.pos.slice());
++ ISO.members=ms;ISO.len=LIST.length;ISO.at=performance.now();ISO.R=R;
+  if(fit)isoFit();isoUI()}
+ function isoFit(){const side=(hidden||isPhone())?40:2*380,aw=Math.max(240,innerWidth-side),ah=Math.max(240,innerHeight-230);const px=Math.min(aw,ah)/2*.8;
+  const d=ISO.R*innerHeight/(2*Math.tan(cam.fov*Math.PI/360)*px);CAMT={d:Math.max(DMIN,Math.min(DMAX,d)),x:ISO.R*.14,y:0,rx:0,ry:0}}
+@@ -343,16 +364,17 @@ function isoUI(){const box=$('iso');box.hidden=false;const pl=PLACES.find(x=>x.i
+  if(!$('isoList').hidden)isoList()}
+ function isoList(){const L=$('isoList');L.innerHTML=ISO.members.slice(0,600).map((n,i)=>'<div data-i="'+i+'"'+(n===SEL?' class="on"':'')+'><span>'+(n.k!=='f'?'▸ ':'')+esc(n.x?'sensitive file':n.name)+'</span><span class="m">'+(n.k==='f'?human(n.sz)+' · '+n.s.toFixed(2):'folder')+'</span></div>').join('')+(ISO.members.length>600?'<div class="mut">… and '+(ISO.members.length-600)+' more</div>':'');
+  L.querySelectorAll('div[data-i]').forEach(d=>d.onclick=()=>isoPress(ISO.members[+d.dataset.i]))}
+-function isoPress(n){if(!n)return;if(canOpen(n)){whyCard(n);isoEnter({kind:'dir',id:n.id,label:n.name});return}SEL=n;whyCard(n);if(!$('isoList').hidden)isoList()}
++function isoPress(n){if(!n)return;if(canOpen(n)){if(n.k!=='v')whyCard(n);const pr=n.k==='v'&&NODES.get(n.par);isoEnter({kind:'dir',id:n.id,label:n.k==='v'?(pr?pr.name+' · ':'')+n.g:n.name});return}SEL=n;whyCard(n);if(!$('isoList').hidden)isoList()}
+ $('isoBack').onclick=isoBack;
+ $('isoListBtn').onclick=()=>{const L=$('isoList');L.hidden=!L.hidden;if(!L.hidden&&ISO)isoList()};
+ function hover(x,y){const it=pick(x,y),t=$('tip');if(!it){t.style.display='none';cv.style.cursor='';return}cv.style.cursor='pointer';const n=it.n;
+  if(it.grp)t.textContent=it.grp.label+'\n'+it.grp.members.length+' items · click to show just these';
+  else if(n.x)t.textContent='sensitive file, not read\n'+human(n.sz);
++ else if(n.k==='v')t.textContent=n.g+' · '+n.n+' files\nclick to show just these';
+  else t.textContent=n.name+'\n'+(n.k==='f'?(n.s>=CFG.hot_score?'working memory (hot)':n.s>=CFG.scored_score?'warm memory':'long-term, unscored')+' · score '+n.s.toFixed(2)+'\nedited '+n.ed+'× · searched '+n.se+'× · opened '+n.op+'×':'folder')+(isNew(n)?'\nnew':'');
+  t.style.display='block';t.style.left=Math.min(x+14,innerWidth-330)+'px';t.style.top=(y+14)+'px'}
+ addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)){if(e.key==='Escape')document.activeElement.blur();return}
+- const hH=Math.tan(cam.fov*Math.PI/360)*dist*.1;if(e.key==='h'||e.key==='H')toggleAll();else if(e.key==='ArrowLeft'){pan.x-=hH;focus=null}else if(e.key==='ArrowRight'){pan.x+=hH;focus=null}else if(e.key==='ArrowUp'){pan.y+=hH;focus=null}else if(e.key==='ArrowDown'){pan.y-=hH;focus=null}
++ const hH=Math.tan(cam.fov*Math.PI/360)*dist*.1;if(e.key==='h'||e.key==='H')toggleAll();else if(e.key==='d'||e.key==='D')setFlat(!FLAT);else if(e.key==='l'||e.key==='L')setView(VIEWS[(VIEWS.indexOf(VIEW)+1)%3]);else if(e.key==='ArrowLeft'){pan.x-=hH;focus=null}else if(e.key==='ArrowRight'){pan.x+=hH;focus=null}else if(e.key==='ArrowUp'){pan.y+=hH;focus=null}else if(e.key==='ArrowDown'){pan.y-=hH;focus=null}
+  else if(e.key==='+'||e.key==='='){dist=Math.max(DMIN,dist*.85);focus=null}else if(e.key==='-'){dist=Math.min(DMAX,dist*1.18);focus=null}else if(e.key==='f'||e.key==='F'){if(SEL)flyTo(SEL)}else if(e.key==='Escape'||e.key==='Backspace'){if(ISO){isoBack();return}if(e.key==='Escape'){focus=null;SEL=null;whyCard(null)}}});
+ /* go to note */
+ function refreshGoto(){const dl=$('gl');if(dl.dataset.n==LIST.length)return;dl.dataset.n=LIST.length;dl.innerHTML=LIST.filter(n=>n.k==='f'&&!n.x).slice(0,4000).map(n=>`<option value="${esc(n.name)}">`).join('')}
+@@ -361,21 +383,53 @@ $('goto').addEventListener('change',e=>{const v=e.target.value.toLowerCase();con
+ const isNew=n=>n.c!=null&&(!n.i||Date.now()/1000<n.c+(CFG.new_file_red_minutes||10)*60);
+ /* layout: force for small places, grouped (with clusters) for big ones */
+ const GROUPS=new Map();let GROUPED=false;
+-function relayout(){GROUPED=LIST.length>(CFG.force_layout_max_nodes||700);if(!GROUPED){GROUPS.clear();for(const n of LIST)n.gk=null;DIRTY=false;return}
++/* Star layout: every folder is a hub with its files around it. A folder with very many loose files gets one
++   small hub per kind (video, documents...) so it reads as a system of stars instead of one hairball.
++   Kind hubs are drawn by the page only (k:'v'); they are not files and the daemon never sees them. */
++function buildHubs(){const cap=CFG.hub_split_children||120,cnt=new Map(),kids=new Map();
++ for(const n of LIST){if(n.k==='f'&&n.par)cnt.set(n.par,(cnt.get(n.par)||0)+1);if(n.par&&n.k!=='v')kids.set(n.par,(kids.get(n.par)||0)+1)}
++ for(const n of LIST)if(n.k==='d'||n.k==='r')n.kids=kids.get(n.id)||0;
++ const want=new Map();
++ for(const n of LIST){if(n.k==='v')continue;n.hub=null;if(n.k!=='f'||!n.par||(cnt.get(n.par)||0)<=cap)continue;const id='v:'+n.par+'|'+(n.g||'other');n.hub=id;if(!want.has(id))want.set(id,{par:n.par,g:n.g||'other',ms:[]});want.get(id).ms.push(n)}
++ for(const n of [...LIST])if(n.k==='v'&&!want.has(n.id))removeNode(n.id);
++ for(const [id,w] of want){let v=NODES.get(id);if(!v){const p=NODES.get(w.par),b=p?p.pos:[0,0,0],r=()=>(Math.random()-.5)*60;v={id,k:'v',par:w.par,g:w.g,name:w.g,pos:[b[0]+r(),b[1]+r(),FLAT?0:b[2]+r()],vel:[0,0,0],act:0,nb:0,hide:0,off:[0,0,0],tg:[0,0,0],s:0,sz:0,drawn:false};NODES.set(id,v);LIST.push(v)}
++  v.n=v.kids=w.ms.length;v.name=w.g+' · '+w.ms.length;let mx=0;for(const m of w.ms)if(m.s>mx)mx=m.s;v.s=mx}}
++function relayout(){GROUPED=VIEW==='clusters'||LIST.filter(n=>n.k!=='v').length>(CFG.star_layout_max_nodes||6000);if(!GROUPED){GROUPS.clear();for(const n of LIST)n.gk=null;if(VIEW==='stars'){buildHubs();if(STARINIT){STARINIT=false;starShape()}}else{for(const n of [...LIST])if(n.k==='v')removeNode(n.id);for(const n of LIST)n.hub=null}DIRTY=false;return}
++ for(const n of [...LIST])if(n.k==='v')removeNode(n.id);for(const n of LIST)n.hub=null;
+  const cnt=new Map();for(const n of LIST){const k=n.par||'root';cnt.set(k,(cnt.get(k)||0)+1)}
+  const by=new Map();for(const n of LIST){let k=n.par||'root';if(cnt.get(k)>250)k+='|'+n.g;n.gk=k;if(!by.has(k))by.set(k,[]);by.get(k).push(n)}
+  for(const k of [...GROUPS.keys()])if(!by.has(k))GROUPS.delete(k);let idx=GROUPS.size;
+  const Rr=110+3*Math.sqrt(by.size);const order=[...by.keys()].sort((a,b)=>(GROUPS.get(a)?GROUPS.get(a).idx:1e9)-(GROUPS.get(b)?GROUPS.get(b).idx:1e9)||String(a).localeCompare(String(b)));const tot=Math.max(1,by.size);
+  for(const [k,ms] of by){let g=GROUPS.get(k);if(!g){g={key:k,idx:idx++,ex:1,pin:false,open:false,c:[0,0,0]};GROUPS.set(k,g)}g.members=ms;const par=NODES.get(k.split('|')[0]);g.label=(par?par.name:'Place root')+(k.includes('|')?' · '+k.split('|')[1]:'');
+-  const i=order.indexOf(k),lat=Math.acos(1-2*(i+.5)/tot),lon=i*2.399963;g.c=[Rr*Math.sin(lat)*Math.cos(lon),Rr*Math.cos(lat)*.85,Rr*Math.sin(lat)*Math.sin(lon)];g.r=3.2*Math.cbrt(ms.length)+5;
++  const i=order.indexOf(k),lat=Math.acos(1-2*(i+.5)/tot),lon=i*2.399963;g.c=FLAT?[Rr*1.4*Math.sqrt((i+.5)/tot)*Math.cos(lon),Rr*1.4*Math.sqrt((i+.5)/tot)*Math.sin(lon),0]:[Rr*Math.sin(lat)*Math.cos(lon),Rr*Math.cos(lat)*.85,Rr*Math.sin(lat)*Math.sin(lon)];g.r=3.2*Math.cbrt(ms.length)+5;
+   ms.forEach((n,m)=>{const u=(m+.5)/ms.length,rad=g.r*Math.cbrt(u),ct=1-2*((m*.6180339)%1),st=Math.sqrt(1-ct*ct),ph=m*2.399963;n.off=[rad*st*Math.cos(ph),rad*ct,rad*st*Math.sin(ph)]})}
+  DIRTY=false}
+-function phys(){const L=LIST,N=L.length;let F=new Float32Array(N*3);const fn=focus&&focus.pos?focus:null;
+- for(let i=0;i<N;i++){const a=L[i].pos;for(let j=i+1;j<N;j++){const b=L[j].pos;let dx=a[0]-b[0],dy=a[1]-b[1],dz=a[2]-b[2];const r2=dx*dx+dy*dy+dz*dz+40,f=1300/(r2*Math.sqrt(r2));dx*=f;dy*=f;dz*=f;F[i*3]+=dx;F[i*3+1]+=dy;F[i*3+2]+=dz;F[j*3]-=dx;F[j*3+1]-=dy;F[j*3+2]-=dz}}
++function phys(){const L=LIST,N=L.length;if(!N)return;const F=new Float32Array(N*3);const fn=focus&&focus.pos?focus:null;
++ // repulsion between every pair of dots, exactly like the original brain: this long-range push is what
++ // spreads the brain out and keeps it calm. Very large places use the same force with far-away dots
++ // grouped per grid cell (their combined pull from the cell's centre), so there is no hard cut-off.
++ const SB=VIEW!=='stars',K=SB?1300:5200,E0=SB?40:60;
++ if(N<=1600){for(let i=0;i<N;i++){const a=L[i].pos;for(let j=i+1;j<N;j++){const b=L[j].pos;let dx=a[0]-b[0],dy=a[1]-b[1],dz=a[2]-b[2];const r2=dx*dx+dy*dy+dz*dz+E0,f=K/(r2*Math.sqrt(r2));dx*=f;dy*=f;dz*=f;F[i*3]+=dx;F[i*3+1]+=dy;F[i*3+2]+=dz;F[j*3]-=dx;F[j*3+1]-=dy;F[j*3+2]-=dz}}}
++ else{const C=80,cells=new Map(),ci=new Array(N);
++  for(let i=0;i<N;i++){const p=L[i].pos,cx=Math.floor(p[0]/C),cy=Math.floor(p[1]/C),cz=Math.floor(p[2]/C),k=((cx+1024)*2048+(cy+1024))*2048+(cz+1024);ci[i]=[cx,cy,cz];let c=cells.get(k);if(!c){c={x:cx,y:cy,z:cz,m:0,s:[0,0,0],ids:[]};cells.set(k,c)}c.m++;c.s[0]+=p[0];c.s[1]+=p[1];c.s[2]+=p[2];c.ids.push(i)}
++  const cl=[...cells.values()];for(const c of cl)c.c=[c.s[0]/c.m,c.s[1]/c.m,c.s[2]/c.m];
++  for(let i=0;i<N;i++){const a=L[i].pos,[cx,cy,cz]=ci[i];
++   for(const c of cl){const near=Math.abs(c.x-cx)<=1&&Math.abs(c.y-cy)<=1&&Math.abs(c.z-cz)<=1;
++    if(near){for(const j of c.ids){if(j===i)continue;const b=L[j].pos;const dx=a[0]-b[0],dy=a[1]-b[1],dz=a[2]-b[2],r2=dx*dx+dy*dy+dz*dz+E0,f=K/(r2*Math.sqrt(r2));F[i*3]+=dx*f;F[i*3+1]+=dy*f;F[i*3+2]+=dz*f}}
++    else{const b=c.c,dx=a[0]-b[0],dy=a[1]-b[1],dz=a[2]-b[2],r2=dx*dx+dy*dy+dz*dz+E0,f=K*c.m/(r2*Math.sqrt(r2));F[i*3]+=dx*f;F[i*3+1]+=dy*f;F[i*3+2]+=dz*f}}}}
+  const ix=new Map();L.forEach((n,i)=>ix.set(n,i));
+- for(const n of L){if(n.par&&NODES.has(n.par)&&n.k!=='r'){const p=NODES.get(n.par),i=ix.get(n),j=ix.get(p);const dx=p.pos[0]-n.pos[0],dy=p.pos[1]-n.pos[1],dz=p.pos[2]-n.pos[2],r=Math.hypot(dx,dy,dz)+.01,f=(r-28)*.03*.7/r;F[i*3]+=dx*f;F[i*3+1]+=dy*f;F[i*3+2]+=dz*f;F[j*3]-=dx*f;F[j*3+1]-=dy*f;F[j*3+2]-=dz*f}}
++ // hubs (folders, kind hubs) push each other apart over long range, scaled by how many files they hold,
++ // so each system gets its own space instead of piling into one bright clump in the middle
++ const hubs=[];for(let i=0;i<N;i++){const k=L[i].k;if(k==='d'||k==='v'||k==='r')hubs.push(i)}
++ if(!SB&&hubs.length<400)for(let a=0;a<hubs.length;a++)for(let b=a+1;b<hubs.length;b++){const i=hubs[a],j=hubs[b],p=L[i].pos,q=L[j].pos;let dx=p[0]-q[0],dy=p[1]-q[1],dz=p[2]-q[2];
++  const r2=dx*dx+dy*dy+dz*dz+400,r=Math.sqrt(r2),w=Math.sqrt((L[i].kids||1)*(L[j].kids||1)),f=Math.min(3,2200*Math.sqrt(w)/(r2*r)*r);dx*=f/r;dy*=f/r;dz*=f/r;F[i*3]+=dx;F[i*3+1]+=dy;F[i*3+2]+=dz;F[j*3]-=dx;F[j*3+1]-=dy;F[j*3+2]-=dz}
++ // springs to the hub: files hug their folder (or kind hub); folders and kind hubs sit further out, so systems separate
++ for(const n of L){const pid=n.hub||n.par;if(!pid||n.k==='r')continue;const p=NODES.get(pid);if(!p)continue;const i=ix.get(n),j=ix.get(p);if(j===undefined)continue;
++  const rest=SB?28:n.k==='f'?(n.hub?42:56):90+11*Math.sqrt(n.kids||1)+(n.k==='d'?40:0),st=SB?.021:n.k==='f'?.021:.03;const dx=p.pos[0]-n.pos[0],dy=p.pos[1]-n.pos[1],dz=p.pos[2]-n.pos[2],r=Math.hypot(dx,dy,dz)+.01,f=(r-rest)*st/r;F[i*3]+=dx*f;F[i*3+1]+=dy*f;F[i*3+2]+=dz*f;F[j*3]-=dx*f;F[j*3+1]-=dy*f;F[j*3+2]-=dz*f}
+  for(const e of EDGES){if(!e.on)continue;const i=ix.get(e.a),j=ix.get(e.b);if(i===undefined||j===undefined)continue;const a=e.a.pos,b=e.b.pos,dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],r=Math.hypot(dx,dy,dz)+.01,Lr=46-26*e.w,f=(r-Lr)*.03*(.2+e.w)/r;F[i*3]+=dx*f;F[i*3+1]+=dy*f;F[i*3+2]+=dz*f;F[j*3]-=dx*f;F[j*3+1]-=dy*f;F[j*3+2]-=dz*f}
+- for(let i=0;i<N;i++){const n=L[i],g=.004+.035*(n.k==='f'?n.s:0);for(let k=0;k<3;k++){let f=F[i*3+k]-n.pos[k]*g;if(fn&&fn!==n){const d=Math.hypot(n.pos[0]-fn.pos[0],n.pos[1]-fn.pos[1],n.pos[2]-fn.pos[2]);if(d<50)f+=(n.pos[k]-fn.pos[k])/(d+1)*3}f=Math.max(-5,Math.min(5,f));n.vel[k]=(n.vel[k]+f)*.82;n.pos[k]+=n.vel[k]*.6}}}
++ const g0=SB?.004:N>800?.0009:.0022;
++ for(let i=0;i<N;i++){const n=L[i],g=g0+.035*(n.k==='f'?n.s:0);for(let k=0;k<3;k++){let f=F[i*3+k]-n.pos[k]*g;if(fn&&fn!==n){const d=Math.hypot(n.pos[0]-fn.pos[0],n.pos[1]-fn.pos[1],n.pos[2]-fn.pos[2]);if(d<50)f+=(n.pos[k]-fn.pos[k])/(d+1)*3}f=Math.max(-5,Math.min(5,f));n.vel[k]=(n.vel[k]+f)*.82;n.pos[k]+=n.vel[k]*.6}
++  if(FLAT){n.pos[2]*=.85;n.vel[2]=0}}}
+ /* draw list, picking, labels */
+ let ITEMS=[];const lbs=[];for(let i=0;i<48;i++){const d=document.createElement('div');d.className='lb';$('lb').appendChild(d);lbs.push(d)}
+ let idle=0,lastT=performance.now(),SHOWN='';
+@@ -384,14 +438,14 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last
+  if(DIRTY&&now-LAST_LAYOUT>400){relayout();LAST_LAYOUT=now}
+  if(ISO&&(now-ISO.at>1500||ISO.len!==LIST.length))isoRefresh(false);
+  if(!ISO&&RESTORE){const kk=Math.min(1,dt*6);for(const [n,h] of HOME)for(let q=0;q<3;q++)n.pos[q]+=(h[q]-n.pos[q])*kk;if(now>RESTORE){RESTORE=0;HOME.clear()}}
+- else if(!GROUPED&&LIST.length&&!ISO)phys();
++ else if(!GROUPED&&LIST.length&&!ISO){if(LIST.length<=800||now<WARM||(frame.k=(frame.k||0)+1)%2)phys();if(now<WARM){const t=performance.now();while(performance.now()-t<6)phys()}}
+  piv.updateMatrixWorld();const camp=cam.position;
+  // newness blend (red until linked and old enough, then blends to its own colour)
+  for(const n of LIST){const tgt=n.k==='f'&&isNew(n)?1:0;if(tgt>n.nb)n.nb=Math.min(1,n.nb+dt*3);else n.nb=Math.max(0,n.nb-dt/(CFG.new_blend_seconds||3));n.act*=Math.pow(.5,dt/2.2);
+-  const pulse=(n.k==='f'?Math.min(1,n.s):0);if(n.isoT){const kk=Math.min(1,dt*5);for(let q=0;q<3;q++)n.pos[q]+=(n.isoT[q]-n.pos[q])*kk}else if(GROUPED){const g=GROUPS.get(n.gk);if(g){const ex=g.ex,k=1-.3*pulse;const tx=(g.c[0]+n.off[0]*ex)*k,ty=(g.c[1]+n.off[1]*ex)*k,tz=(g.c[2]+n.off[2]*ex)*k;for(let q=0;q<3;q++)n.pos[q]+=([tx,ty,tz][q]-n.pos[q])*Math.min(1,dt*4)}}}
++  const pulse=(n.k==='f'?Math.min(1,n.s):0);if(n.isoT){const kk=Math.min(1,dt*5);for(let q=0;q<3;q++)n.pos[q]+=(n.isoT[q]-n.pos[q])*kk}else if(GROUPED){const g=GROUPS.get(n.gk);if(g){const ex=g.ex,k=1-.3*pulse;const tx=(g.c[0]+n.off[0]*ex)*k,ty=(g.c[1]+n.off[1]*ex)*k,tz=FLAT?0:(g.c[2]+n.off[2]*ex)*k;for(let q=0;q<3;q++)n.pos[q]+=([tx,ty,tz][q]-n.pos[q])*Math.min(1,dt*4)}}}
+  // grouped: decide which clusters are open
+  let drawn=[];ITEMS=[];
+- if(ISO){for(const n of LIST)n.drawn=false;for(const n of ISO.members){n.drawn=true;ITEMS.push({n})}SHOWN=`${ISO.members.length.toLocaleString()} items in ${ISO.stack[ISO.stack.length-1].label} · click a folder to go deeper · Esc or Back to return`}
++ if(ISO){for(const n of LIST)n.drawn=false;for(const n of ISO.members){n.drawn=true;ITEMS.push({n})}SHOWN=`${ISO.members.length.toLocaleString()} items in ${ISO.stack[ISO.stack.length-1].label} · ${FLAT?'drag to move':'drag to spin'} · click a folder to go deeper · Esc or Back to return`}
+  else if(GROUPED){let fgk=focus&&(focus.grp?focus.grp.key:focus.gk);const opened=[],closed=[];
+   for(const g of GROUPS.values()){const w=worldOf(g.c,tv);const d=w.distanceTo(camp);g.d=d;const want=g.pin||g.key===fgk||d<g.r*5+90||g.ms===0;g.ex+=((focus&&(focus.grp===g||focus.gk===g.key)?1.9:1)-g.ex)*Math.min(1,dt*3);if(g.pin&&!(focus&&(focus.grp===g||focus.gk===g.key)))g.pin=false;(want?opened:closed).push(g)}
+   opened.sort((a,b)=>a.d-b.d);let cap=CFG.max_dots_drawn||3000,used=closed.length,hiddenG=0;
+@@ -400,13 +454,14 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last
+   for(const n of LIST)n.drawn=false;for(const n of drawn){n.drawn=true;ITEMS.push({n})}
+   SHOWN=`showing ${drawn.length.toLocaleString()} of ${LIST.length.toLocaleString()} items · ${closed.length} cluster${closed.length===1?'':'s'}`}
+  else{for(const n of LIST){n.drawn=!n.hide;if(n.drawn)ITEMS.push({n})}SHOWN=''}
+- alloc(ITEMS.length+8);let k=0;const sizeOf=n=>(n.k==='r'?20:n.k==='d'?17:9+Math.min(5,Math.log2(1+Math.max(0,n.sz||0)/1e5)))*(n.hide?0:1);
++ alloc(ITEMS.length+8);let k=0;const zf=ISO?1:Math.pow(Math.max(1,dist/320),.75);const sizeOf=VIEW==='stars'?n=>(n.k==='r'?38:n.k==='d'?32:n.k==='v'?28:16+Math.min(8,1.5*Math.log2(1+Math.max(0,n.sz||0)/1e5)))*zf*(n.hide?0:1)
++  :n=>(n.k==='r'||n.k==='d'||n.k==='v'?20:10+Math.min(6,((n.deg||0)+1)*.4))*(n.hide?0:1);
+  for(const it of ITEMS){const o=k*3;if(it.grp){const g=it.grp;let ms=0,nw=0,sx=0;for(const n of g.members){if(n.k==='f'){if(n.s>ms)ms=n.s;if(n.nb>nw)nw=n.nb}}P[o]=g.c[0];P[o+1]=g.c[1];P[o+2]=g.c[2];Z[k]=14+5*Math.log2(1+g.members.length);AA[k]=0;SS[k]=ms;HH[k]=ms>0?0:1;NW[k]=nw;it.x=g.c}
+-  else{const n=it.n;P[o]=n.pos[0];P[o+1]=n.pos[1];P[o+2]=n.pos[2];Z[k]=sizeOf(n)*(ISO?Math.max(1.6,dist/130):1);AA[k]=Math.min(1,n.act+(n===SEL?.6:0));SS[k]=n.k==='f'?n.s:0;HH[k]=n.k==='f'?0:1;NW[k]=n.nb}k++}
++  else{const n=it.n;P[o]=n.pos[0];P[o+1]=n.pos[1];P[o+2]=n.pos[2];Z[k]=sizeOf(n)*(ISO?Math.max(1,dist/300):1);AA[k]=Math.min(1,n.act+(n===SEL?.6:0));SS[k]=n.k==='f'?n.s:0;HH[k]=n.k==='f'?0:1;NW[k]=n.nb}k++}
+  ['position','size','a','s','h','nw'].forEach(a=>pg.attributes[a].needsUpdate=true);pg.setDrawRange(0,k);
+  // edges
+  const maxE=CFG.max_links_drawn||7000;allocE(maxE+LIST.length+8);let ec=0;const put=(a,b,c,br)=>{if(ec>=EC-2)return;const o=ec*6;EP[o]=a.pos[0];EP[o+1]=a.pos[1];EP[o+2]=a.pos[2];EP[o+3]=b.pos[0];EP[o+4]=b.pos[1];EP[o+5]=b.pos[2];for(let q=0;q<2;q++){ECo[o+q*3]=c[0]*br;ECo[o+q*3+1]=c[1]*br;ECo[o+q*3+2]=c[2]*br}ec++};
+- for(const n of LIST){if(!n.drawn||!n.par||ec>=maxE)continue;const p=NODES.get(n.par);if(p&&p.drawn)put(n,p,COL.dir,.16*(n.hide||p.hide?0:1))}
++ for(const n of LIST){const pid=n.hub||n.par;if(!n.drawn||!pid||ec>=maxE)continue;const p=NODES.get(pid);if(p&&p.drawn)put(n,p,VIEW==='stars'?COL.dirStar:COL.dir,(VIEW==='stars'?.42:.16)*(n.hide||p.hide?0:1))}
+  for(const e of EDGES){if(ec>=maxE)break;if(!e.a.drawn||!e.b.drawn)continue;let b=!e.on?.03:e.t==='seen'?.3+.5*e.w:e.t==='co'?.12+.5*e.w:.05+.5*e.w*e.w;if(e.born)b+=Math.max(0,1-(now-e.born)/1600)*.7;put(e.a,e.b,COL[e.t]||COL.dir,Math.min(1,b))}
+  eg.setDrawRange(0,ec*2);eg.attributes.position.needsUpdate=true;eg.attributes.color.needsUpdate=true;
+  // bolts (only real recalls: search results)
+@@ -416,16 +471,16 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last
+  if(focus){let tp=null,td=40;if(focus.grp){tp=worldOf(focus.grp.c,tv);td=focus.grp.r*3+30}else if(focus.pos){tp=worldOf(focus.pos,tv);td=34}if(tp){const kk=1-Math.pow(.001,dt);pan.x+=(tp.x-pan.x)*kk;pan.y+=(tp.y-pan.y)*kk;dist+=((td+tp.z)-dist)*kk;dist=Math.max(DMIN,dist);idle=0}}
+  else if(CAMT){const kk=1-Math.pow(.002,dt);pan.x+=(CAMT.x-pan.x)*kk;pan.y+=(CAMT.y-pan.y)*kk;dist+=(CAMT.d-dist)*kk;piv.rotation.x+=(CAMT.rx-piv.rotation.x)*kk;piv.rotation.y+=(CAMT.ry-piv.rotation.y)*kk;if(Math.abs(dist-CAMT.d)<.5&&Math.abs(pan.x-CAMT.x)<.3&&Math.abs(pan.y-CAMT.y)<.3&&Math.abs(piv.rotation.y-CAMT.ry)<.002)CAMT=null}
+  else if(fly){const kk=1-Math.pow(.001,dt);pan.x+=(fly.x-pan.x)*kk;pan.y+=(fly.y-pan.y)*kk;dist+=(fly.d-dist)*kk;if(Math.abs(dist-fly.d)<1&&Math.abs(pan.x)<.5&&Math.abs(pan.y)<.5)fly=null}
+- else{idle+=dt;if(!SEL&&!drag&&!replaying&&!ISO)piv.rotation.y+=dt*.05}
++ else{idle+=dt;if(!SEL&&!drag&&!replaying&&!FLAT)piv.rotation.y+=dt*.05}
+  cam.position.set(pan.x,pan.y,dist);cam.lookAt(pan.x,pan.y,0);
+- R.render(S,cam);labels();const h=$('hint');if(h)h.textContent=ISO?SHOWN:(SHOWN?SHOWN+' · ':'')+'wheel zoom · right-drag pan · click a bubble to open it · H hide windows'}
++ R.render(S,cam);labels();const h=$('hint');if(h)h.textContent=ISO?SHOWN:(SHOWN?SHOWN+' · ':'')+(FLAT?'drag to move':'drag to spin · right-drag pan')+' · wheel zoom · click a hub to open it · D 2D/3D · H hide windows'}
+ function screen(it,out){let w;if(it.grp)w=tv.set(it.grp.c[0],it.grp.c[1],it.grp.c[2]);else w=tv.set(it.n.pos[0],it.n.pos[1],it.n.pos[2]);w.applyMatrix4(piv.matrixWorld);const z=w.z;w.project(cam);out.x=(w.x+1)/2*innerWidth;out.y=(1-w.y)/2*innerHeight;out.z=w.z;out.cz=z;return out}
+ function pick(x,y){piv.updateMatrixWorld();cam.updateMatrixWorld();let best=null,bd=1e9;const o={};for(const it of ITEMS){const n=it.n;if(n&&n.hide)continue;screen(it,o);if(o.z>1)continue;const rad=Math.max(14,(it.grp?(14+5*Math.log2(1+it.grp.members.length)):Math.min(60,(n.k==='r'?20:n.k==='d'?17:11)*300/Math.max(1,camera_z(o))/2))+4);const d=Math.hypot(o.x-x,o.y-y);if(d<rad&&d<bd){bd=d;best=it}}return best}
+ function camera_z(o){return Math.max(1,dist-0*o.cz+(-o.cz-dist))}
+ function labels(){const o={},arr=[];piv.updateMatrixWorld();for(const it of ITEMS){const n=it.n;if(it.grp){screen(it,o);if(o.z<1&&o.x>0&&o.x<innerWidth&&o.y>0&&o.y<innerHeight)arr.push({it,x:o.x,y:o.y,cz:o.cz,pr:2,t:it.grp.label+' · '+it.grp.members.length});continue}
+-  if(n.x||n.hide||n===undefined)continue;screen(it,o);if(o.z>1||o.x<0||o.x>innerWidth||o.y<0||o.y>innerHeight)continue;const pr=ISO?(n===SEL?99:48-Math.min(47,n.isoR||0)):(n===SEL?4:0)+(n.act>.5?2:0)+(n.s>.75?1:0)+(n.nb>.5?1:0);const nm=ISO&&n.name.length>26?n.name.slice(0,24)+'…':n.name;arr.push({it,x:o.x,y:o.y,cz:o.cz,pr,t:(ISO&&n.k!=='f'?'▸ ':'')+nm})}
+- const near=ISO?48:Math.max(8,Math.min(24,Math.round(8+16*(1-(dist-DMIN)/(450-DMIN)))));arr.sort((a,b)=>b.pr-a.pr||a.cz-b.cz);
+- const picks=[];for(const a of arr){if(picks.length>=near)break;if(!ISO&&a.pr===0&&dist>450)continue;picks.push(a)}
++  if(n.x||n.hide||n===undefined)continue;screen(it,o);if(o.z>1||o.x<0||o.x>innerWidth||o.y<0||o.y>innerHeight)continue;const pr=ISO?(n===SEL?199:(FLAT||o.cz>0?60:0)+48-Math.min(47,n.isoR||0)):(n===SEL?4:0)+(n.act>.5?2:0)+(n.s>.75?1:0)+(n.nb>.5?1:0)+(n.k!=='f'&&VIEW!=='brain'?3:0);const nm=ISO&&n.name.length>26?n.name.slice(0,24)+'…':n.name;arr.push({it,x:o.x,y:o.y,cz:o.cz,pr,t:(ISO&&n.k!=='f'?'▸ ':'')+nm})}
++ const near=ISO?(FLAT?48:18):Math.max(8,Math.min(24,Math.round(8+16*(1-(dist-DMIN)/(450-DMIN)))));arr.sort((a,b)=>b.pr-a.pr||a.cz-b.cz);
++ const picks=[];for(const a of arr){if(picks.length>=near)break;if(!ISO&&a.pr===0&&(dist>450||VIEW==='brain'))continue;if(ISO&&!FLAT&&a.cz<0&&a.it.n!==SEL)continue;picks.push(a)}
+  lbs.forEach((d,i)=>{const a=picks[i];if(!a){d.style.display='none';return}d.style.display='block';d.textContent=a.t;d.style.left=a.x+'px';d.style.top=a.y+'px';d.style.opacity=a.pr>0?1:.75})}
+ /* ───────── boot ───────── */
+ function applyPalette(){const p=CFG.palette||{};const r=document.documentElement.style;for(const [k,v] of Object.entries({void:p.void,ice:p.ice,text:p.text,'text2':p.text2,heat:p.heat,new:p.new,written:p.written,together:p.together,seen:p.seen,needs:p.needs}))if(v)r.setProperty('--'+k,v);
+diff --git a/symbiote_watch.py b/symbiote_watch.py
+index ac38a78..340e482 100644
+--- a/symbiote_watch.py
++++ b/symbiote_watch.py
+@@ -75,7 +75,7 @@ DEFAULTS = {
+     },
+     # viewer (everything the page needs to draw comes from here, never from the page)
+     'new_file_red_minutes': 10, 'new_blend_seconds': 3, 'delay_base_ms': 120, 'delay_cold_ms': 1100,
+-    'max_dots_drawn': 3000, 'max_links_drawn': 7000, 'max_bolts': 600, 'force_layout_max_nodes': 700,
++    'max_dots_drawn': 3000, 'max_links_drawn': 7000, 'max_bolts': 600, 'force_layout_max_nodes': 700, 'star_layout_max_nodes': 6000, 'hub_split_children': 120,
+     'idle_sparks': False, 'feed_max_lines': 60,
+     'palette': {'void': '#02040c', 'ice': '#7fd8ff', 'text': '#e3eeff', 'text2': '#8fa8cf', 'heat': '#a65cff',
+                 'new': '#ff4d5e', 'written': '#3373ff', 'together': '#1ae6cc', 'seen': '#ffb833',

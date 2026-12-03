@@ -1,0 +1,51 @@
+{
+  "ollama_version": "0.40.19",
+  "measured": "2026-12-03 15:06",
+  "brain": {
+    "model": "qwen3:4b",
+    "load_seconds": 9.7,
+    "memory_gb": 2.97,
+    "on_gpu_gb": 0.0,
+    "short_test": {
+      "seconds": 28.9,
+      "prompt_tokens": 22,
+      "answer_tokens": 120,
+      "prompt_tokens_per_s": 16.9,
+      "answer_tokens_per_s": 4.4,
+      "hit_token_cap": true,
+      "thinking_leaked": true,
+      "reply": "Hmm, the user is asking about the definition of a folder in two sentences. They specifically wrote \"/no_think\" which might be a typo or a test for me to ignore thinking processes. \n\nI should keep it simple and precise since they want exactly two sentences. Folders are fundamental digital concepts, so I'll define them as containers for organizing files without adding extra fluff. \n\nThe user seems tech-savvy enough to know basic terms, so I'll avoid jargon. They probably want a quick answer for clarity\u2014maybe they're new to computing or just need a refresher."
+    },
+    "real_test": {
+      "seconds": 179.0,
+      "prompt_tokens": 1403,
+      "answer_tokens": 250,
+      "prompt_tokens_per_s": 17.5,
+      "answer_tokens_per_s": 2.5,
+      "hit_token_cap": true,
+      "thinking_leaked": false,
+      "reply": "We are given a block of text that repeats several statements. We need to extract two pieces of information:\n 1. How fast does heat decay?\n 2. What is an open loop?\n\n Let's look for the relevant parts in the text.\n\n The text says:\n   \"Heat in the memory decays with a time constant of fourteen days after the last open.\"\n\n This tells us that the heat decay has a time constant of 14 days.\n\n Also, the text says:\n   \"Open loops are tasks, dates, questions and promises that were left hanging.\"\n\n So, an open loop is defined as tasks, dates, questions, and promises that were left hanging.\n\n We are to answer in at most three sentences.\n\n Let's write:\n\n 1. The heat in memory decays with a time constant of 14 days after the last open.\n 2. An open loop is a task, date, question, or promise that was left hanging.\n\n However, note that the text says \"tasks, dates, questions and promises\" (so we can list them as: tasks, dates, questions, and promises).\n\n We must be concise and within three sentences.\n\n Proposed answer:\n\n The heat in memory decays with a time constant of fourteen"
+    },
+    "answer_seconds": 179.0,
+    "prompt_tokens_per_s": 17.5,
+    "answer_tokens_per_s": 2.5,
+    "reply": "We are given a block of text that repeats several statements. We need to extract two pieces of information:\n 1. How fast does heat decay?\n 2. What is an open loop?\n\n Let's look for the relevant parts in the text.\n\n The text says:\n   \"Heat in the memory decays with a time constant of fourteen days after the last open.\"\n\n This tells us that the heat decay has a time constant of 14 days.\n\n Also, the text says:\n   \"Open loops are tasks, dates, questions and promises that were left hanging.\"\n\n So, an open loop is defined as tasks, dates, questions, and promises that were left hanging.\n\n We are to answer in at most three sentences.\n\n Let's write:\n\n 1. The heat in memory decays with a time constant of 14 days after the last open.\n 2. An open loop is a task, date, question, or promise that was left hanging.\n\n However, note that the text says \"tasks, dates, questions and promises\" (so we can list them as: tasks, dates, questions, and promises).\n\n We must be concise and within three sentences.\n\n Proposed answer:\n\n The heat in memory decays with a time constant of fourteen"
+  },
+  "embedder": {
+    "768": {
+      "chunks_per_s": 10.8,
+      "vector_length_returned": 768
+    },
+    "256": {
+      "chunks_per_s": 10.4,
+      "vector_length_returned": 256
+    },
+    "note": "If 256 shows length 768, the server ignored the setting; truncate and re-normalise in code (S2b)."
+  },
+  "embedder_memory_gb": 0.36,
+  "pass": {
+    "answer_under_30s": false,
+    "memory_under_10gb": true,
+    "total_memory_gb": 3.33
+  }
+}
