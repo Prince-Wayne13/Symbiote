@@ -75,7 +75,7 @@ DEFAULTS = {
     },
     # viewer (everything the page needs to draw comes from here, never from the page)
     'new_file_red_minutes': 10, 'new_blend_seconds': 3, 'delay_base_ms': 120, 'delay_cold_ms': 1100,
-    'max_dots_drawn': 3000, 'max_links_drawn': 7000, 'max_bolts': 600, 'force_layout_max_nodes': 700,
+    'max_dots_drawn': 3000, 'max_links_drawn': 7000, 'max_bolts': 600, 'force_layout_max_nodes': 700, 'star_layout_max_nodes': 6000, 'hub_split_children': 120,
     'idle_sparks': False, 'feed_max_lines': 60,
     'palette': {'void': '#02040c', 'ice': '#7fd8ff', 'text': '#e3eeff', 'text2': '#8fa8cf', 'heat': '#a65cff',
                 'new': '#ff4d5e', 'written': '#3373ff', 'together': '#1ae6cc', 'seen': '#ffb833',
