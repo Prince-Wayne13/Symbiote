@@ -3,9 +3,9 @@
 *A free, offline AI you drop into any folder. It learns the place, shows its memory as a living 3D brain, and answers questions from that memory.*
 
 - **Project name:** Symbiote AI
-- **Document version:** 0.4 (updated 3 December 2026; adds the profile brain and the mascot, on top of readers, search and learning signals; the Design Document is the full plan)
+- **Document version:** 0.5 (updated 4 December 2026; records the learning layer and the front-window reading, on top of the profile brain and mascot, readers, search and learning signals; the Design Document is the full plan)
 - **Prepared by:** Prince Msowoya
-- **Date:** 3 December 2026
+- **Date:** 4 December 2026
 - **Built on:** Dell Latitude, 16 GB RAM
 - **Related:** Symbiote blueprint (the idea record), Symbiote AI project hub
 
@@ -16,6 +16,8 @@ This is the plan to follow. It says what we build, why each step comes in that o
 > **Update, 3 December 2026 (version 0.3).** Symbiote now reads PDF, PPTX, DOCX and XLSX files (small ones), searches them by keyword with no model and by meaning with the embedder, and shows sources before the answer. Summaries are written lazily. Each answer gets a one-tap "got it / still lost", and the data collected is tied to visible results (design 8.16). Downloads is read only when you switch it on for that folder. Details are in the Design Document, sections 3.7, 5.11, 5.12, 8.14 to 8.16 and 12.4. Added here: FR-29 to FR-41, N-11 to N-13, journeys 6 and 7, schema 8.1a, settings, steps S2a to S2c, DD-12 to DD-17.
 
 > **Update, 3 December 2026 (version 0.4).** Each folder now gets a profile type (Generic, School, Projects, Work, Downloads, Images or Video) chosen by code from a fingerprint and confirmed once by you. Each type runs a fixed list of checks. The small model only picks the type and may smooth wording; code writes the report sentences and checks the result. A small floating mascot shows reports and advice and opens the brain page on a click. Details are in the Design Document, sections 3.8, 5.13, 8.17, 10.7 and 12.5. Added here: FR-42 to FR-53, N-14, settings, steps MC1, PB1 and MC2, DD-18 to DD-24.
+
+> **Update, 4 December 2026 (version 0.5).** Three prototypes now sit in the repository beside the watcher: `symbiote_algos.py` (turns the activity record into a multidimensional table of numbers and the weekly facts list), `symbiote_me.py` (small learning programs on your own history) and `window_probe.py` (reads which allowed editor file is in front, and for how long). They link to the rest only through the activity record (`events.jsonl`); none is called by the watcher yet, none has been run on your real history, and nothing from the earlier plan was removed. Added here: FR-54 to FR-57, N-15, decisions DD-25 and DD-26, steps LP1 and FW1, and open questions 14 to 18 in the Design Document. Details are in the Design Document, section 5.14.
 
 ## Key decisions at a glance
 
@@ -143,6 +145,10 @@ Priority: must (version 1), should (version 1 if time allows), later.
 | FR-51 | Greetings and nudges are templates written in code. What you are working on comes from the folder and file activity already recorded, with no file read. Nudges share the daily limit of the nag list. | should |
 | FR-52 | The mascot is a separate process, uses the standard library only, computes nothing and changes nothing. If it stops, the daemon carries on. | must |
 | FR-53 | The mascot has no chat in version 1. The character is original. The study app may later feed it through the same interface. | must |
+| FR-54 | The learning layer reads the activity record and builds its numbers from it. It never writes to the watcher or to the person's folders, and everything it builds can be rebuilt from the record. | must |
+| FR-55 | Each learning part says "not enough yet" when history is below its minimum, and never guesses. | must |
+| FR-56 | The front-window reading adds "seconds in front" lines per file to the activity record. It reads titles only for editors the person allows, drops every other title at once (counting only seconds elsewhere), keeps a file name only if it matches a file inside a watched folder, takes idle time from the system's last-input timer, and can be switched off in settings. | should |
+| FR-57 | The person can tag a few files as study, work or other, and the learning layer labels the rest or says "unsure". | could |
 
 ## 5. Non-functional requirements
 
@@ -162,6 +168,7 @@ Priority: must (version 1), should (version 1 if time allows), later.
 | N-12 | Indexing never slows the person's work: it runs only when idle and at below-normal priority. |
 | N-13 | Only derived numbers and short chunks are stored. Never keystrokes, screenshots or audio. |
 | N-14 | The mascot and the profile brain never slow the person's work: idle-only background jobs, short bursts, a low animation rate, measured in MC1. |
+| N-15 | The learning layer and the front-window reading follow N-13: derived numbers only, never keystrokes, screenshots or audio. Window titles of programs that are not allowed editors are never stored. |
 
 ## 6. User journeys
 
@@ -673,6 +680,20 @@ Each step says what we do, why it comes now, what you will see working after it,
 - **After this step:** The mascot greets you by name, says which folder you are in with real minutes, and shows that folder's report.
 - **Test:** The text matches the report and the activity log, and no file was opened to produce it. (FR-50, FR-51)
 
+### LP1: Learning layer, first real run
+
+- **What we do:** Run `symbiote_algos.py` and `symbiote_me.py` on your real activity record. Compare the habit facts with what you did for one week. Write down what the groups, unusual days and routines get wrong.
+- **Why now:** The code is written but has only been tried on a made-up student. Nothing else in the plan depends on it, so the real run decides what to fix first.
+- **After this step:** A readout of habit groups, unusual days and routines, with "not enough yet" where history is short, and a list of mistakes.
+- **Test:** The same record gives the same readout. Parts below their minimum history say so. (FR-54, FR-55)
+
+### FW1: Front-window reading
+
+- **What we do:** Connect `window_probe.py` to the watcher so it writes `front` lines to the activity record. Add a "seconds in front" column to the table in Algos and to the fingerprint in Me. Add a setting to switch it off.
+- **Why now:** It gives real time per file, including reading and thinking, which saves alone cannot show. You asked for it after the test worked on your PC.
+- **After this step:** The facts list shows time per file with idle time left out. Scrolling in a PDF is not visible; only the file name and the time it is in front are.
+- **Test:** A title from any program that is not an allowed editor is never stored; a file outside the watched folders is never stored; with the setting off no `front` line is written. (FR-56, N-15)
+
 ### S3: Graph and spreading activation
 
 - **What we do:** Build `similar_to` links. Add activation spreading. Print the trace as lines of JSON.
@@ -776,6 +797,8 @@ The test set has right answers, so the model cannot learn only to please you.
 | DD-22 | On the profile path the model never reads documents and nothing is summarised | You do not want it. Effect on lazy summaries (DD-13) is an open question |
 | DD-23 | The mascot is a viewer in its own `tkinter` process, standard library only; a click opens the brain page; a bubble shows reports | No new install; the study app can feed it later |
 | DD-24 | Greetings and nudges are templates; "you are studying X" comes from recorded activity, not file contents; original character only | Instant, honest, no copying |
+| DD-25 | Add the front-window reading to the pipeline as `front` lines in the same activity record | Saves cannot show reading, thinking or time in a file; the test on your PC read your VS Code file and other apps correctly |
+| DD-26 | The learning layer only reads the activity record; where its multidimensional table is saved (inside `memory.db` or its own file) is not decided | Matches how the prototypes are built; the table is rebuilt from the record on every run today |
 
 ## Risks
 

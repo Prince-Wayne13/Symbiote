@@ -4,6 +4,22 @@ Newest first. One entry per change set: what changed, why, how it was checked.
 !!!!!!!!
 python s0_measure.py --no-pull --model qwen3:4b-instruct-2507-q4_K_M --words 600 this is the script of the model that worked
 
+## 2026-12-04: learning layer and front-window reading recorded in the design (no code changed)
+
+**Why:** `symbiote_algos.py`, `symbiote_me.py` and `window_probe.py` were added to the repository (commits `0d8709f` and `ed7aec7`) but the design documents did not mention them, and it was unclear how they join the older pipeline.
+
+**Written down** (`Design Document.md` v1.4, `Requirements and Build Plan (v0.2).md` v0.5, `Emergent Pipeline (1).md` v0.2)
+- Design 5.14: the chain watcher, record, Algos, Me, model, page and mascot; what the multidimensional table is; which event types Algos reads (`create`, `modify`, `open`, `co`, `search`, `delete`) and which it ignores; the overlaps; the privacy rules for the window reading.
+- Decisions D-37 (front-window reading goes into the pipeline, as you asked) and D-38 (the learning layer only reads the record). Build Plan DD-25 and DD-26.
+- Steps LP1 (first real run of the learning layer) and FW1 (connect the window reading). Requirements FR-54 to FR-57 and N-15.
+- Open items 14 to 18 in Design Part 13: where the table is saved, which heat is the master, numpy, what counts as study, how much of the window reading is on.
+
+**Facts as checked in the repository:** nothing in `symbiote_watch.py` or `symbiote_mascot.py` refers to Algos, Me or the probe. Algos only imports numpy and, to skip sensitive names, `symbiote_watch`. Neither Algos nor Me writes a file. The multidimensional table is rebuilt from the whole record on every run. No code in the repository creates `memory.db`.
+
+**Not checked:** Algos and Me have not been run on your real record; the test files for them and for the probe are not in `tests/`, so the 71 and 76 passing counts reported in chat were not rechecked. The probe's Windows part has been run once by you (it read VS Code, Chrome, Task Manager and PowerShell). The probe has not been tried with a PDF viewer.
+
+**Nothing was removed.** One overlap is left open: the watcher and Algos each compute heat and links.
+
 ## 2026-12-04: MC1 mascot shell (C-BOT)
 
 **Why:** build step MC1 of design v1.3 (5.13): a floating character that opens the brain on a click and shows a report bubble. Placeholder text only; real reports are MC2. The character is C-BOT, your own artwork, and the bubble follows the brain page's look.

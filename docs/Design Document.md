@@ -3,9 +3,9 @@
 *A free, offline AI that lives in your folders, learns how you work in each one, and helps: it reminds you, advises you, and shows its memory honestly.*
 
 - **Document:** Design (scope, requirements, architecture, schema, algorithms, profiles, build plan)
-- **Version:** 1.3 draft, 3 December 2026 (adds the profile brain and the mascot: sections 3.8, 5.13, 8.17, 10.7, 12.5 and decisions D-28 to D-36. Version 1.2 added readers, keyword and hybrid search, and the learning signals: sections 3.7, 5.11, 5.12, 6.4b, 8.14 to 8.16, 12.4 and decisions D-20 to D-27; the heat and link numbers are still the ones from the current page)
+- **Version:** 1.4 draft, 4 December 2026 (records the learning layer and the window reading: section 5.14, decisions D-37 and D-38, steps LP1 and FW1 in 12.1, and open items 14 to 18 in Part 13. No code changed by this update. Version 1.3 draft, 3 December 2026 (adds the profile brain and the mascot: sections 3.8, 5.13, 8.17, 10.7, 12.5 and decisions D-28 to D-36. Version 1.2 added readers, keyword and hybrid search, and the learning signals: sections 3.7, 5.11, 5.12, 6.4b, 8.14 to 8.16, 12.4 and decisions D-20 to D-27; the heat and link numbers are still the ones from the current page))
 - **Owner:** Prince Msowoya
-- **Status:** design only, no new code yet
+- **Status:** design plus built prototypes. Built: the watcher, the brain page, the opens reader, the mascot shell (MC1), and a first learning layer (`symbiote_algos.py`, `symbiote_me.py`) and a window-reading test (`window_probe.py`). The learning layer and the window reading are not yet run on real history and not yet connected to the watcher (5.14). See `WORKLOG.md`.
 - **Builds on:** "Requirements, Architecture, Schema and Build Plan" (now v0.2, updated to match), and the merged "Personal Intelligence and Profiles" v0.4. This document is the plan. Where the others differ, this one wins.
 - **Companion file:** "What I want to see now" (the acceptance scenarios for the first visible milestone)
 
@@ -258,6 +258,8 @@ Priority: **M** must, **S** should, **L** later.
 | D-34 | The mascot is a floating borderless, transparent, always-on-top, draggable window made with Python's built-in `tkinter`, in its own process, with no new install. Windows first. | Fits the standard-library rule (D-24); the daemon already uses `tkinter` for the folder picker |
 | D-35 | Clicking the mascot opens the existing brain page in the browser (`webbrowser.open` on the daemon's URL). Reports and advice appear in a small speech-bubble window beside the mascot. | The brain is not rebuilt inside the mascot; the report window needs no model |
 | D-36 | Greetings and nudges are code templates. "You are studying X" is known from folder and file activity the watcher already sees, without reading any file. The model is optional wording polish only. The character is an original design. The study app will later bundle the profile brain and the mascot as parts. | Instant, no fan noise, and honest about how little it knows |
+| D-37 | Add the front-window reading (`window_probe.py`) to the pipeline. It adds "this file was in front of you for N seconds" lines to the same activity record the watcher writes. It reads window titles only for the editors you allow and only keeps file names inside a watched folder; every other title is dropped at once. | You asked for it after the test showed your VS Code file, Chrome, Task Manager and PowerShell correctly. Saves alone cannot show reading, thinking or time in a file. |
+| D-38 | The learning layer (Algos and Me) only reads the activity record and never writes to the watcher or to your folders. The activity record stays the master copy, so everything the layer builds can be rebuilt from it (as D-1 and 6.5 already say). | Matches how the prototypes are built today: both read the record and neither saves a file. |
 
 # 5. Architecture
 
@@ -411,6 +413,8 @@ All under `http://127.0.0.1:<port>`; every request carries the session token; `p
 
 Existing: `node_created`, `node_changed`, `node_removed`, `node_renamed`, `summary_written`, `link_formed`, `link_archived`, `link_revived`, `query_asked`, `answer_given`, `node_opened`, `correction_made`, `rules_changed`. New: `place_added`, `place_paused`, `profile_proposed`, `profile_confirmed`, `fact_proposed`, `fact_confirmed`, `loop_found`, `loop_closed`, `nudge_sent`, `nudge_outcome`, `suggestion_made`, `suggestion_outcome`, `analysis_run`.
 
+**As built (4 December 2026):** the activity record the watcher writes uses short types such as `create`, `modify`, `delete`, `rename`, `open`, `co`, `search`, `index`, `scan_done`, `forget` and `loop_action`. `symbiote_algos.py` reads only `create`, `modify`, `open`, `co`, `search` and `delete`. The names above are the design names. Proposed new type for the window reading: `front` (see 5.14).
+
 ## 5.8 The viewer contract
 
 The viewer is a thin client. It must:
@@ -527,6 +531,44 @@ question -> route (code) -> hybrid retrieval (8.15) -> evidence gate
 **Where it fits in the study app:** the mascot stays a viewer. When the study app exists it supplies "you are studying X" and its own advice through the same API, and the mascot does not change (D-33, MS-11).
 
 ---
+
+## 5.14 The learning layer and the window reading (built as prototypes, not yet connected)
+
+**Status, 4 December 2026:** `symbiote_algos.py`, `symbiote_me.py` and `window_probe.py` are in the repository. None of them is called by `symbiote_watch.py` or the mascot. They meet the rest of the system only through the activity record (`events.jsonl`). Nothing from the earlier design has been removed.
+
+### The chain
+
+| Stage | Part | What it does | State |
+| --- | --- | --- | --- |
+| 1 | Watcher (`symbiote_watch.py`) | Writes saves, opens, files used together, searches and deletes to the activity record | Built, run on Windows |
+| 1b | Window reading (`window_probe.py`) | Reads which allowed editor window and file is in front, and for how long, with idle time left out | Built as a test. Run once on the real PC (it read VS Code, Chrome, Task Manager and PowerShell correctly). Not connected |
+| 2 | Algos (`symbiote_algos.py`) | Reads the record and builds the multidimensional memory (below), then the algorithms and the weekly facts list on top of it | Written, not yet run on real history |
+| 3 | Me (`symbiote_me.py`) | Small learning programs (plain numpy, trained only on your history): file fingerprints, habit groups, study / work / other labels from a few tags, unusual days, routines, and a chooser for which file the slow model works on next | Written, not yet run on real history |
+| 4 | Model | Words the facts list. Nothing plugs it in yet | Model tests done (S0), nothing connected |
+| 5 | Page and mascot | Show the words. The mascot still shows placeholder text (MC1) | Built, placeholder text |
+
+### What "the multidimensional memory" is
+
+It is the first of Algos' four layers (`TensorMemory`): one row per file, with columns for heat, saves, opens, searches, age, idle days, size and how many files it is linked to. It also holds an hour-of-day table, a weekday table, a table of which files are used together, and a table of which file is opened after which. It exists only in the running program. It is rebuilt from the whole activity record every time Algos runs, and nothing writes it to disk. `memory.db` (Part 6) is not built, so it does not hold this table either. Where this table is saved is an open decision (Part 13, item 14).
+
+### What the record carries today, and what Algos understands
+
+Algos reads these event types from the record as built: `create`, `modify`, `open`, `co` (files used together), `search` and `delete`. It ignores any other type, including `rename`, `index`, `forget`, `loop_action` and `scan_done`. The names in 5.7 are the design names; where they differ from the record as built, the built record wins (D-24). The window reading would add a new type, proposed name `front`, with the file path, seconds in front and the hour. Algos would ignore it until a new column (seconds in front, plus by hour) is added to the table. Me builds each file's fingerprint from five scalar columns (heat, saves, opens, idle days, links) plus the hour and weekday tables, so Me would also need the new column added to its list before it uses it.
+
+### Overlaps and conflicts to settle (none removed yet)
+
+- **Two versions of heat and links.** The watcher already computes heat and links (8.2, 8.3, D-17). Algos rebuilds heat and links from the record in its own way. Until one is named the master there are two versions of the same idea. D-17 says the server's numbers are the ones the page draws; Algos' numbers are used only by Algos and Me.
+- **numpy.** D-24 and open item 7 treat numpy as optional with a pure-Python fallback. Algos and Me need numpy and have no fallback.
+- **Privacy rules.** N-13 allows only derived numbers and short chunks, never keystrokes, screenshots or audio. The window reading stays inside that rule only if it keeps what the probe promises: window titles are read only for editors you allow, a title from any other program is dropped at once and only the seconds elsewhere are counted, a file name is kept only if it matches a file inside a watched folder, idle time comes from the system's last-input timer (no key contents), and the "unsaved" dot comes from the title. It must be switchable in settings (setting name to be chosen in FW1).
+- **What the window cannot see.** Scrolling in a PDF or in any app leaves no trace in the title. Only the open file's name and the time it is in front can be known.
+
+### What this is for
+
+The facts list from Algos is the input to stage 5 of the Emergent Pipeline (the model words the facts, code checks every number). Me supplies the answer to "what counts as study" without a fixed folder list: you tag a few files and it labels the rest, or says "unsure". Where there is too little history, each part must say "not enough yet" and not guess. Unusual days need about 14 days of events, routines need a few dozen opens, and the chooser stays the plain heat ranking until about 20 outcomes are seen.
+
+### Not checked
+
+All earlier tests of Algos and Me used a made-up student. They have not been run on your real record. The test files written for them (`test_algos.py`, `test_me.py`, `test_window_probe.py`) are not in the repository's `tests` folder, so test counts reported in earlier chats were not rechecked for this update.
 
 # 6. Schema
 
@@ -947,6 +989,8 @@ Inputs are name, extension, size and times. The only time bytes are read is to h
 - **Progress:** each day, snapshot open loops, closed loops, suggestions accepted, reminders acted on, and (School) coverage per course. `GET /progress` compares now with 7 and 30 days ago.
 - **Calibration log:** every prediction (urgency order, estimates when unlocked) is stored with its outcome, so errors are visible, and ranges widen or narrow from them.
 
+**Built as a prototype:** the habit facts, the first learning programs and the backtest of the "which file next" model are in `symbiote_algos.py` and `symbiote_me.py` (5.14). They are not yet connected to the watcher and not yet checked against a real week.
+
 ## 8.14 Readers and indexing
 
 **Achieves:** turns PDF, PPTX, DOCX and XLSX into searchable chunks with locators, quickly, safely and without repeating work.
@@ -1300,6 +1344,8 @@ symbiote/
   docs/          SPEC.md (written at S7)
 ```
 
+**As built, 4 December 2026:** the repository is flat, not the layout above. The files at the top level are `symbiote_watch.py` (watcher, API and page server), `symbiote-brain.html`, `symbiote_mascot.py`, `symbiote_algos.py`, `symbiote_me.py`, `window_probe.py`, `s0_measure.py`, `tests/`, `docs/`, `assets/`, `vendor/` and `legacy/`. The layout above is the target. The split into `src/symbiote/` happens when the code is reorganised; no step for that is scheduled.
+
 ---
 
 # 12. Build plan
@@ -1317,6 +1363,8 @@ This follows the advice you pasted, with **one change**: the watcher, API and vi
 | 4a | **MC1** Mascot shell | `symbiote_mascot.py`: floating window, drag, remembered position, idle animation, click opens the brain page, speech bubble with placeholder report text (5.13) | A character floats over your screen, a click opens the brain, and the bubble shows placeholder text | 3 |
 | 4b | **PB1** Profile brain | Fingerprint, the seven profile types, the fixed registry, the narrow model pick with its fixed answer format, report templates, the check and the fallback (8.17, 10.7) | `symbiote profiles` lists each folder with a proposed type, confidence and one-line reason; you confirm once; the same folder gives the same report sentences every time | 4 |
 | 4c | **MC2** Mascot connected | `GET /api/p/{p}/now`, real report sentences in the bubble, greetings and nudges from templates | The bubble shows the real report for the folder you are in, and it greets you by name with minutes from real activity | 4a, 4b |
+| 4d | **LP1** Learning layer, first run | Run `symbiote_algos.py` and `symbiote_me.py` on your real activity record; compare the habit facts with what you actually did for one week; list what they get wrong (5.14). Built as prototypes; this step is the first real check, not new code | A printed readout of habit groups, unusual days and routines, with "not enough yet" where history is short, and your list of mistakes | 3 |
+| 4e | **FW1** Front-window reading | Connect `window_probe.py` to the watcher so it writes `front` lines to the activity record; add the seconds-in-front column to Algos and Me; add the setting that switches it off; keep to the privacy rules in 5.14 | Time per file in the page and in the facts list, with reading and thinking time included and idle time left out. Scrolling in a PDF stays invisible | 3, 4d |
 | 5 | **D0** Downloads v0 | The analyzers in 8.11, report, API route | Open Downloads and see the report | 4 |
 | 6 | **L1** Open loops | Rules in 8.7, `symbiote today`, loops panel | Your 3 overdue tasks and the question, each once | 4 |
 | 7 | **PL** Obsidian plugin | Sends `open` events | Opening a note raises its heat | 3 |
@@ -1426,6 +1474,10 @@ The order MC1, then PB1, then MC2 follows your last message (see the mascot firs
 | The animation costs CPU | A few frames, a low rate, an off switch; measure idle CPU in MC1 before adding anything |
 | The model answers in the wrong shape or picks a poor type | Strict parser, code's own top score as fallback, and you confirm every type once |
 | Dropping summaries clashes with the earlier plan (D-22, S2c) | Flagged as an open item. Nothing earlier is removed until you confirm |
+| Two versions of heat and links (watcher and Algos) | Name one the master before FW1; until then Algos and Me only read and never change the watcher (D-38) |
+| The learning layer gives rough groups on little data | Each part says "not enough yet" below its minimum history; judge it on your real record at LP1 |
+| The window reading records more than you intend | Allowed editors only, non-matching titles dropped at once, file names kept only inside watched folders, a setting to switch it off (5.14, D-37) |
+| Time in front is mistaken for work | It counts only seconds with the file in front and you not idle; it says what it saw and does not claim you understood anything |
 
 ## To confirm (none blocks S0 to W1)
 
@@ -1442,3 +1494,8 @@ The order MC1, then PB1, then MC2 follows your last message (see the mascot firs
 11. **Is the order MC1, PB1, MC2 right?** Proposed from your last message.
 12. **Mascot character:** an original design by me, or your own artwork?
 13. **Mascot on by default or opt in?** Written as opt in (`mascot_enabled` false) until you say.
+14. **Where is the multidimensional memory saved?** Today it is rebuilt from the whole record on every run and saved nowhere. Options: inside `memory.db` once that exists, in its own small file, or not saved at all while the record is small. Not decided.
+15. **Which heat and links are the master?** The watcher's (D-17) or Algos' own. Not decided.
+16. **numpy.** Algos and Me need it and have no fallback, which differs from item 7. Is that acceptable?
+17. **What counts as study?** Question 1 of the Emergent Pipeline. Me offers an answer (you tag a few files and it labels the rest) but you have not chosen it.
+18. **How much of the front-window reading do you want on?** Which editors, whether other apps are counted only as seconds elsewhere, and the setting's name. The probe's defaults are VS Code, VS Code Insiders, Cursor, VSCodium and Windsurf; only VS Code's title format has been seen on your machine.
