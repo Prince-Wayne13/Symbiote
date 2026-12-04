@@ -134,7 +134,7 @@ body.brainonly #top,body.brainonly #ask,body.brainonly #hint,body.brainonly #fra
 <div id="iso" hidden><div id="isoBar"><button id="isoBack" title="Back (Esc)">← Back</button><span id="isoPath"></span><span id="isoN"></span><button id="isoListBtn" class="sm" title="Show these as a list">List</button></div><div id="isoList" hidden></div></div>
 <div id="cols"><div class="col" id="colL"></div><div class="col" id="colR"></div></div><div id="float"></div>
 <div id="dock"></div>
-<div id="ask"><div id="chips"></div><div id="arow"><input id="q" placeholder="Ask this place something…" autocomplete="off" aria-label="Ask"><button id="go">Send</button></div></div>
+<div id="ask"><div id="chips"></div><div id="arow"><input id="q" placeholder="What are you looking for? e.g. the note I was editing about enzymes" autocomplete="off" aria-label="Ask"><button id="go">Send</button></div></div>
 <div id="hint">wheel zoom · right-drag pan · double-click focus · H hide windows</div>
 <div id="down"><div><b style="letter-spacing:.14em;color:var(--ice)">SYMBIOTE IS NOT RUNNING</b><p class="mut">The page cannot reach the background program. Start it with one command, then this page reconnects by itself:</p><p><code>python symbiote_watch.py</code></p></div></div>
 <script src="vendor/three.min.js"></script>
@@ -256,8 +256,14 @@ async function ask(){const q=$('q').value.trim();if(!q||!PID)return;try{const r=
  if(r.kind==='not_enough_evidence')addFeed({kind:'EVID',head:r.head,detail:r.missing});
  else if(r.kind==='no_match'||r.kind==='empty')addFeed({kind:'INFO',head:r.head,detail:r.detail});
  else if(r.kind==='profile')addFeed({kind:'SEARCH',head:'What it has learned about you',detail:'searched most: '+(r.terms.map(t=>t.term+' ('+t.weight+')').join(', ')||'nothing yet')+' · hottest: '+(r.notes.map(n=>n.name+' ('+n.heat+')').join(', ')||'nothing yet')});
- else{addFeed({kind:'SEARCH',head:r.head,detail:r.detail+' '+r.results.map(x=>x.name).slice(0,5).join(' · ')});(r.seeds||[]).forEach((id,i)=>{const n=NODES.get(id);if(n)setTimeout(()=>seedBolt(n),i*180)});setTimeout(loadGraph,800)}
+ else{addMatches(r);(r.seeds||[]).forEach((id,i)=>{const n=NODES.get(id);if(n)setTimeout(()=>seedBolt(n),i*180)});setTimeout(loadGraph,800)}
  loadSuggest()}catch(e){addFeed({kind:'WARN',head:'Search failed',detail:e.message})}}
+function agoText(ts){if(!ts)return'';const s=Math.max(0,Date.now()/1000-ts),m=s/60,h=m/60,d=h/24;return s<90?'just now':m<60?Math.round(m)+' min ago':h<24?Math.round(h)+' h ago':d<2?'yesterday':d<14?Math.round(d)+' days ago':d<60?Math.round(d/7)+' weeks ago':new Date(ts*1000).toLocaleDateString()}
+function addMatches(r){const d=document.createElement('div');d.className='fl';
+ d.innerHTML=`<span class="tag t-SEARCH">SEARCH</span>${esc(r.head)}<div class="d">${esc(r.detail)}</div>`+r.results.map((x,i)=>`<div class="d" style="margin-top:8px;border-top:1px solid rgba(127,216,255,.14);padding-top:6px"><b>${esc(x.name)}</b>${x.folder?`<span class="mut"> · ${esc(x.folder)}</span>`:''}<br><span class="mut">edited ${esc(agoText(x.mtime))} · matched ${esc((x.where||[]).join(', '))}</span>${x.snippet?`<div class="src" style="margin-top:3px">${esc(x.snippet)}</div>`:''}<div class="row" style="margin-top:4px"><button class="sm" data-open="${i}">Open file</button><button class="sm" data-find="${i}">Show in map</button></div></div>`).join('');
+ d.querySelectorAll('[data-open]').forEach(b=>b.onclick=async()=>{const x=r.results[+b.dataset.open];b.disabled=true;try{await api(`/api/p/${PID}/launch`,{method:'POST',body:{id:x.id}});b.textContent='Opened'}catch(e){b.textContent='Could not open';b.title=e.message;b.disabled=false}});
+ d.querySelectorAll('[data-find]').forEach(b=>b.onclick=()=>{const n=NODES.get(r.results[+b.dataset.find].id);if(n)flyTo(n)});
+ const f=$('feed');f.prepend(d);while(f.children.length>(CFG.feed_max_lines||60))f.lastChild.remove()}
 $('go').onclick=ask;$('q').addEventListener('keydown',e=>{if(e.key==='Enter')ask()});
 async function whyCard(n){SEL=n;const w=$('why');if(!n){w.innerHTML='';return}try{const j=await api(`/api/p/${PID}/why?id=${n.id}`);if(SEL!==n)return;
  w.innerHTML=`<div class="fl" style="border:1px solid var(--edge);border-radius:6px;padding:8px;margin-bottom:8px"><b>WHY · ${esc(j.name)}</b>${j.lines.map(l=>`<div class="d" style="margin-top:3px">${esc(l)}</div>`).join('')}${(j.links||[]).length?'<h4>LINKED TO</h4>'+j.links.map(l=>`<div class="d">${esc(l)}</div>`).join(''):''}${(j.sources||[]).map(s=>`<div class="src">source: ${esc(s.path)}, line ${s.line}: ${esc(s.text)}</div>`).join('')}<div class="row"><button class="sm" id="wFocus">Focus</button>${j.sensitive||j.kind==='d'?'':'<button class="sm" id="wOpen">Count as opened</button>'}<button class="sm" id="wClose">Close</button></div></div>`;

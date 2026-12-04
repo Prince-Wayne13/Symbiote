@@ -51,6 +51,8 @@ DEFAULTS = {
     'partial_patterns': ['*.crdownload', '*.part', '*.partial', '*.download', '*.tmp', '~$*'],
     # readers (profile decides who may read)
     'readable_extensions': ['.md', '.markdown', '.txt'], 'max_read_kb': 2048,
+    # search (names + inside notes). Extra formats are read for search only, never for links or loops.
+    'search_extra_extensions': ['.docx'], 'search_cache_max_mb': 24, 'search_recent_days': 7, 'search_results': 8,
     # loops (8.7)
     'use_notifications': True, 'reconcile_seconds': 600, 'notify_selftest_seconds': 6,
     'watch_opens': True, 'opens_poll_seconds': 2, 'opens_min_gap_seconds': 20,
@@ -186,21 +188,52 @@ def kind_of(ext, cfg):
 AUDIT = []  # (purpose, relpath) for every time the program opens a file in a watched place
 
 
-def read_text(place_path, rel, profile, cfg=None):
-    """The only function that reads a watched file's text. Returns None when not allowed."""
+def docx_text(full):
+    """Plain text of a .docx (a zip of XML), standard library only. Raises OSError-like errors as OSError."""
+    import zipfile
+    try:
+        with zipfile.ZipFile(full) as z:
+            info = z.getinfo('word/document.xml')
+            if info.file_size > 40 * 1024 * 1024:
+                return None
+            xml = z.read(info).decode('utf-8', errors='ignore')
+    except (zipfile.BadZipFile, KeyError, RuntimeError, ValueError) as e:
+        raise OSError(str(e))
+    xml = re.sub(r'</w:p>|<w:br\s*/?>|<w:tab\s*/?>', ' ', xml)
+    xml = re.sub(r'<[^>]+>', '', xml)
+    return re.sub(r'\s+', ' ', xml.replace('&amp;', '&').replace('&lt;', '<').replace('&gt;', '>').replace('&quot;', '"').replace('&apos;', "'")).strip()
+
+
+def read_text(place_path, rel, profile, cfg=None, search=False):
+    """The only function that reads a watched file's text. Returns None when not allowed.
+    search=True also allows the extra formats in search_extra_extensions (.docx), for search only."""
     cfg = cfg or CFG()
     name = os.path.basename(rel)
-    if profile == 'downloads' or is_sensitive(name, cfg) or ext_of(name) not in cfg['readable_extensions']:
+    e = ext_of(name)
+    extra = search and e in cfg.get('search_extra_extensions', [])
+    if profile == 'downloads' or is_sensitive(name, cfg) or (e not in cfg['readable_extensions'] and not extra):
         return None
     full = os.path.join(place_path, *rel.split('/'))
     try:
-        if os.path.getsize(full) > cfg['max_read_kb'] * 1024:
+        if os.path.getsize(full) > cfg['max_read_kb'] * 1024 * (8 if extra else 1):
             return None
         AUDIT.append(('read', rel))
+        if extra:
+            return docx_text(full) if e == '.docx' else None
         with open(full, encoding='utf-8', errors='ignore') as f:
             return f.read()
     except OSError:
         return None
+
+
+def launch_path(full):
+    """Open a file with the computer's default program. Tests replace this."""
+    if sys.platform.startswith('win'):
+        os.startfile(full)
+    elif sys.platform == 'darwin':
+        subprocess.Popen(['open', full])
+    else:
+        subprocess.Popen(['xdg-open', full], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def hash_file(full, rel, limit=None, cfg=None):
@@ -803,6 +836,7 @@ class Place:
         self.last_scan = ({}, set(), {})
         self.report, self.sensitive_names, self.report_at, self.report_dirty = None, [], 0.0, True
         self.hash_cache, self.tiers = {}, {}
+        self.txt_cache = {}   # rel -> (mtime, size, text): what is inside notes, for search only, never saved to disk
         self.index_q = []
         self.stop = threading.Event()
         self.thread = None
@@ -1086,25 +1120,133 @@ class Place:
                 return {'kind': 'profile', 'terms': [{'term': k, 'weight': round(v, 2)} for k, v in terms],
                         'notes': [{'id': nid(r), 'name': self.disp(r), 'heat': round(h, 2)} for r, h in hot],
                         'results': [nid(r) for r, _ in hot]}
-            toks = [x for x in re.split(r'[^a-z0-9]+', q.lower()) if len(x) > 2]
-            scored = []
-            for r, n in self.mem.nodes.items():
-                if n['s'] or n['k'] != 'f':
+            pass
+        return self.search(q, cfg, t)
+
+    # ── search: names, paths and what is inside notes, newest edits first
+    SEARCH_STOP = set('the and for that this with was were what which where when who how about from into have has had you your are but not can did does done file files note notes document documents doc docs word one some any all its it\'s ive i\'ve there their them then than too very just like want need find show give get got made make wrote write written writing working work worked editing edited edit open opened save saved lately recently recent earlier last before after during today yesterday night morning week month ago something somewhere somewhere about'.split())
+    RECENT_RE = re.compile(r'\b(recent(ly)?|lately|just now|earlier|editing|edited|working on|worked on|wrote|writing|yesterday|today|tonight|this (week|morning)|last (night|week)|few days|other day)\b', re.I)
+
+    def _recent_window(self, q, cfg):
+        """Days to look back, or None when the question does not ask about time."""
+        ql = q.lower()
+        if re.search(r'\b(today|this morning|tonight|just now|earlier)\b', ql):
+            return 1.5
+        if re.search(r'\b(yesterday|last night)\b', ql):
+            return 2.5
+        if re.search(r'\b(this week|few days|other day)\b', ql):
+            return 7
+        if re.search(r'\blast week\b', ql):
+            return 14
+        if self.RECENT_RE.search(ql):
+            return float(cfg['search_recent_days'])
+        return None
+
+    def _inside(self, rel, n, cfg):
+        """Text inside a note for search, cached by mtime and size. Reads happen outside the lock."""
+        c = self.txt_cache.get(rel)
+        if c and c[0] == n['mt'] and c[1] == n['size']:
+            return c[2]
+        text = read_text(self.path, rel, self.profile, cfg, search=True)
+        if text is None:
+            self.txt_cache[rel] = (n['mt'], n['size'], '')
+            return ''
+        self.txt_cache[rel] = (n['mt'], n['size'], text)
+        cap = cfg['search_cache_max_mb'] * 1024 * 1024
+        if sum(len(v[2]) for v in self.txt_cache.values()) > cap:     # keep memory bounded: drop the oldest-edited text first
+            for r in sorted(self.txt_cache, key=lambda k: self.txt_cache[k][0] or 0):
+                if sum(len(v[2]) for v in self.txt_cache.values()) <= cap * 0.8:
+                    break
+                self.txt_cache.pop(r, None)
+        return text
+
+    def search(self, q, cfg, t):
+        toks = []
+        for x in re.split(r'[^a-z0-9]+', q.lower()):
+            if len(x) > 2 and x not in self.SEARCH_STOP and x not in toks:
+                toks.append(x)
+        window = self._recent_window(q, cfg)
+        with self.lock:
+            cands = [(r, dict(n)) for r, n in self.mem.nodes.items() if n['k'] == 'f' and not n['s'] and not self.path_hidden(r)]
+        if not toks and window is None:
+            return {'kind': 'no_match', 'head': 'Tell me a word or two to look for.',
+                    'detail': 'For example: "enzymes", or "what I was editing about enzymes yesterday".'}
+        scored = []
+        for r, n in cands:
+            low, pl = n['name'].lower(), r.lower()
+            s = 0.0
+            where, hit = [], None
+            matched = 0
+            text = self._inside(r, n, cfg) if toks else ''
+            for x in toks:
+                got = False
+                if x in low:
+                    s += 1 + len(x) / 10; got = True
+                    if 'name' not in where: where.append('name')
+                elif x in pl:
+                    s += 0.5; got = True
+                    if 'folder' not in where: where.append('folder')
+                if text:
+                    m = re.search(re.escape(x), text, re.I)
+                    if m:
+                        cnt = min(len(re.findall(re.escape(x), text, re.I)), 6)
+                        s += 0.4 + 0.1 * cnt; got = True
+                        if 'inside' not in where: where.append('inside')
+                        if hit is None: hit = m
+                matched += 1 if got else 0
+            if toks:
+                if s <= 0:
                     continue
-                low, pl = n['name'].lower(), r.lower()
-                s = sum((1 + len(x) / 10) if x in low else 0.5 if x in pl else 0 for x in toks)
-                if s > 0:
-                    scored.append((r, s * (1 + score_of(heat_now(n, t, cfg), cfg))))
-            scored.sort(key=lambda x: -x[1])
-            res = [r for r, _ in scored[:20]]
-            if not res:
-                return {'kind': 'no_match', 'head': 'No note names match "%s".' % q[:60],
-                        'detail': 'Answers from note contents need the model step (S2), which is not built yet. This milestone matches names only.'}
+                s *= matched / len(toks)             # a note with every word beats one with a single word
+            age_days = max(0.0, (t - (n['mt'] or 0)) / 86400)
+            if window is not None:
+                if age_days > window * 4:
+                    if toks:
+                        s *= 0.3                          # asked about recent edits: old matches still shown, but far down
+                    else:
+                        continue
+                rec = math.exp(-age_days / max(window, 0.5))
+                s = (s if toks else 1.0) * (1 + 3 * rec)
+            else:
+                s *= 1 + 0.5 * math.exp(-age_days / cfg['search_recent_days'])
+            with self.lock:
+                nn = self.mem.nodes.get(r)
+                s *= 1 + score_of(heat_now(nn, t, cfg), cfg) if nn else 1
+            snip = None
+            if hit is not None:
+                a0, b0 = max(0, hit.start() - 60), min(len(text), hit.end() + 80)
+                snip = ('…' if a0 else '') + re.sub(r'\s+', ' ', text[a0:b0]).strip() + ('…' if b0 < len(text) else '')
+            scored.append((r, s, where, snip, n))
+        scored.sort(key=lambda x: -x[1])
+        res = [x[0] for x in scored[:20]]
+        if not res:
+            if window is not None and not toks:
+                return {'kind': 'no_match', 'head': 'No notes were edited in that time.', 'detail': 'Nothing changed in the last %g days.' % window}
+            return {'kind': 'no_match', 'head': 'Nothing matches "%s".' % q[:60],
+                    'detail': 'I looked in file names, folders and inside notes (%s). Try one word, or a different one.' % ', '.join(sorted(set(cfg['readable_extensions'] + cfg.get('search_extra_extensions', []))))}
+        with self.lock:
             self.append([{'type': 'search', 'q': q[:200], 'results': res, 'terms': toks}])
             self.snapshot()
-            return {'kind': 'matches', 'head': '%d name match%s for "%s".' % (len(res), '' if len(res) == 1 else 'es', q[:60]),
-                    'detail': 'Matched on names only (no model yet). Top three results gained heat.',
-                    'results': [{'id': nid(r), 'name': self.disp(r), 'score': round(s, 2)} for r, s in scored[:8]], 'seeds': [nid(r) for r in res[:3]]}
+        k = cfg['search_results']
+        return {'kind': 'matches', 'head': '%d match%s for "%s".' % (len(res), '' if len(res) == 1 else 'es', q[:60]),
+                'detail': 'Searched names, folders and inside notes. %s' % ('Recent edits first.' if window is not None else 'Close matches that were edited lately come first.'),
+                'results': [{'id': nid(r), 'name': self.disp(r), 'score': round(s, 2), 'folder': n['par'], 'ext': n['ext'], 'mtime': n['mt'],
+                             'where': w, 'snippet': sn} for r, s, w, sn, n in scored[:k]],
+                'seeds': [nid(r) for r in res[:3]]}
+
+    def launch_node(self, node_id):
+        """Open the real file with the computer's default program. Only a plain, non-sensitive file inside the watched place."""
+        with self.lock:
+            rel = next((r for r, n in self.mem.nodes.items() if nid(r) == node_id), None)
+            if rel is None or self.mem.nodes[rel]['s'] or self.mem.nodes[rel]['k'] != 'f' or self.path_hidden(rel):
+                return None
+        root = os.path.realpath(self.path)
+        full = os.path.realpath(os.path.join(root, *rel.split('/')))
+        if os.path.commonpath([root, full]) != root or not os.path.isfile(full):
+            return None
+        launch_path(full)
+        self.record_open(rel, 'opened from search')
+        return {'ok': True, 'id': node_id}
 
     def open_node(self, node_id):
         with self.lock:
@@ -2129,6 +2271,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 r = pl.open_node(self._body().get('id', ''))
                 if r is None:
                     raise FileNotFoundError('That item cannot be opened (sensitive, a folder, or unknown).')
+                return self._send(200, r)
+            if method == 'POST' and what == 'launch':
+                r = pl.launch_node(self._body().get('id', ''))
+                if r is None:
+                    raise FileNotFoundError('That file cannot be opened (sensitive, a folder, moved or unknown).')
                 return self._send(200, r)
             if method == 'POST' and what == 'forget':
                 return self._send(200, pl.forget())
