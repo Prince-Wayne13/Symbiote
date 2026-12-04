@@ -4,6 +4,22 @@ Newest first. One entry per change set: what changed, why, how it was checked.
 !!!!!!!!
 python s0_measure.py --no-pull --model qwen3:4b-instruct-2507-q4_K_M --words 600 this is the script of the model that worked
 
+## 2026-12-04: MC1 mascot shell
+
+**Why:** build step MC1 of design v1.3 (5.13): a floating character that opens the brain on a click and shows a report bubble. Placeholder text only; real reports are MC2.
+
+**Changed** (`symbiote_mascot.py`, `symbiote_watch.py`, `tests/test_mascot.py`)
+- New `symbiote_mascot.py`, standard library only, its own process. Borderless, always-on-top window with an original drawn character, drag with remembered position, slow bob at `mascot_fps`, left click opens the brain page, right click menu (report bubble, animation on or off, quit). A hello bubble shows for 8 s on start.
+- The bubble says whether the daemon is running and how many folders it watches (from `/api/health`). The rest is placeholder text.
+- It reads the port and token from `session.json`, only reads, and opens no folder. If the daemon is not running, a click shows a bubble saying so.
+- The bob rests 60 s after the last click or drag, to save CPU (a simple stand-in for "idle").
+- `symbiote_watch.py`: added the settings `mascot_enabled` (false), `mascot_fps`, `mascot_poll_seconds`, `mascot_always_on_top`, `mascot_hello_on_start`. The daemon does not start the mascot yet.
+
+**Checked**
+- 60 tests pass (9 new, for the logic: settings, saved position, bubble text, bob, click versus drag, bubble placement, session and health against a real local server, and the message when tkinter is missing).
+
+**Not checked:** the window itself. The build environment has no tkinter or display, so nothing was drawn or clicked. Needs a manual run on Windows: does it float, drag, stay on top, open the brain on a click; idle CPU; behaviour over fullscreen video. Run `python symbiote_mascot.py`.
+
 ## 2026-12-03: design v1.3 and requirements v0.4: profile brain and mascot (no code changed)
 
 **Why:** you confirmed that Symbiote should give each folder a profile type and a fixed list of checks, keep the small model on a narrow job, and show the results through a floating mascot that opens the brain on a click. These were agreed in conversation and are now written into the plan.

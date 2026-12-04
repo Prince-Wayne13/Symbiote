@@ -1,0 +1,1140 @@
+From b234c414df75555265127078847a5ac24147bad9 Mon Sep 17 00:00:00 2001
+From: claude <noreply@anthropic.com>
+Date: Fri, 4 Dec 2026 06:35:39 +0200
+Subject: [PATCH] MC1: mascot shell (symbiote_mascot.py), mascot settings,
+ tests, worklog
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01XiTvMQ4GqBs95MW519wRva
+---
+ assets/c-bot-blink.png | Bin 0 -> 11411 bytes
+ assets/c-bot.png       | Bin 0 -> 11985 bytes
+ docs/WORKLOG.md        |  20 ++
+ symbiote_mascot.py     | 454 +++++++++++++++++++++++++++++++++++++++++
+ symbiote_watch.py      |   3 +
+ tests/test_mascot.py   | 136 ++++++++++++
+ 6 files changed, 613 insertions(+)
+ create mode 100644 assets/c-bot-blink.png
+ create mode 100644 assets/c-bot.png
+ create mode 100644 symbiote_mascot.py
+ create mode 100644 tests/test_mascot.py
+
+diff --git a/assets/c-bot-blink.png b/assets/c-bot-blink.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..5f45e65748ba854be0522c3307f5e2caa00a59bf
+GIT binary patch
+literal 11411
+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
+
+literal 0
+HcmV?d00001
+
+diff --git a/assets/c-bot.png b/assets/c-bot.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..4534bd5ea4be764b4c66dc9213093f8b825fe017
+GIT binary patch
+literal 11985
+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
+
+literal 0
+HcmV?d00001
+
+diff --git a/docs/WORKLOG.md b/docs/WORKLOG.md
+index 72baefa..1afa8fc 100644
+--- a/docs/WORKLOG.md
++++ b/docs/WORKLOG.md
+@@ -4,6 +4,26 @@ Newest first. One entry per change set: what changed, why, how it was checked.
+ !!!!!!!!
+ python s0_measure.py --no-pull --model qwen3:4b-instruct-2507-q4_K_M --words 600 this is the script of the model that worked
+ 
++## 2026-12-04: MC1 mascot shell (C-BOT)
++
++**Why:** build step MC1 of design v1.3 (5.13): a floating character that opens the brain on a click and shows a report bubble. Placeholder text only; real reports are MC2. The character is C-BOT, your own artwork, and the bubble follows the brain page's look.
++
++**Changed** (`symbiote_mascot.py`, `assets/c-bot.png`, `assets/c-bot-blink.png`, `symbiote_watch.py`, `tests/test_mascot.py`)
++- New `symbiote_mascot.py`, standard library only, its own process. Borderless, always on top, transparent background on Windows, drag with remembered position.
++- C-BOT is your picture, cut out of its background and shrunk to 61 by 104 px, in two frames (eyes open, eyes closed). tkinter loads the PNGs directly, so no extra install. If the pictures are missing, a simple drawn bot is used instead.
++- Animation at `mascot_fps`: a slow 2 px bob and a blink about every 5 s. It rests 60 s after the last click or drag.
++- Left click opens the brain page. Right click: report bubble, animation on or off, quit. A hello bubble shows for 8 s on start.
++- The bubble is a black-glass panel in the brain page's colours: thin edge, corner brackets, a coloured top line (teal when Symbiote is running, red when not), mono labels, a status dot, a tail pointing at C-BOT, and a hint line. It goes to the right of the bot, or to the left near the screen edge. Dragging the bot closes it.
++- Content comes from `bubble_content()`: status and folder count from `/api/health`, then placeholder text.
++- It reads the port and token from `session.json`, only reads, and opens no folder. If the daemon is not running, a click shows the bubble saying so.
++- `symbiote_watch.py`: added the settings `mascot_enabled` (false), `mascot_fps`, `mascot_poll_seconds`, `mascot_always_on_top`, `mascot_hello_on_start`. The daemon does not start the mascot yet.
++
++**Checked**
++- 64 tests pass (13 new, for the logic: settings, saved position, bubble content, fallback shape list, colours, the two pictures exist and match in size and are RGBA, bob, click versus drag, bubble placement, session and health against a real local server, and the message when tkinter is missing).
++- The pictures were checked on light, dark and green backgrounds, and the two frames at 4 times size. The bubble preview is a lookalike made in HTML.
++
++**Not checked:** the window itself. The build environment has no tkinter or display, so nothing was drawn or clicked by tkinter. Needs a manual run on Windows: how the picture edges look over your wallpaper (a faint dark rim is possible), size at your screen scaling, drag, stay on top, click opens the brain, bubble layout and fonts (Consolas, Segoe UI), the tail, the blink, idle CPU, and behaviour over fullscreen video. Run `python symbiote_mascot.py`.
++
+ ## 2026-12-03: design v1.3 and requirements v0.4: profile brain and mascot (no code changed)
+ 
+ **Why:** you confirmed that Symbiote should give each folder a profile type and a fixed list of checks, keep the small model on a narrow job, and show the results through a floating mascot that opens the brain on a click. These were agreed in conversation and are now written into the plan.
+diff --git a/symbiote_mascot.py b/symbiote_mascot.py
+new file mode 100644
+index 0000000..68d448a
+--- /dev/null
++++ b/symbiote_mascot.py
+@@ -0,0 +1,454 @@
++#!/usr/bin/env python3
++"""Symbiote mascot (build step MC1). Standard library only (tkinter ships with Python on Windows).
++
++C-BOT, your small white bot, floats over your screen (the pictures are in the assets folder; if they are
++missing, a simple drawn bot is used instead). The report bubble follows the brain page's look (black glass,
++thin white edges, corner brackets, mono labels).
++
++    left click   opens the brain page in your browser
++    right click  menu: show or hide the report bubble, animation on or off, quit
++    drag         moves it; the position is remembered
++
++It is a viewer (D-33). It reads the daemon's session file and asks the local API; it computes no
++report, changes no file and opens no folder. If it stops, the daemon carries on.
++
++Run:   python symbiote_mascot.py
++Needs the daemon for the brain page and the status line:   python symbiote_watch.py
++
++MC1 shows placeholder report text. Real reports and "you are in folder X" arrive in MC2.
++"""
++import os, sys, json, math, time, struct, webbrowser, urllib.request
++
++# Settings (design 5.13). Read from the same config.json as the daemon; these are the fallbacks.
++DEFAULTS = {'mascot_fps': 5, 'mascot_always_on_top': True, 'mascot_hello_on_start': True,
++            'mascot_poll_seconds': 30}
++BUBBLE_SECONDS = 8        # how long the hello bubble stays when the mascot starts
++ACTIVE_SECONDS = 60       # after a click or drag the bob keeps going this long, then it rests
++CLICK_PIXELS = 4          # a press that moves less than this is a click, not a drag
++KEY = '#010203'           # colour made transparent on Windows
++BLINK_EVERY = 25          # frames between blinks (about 5 s at the default 5 fps)
++ASSET_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'assets')
++IMG_OPEN, IMG_BLINK = 'c-bot.png', 'c-bot-blink.png'     # PNG with see-through background, eyes open and closed
++IMG_PAD = 3               # blank rows above and below the picture so the bob never clips it
++
++# Colours from the brain page
++C = {'void': '#05070f', 'edge': '#3a4152', 'line': '#262c3d', 'text': '#e3eeff', 'text2': '#8fa8cf',
++     'ice': '#7fd8ff', 'ok': '#1ae6cc', 'bad': '#ff4d5e', 'heat': '#a65cff', 'white': '#ffffff'}
++
++# The fallback bot, used only if the pictures are missing. As data: (kind, coordinates, options, tag). One list, drawn by the window and by the preview.
++# Everything but the shadow has the tag 'bob' and moves with the bob; 'eye' and 'lid' make the blink.
++BOT_W, BOT_H = 64, 82
++BOT = [
++    ('oval', (16, 72, 48, 79), {'fill': '#151c33', 'outline': ''}, 'static'),                       # ground shadow
++    ('line', (32, 15, 32, 7), {'fill': '#c9d3e8', 'width': 2}, 'bob'),                              # antenna
++    ('oval', (27, 0, 37, 10), {'fill': C['ok'], 'outline': '#e8fffb', 'width': 1}, 'bob'),          # antenna glow
++    ('oval', (4, 46, 17, 60), {'fill': '#f4f7fb', 'outline': '#aab6cf', 'width': 2}, 'bob'),        # arms
++    ('oval', (47, 46, 60, 60), {'fill': '#f4f7fb', 'outline': '#aab6cf', 'width': 2}, 'bob'),
++    ('oval', (15, 47, 49, 73), {'fill': '#ffffff', 'outline': '#aab6cf', 'width': 2}, 'bob'),       # body
++    ('oval', (28, 56, 36, 64), {'fill': C['ok'], 'outline': '#bff7ef', 'width': 1}, 'bob'),         # chest light
++    ('oval', (1, 27, 9, 41), {'fill': '#dfe6f2', 'outline': '#aab6cf', 'width': 1}, 'bob'),         # ears
++    ('oval', (55, 27, 63, 41), {'fill': '#dfe6f2', 'outline': '#aab6cf', 'width': 1}, 'bob'),
++    ('oval', (5, 12, 59, 54), {'fill': '#ffffff', 'outline': '#aab6cf', 'width': 2}, 'bob'),        # head
++    ('oval', (11, 20, 53, 48), {'fill': '#0b1226', 'outline': '#3b4a73', 'width': 1}, 'bob'),       # visor
++    ('oval', (18, 26, 28, 39), {'fill': C['ice'], 'outline': ''}, 'bob eye'),                       # eyes
++    ('oval', (36, 26, 46, 39), {'fill': C['ice'], 'outline': ''}, 'bob eye'),
++    ('oval', (20, 28, 24, 32), {'fill': '#ffffff', 'outline': ''}, 'bob eye'),                      # eye shine
++    ('oval', (38, 28, 42, 32), {'fill': '#ffffff', 'outline': ''}, 'bob eye'),
++    ('line', (18, 34, 28, 34), {'fill': C['ice'], 'width': 3, 'state': 'hidden'}, 'bob lid'),       # closed eyes
++    ('line', (36, 34, 46, 34), {'fill': C['ice'], 'width': 3, 'state': 'hidden'}, 'bob lid'),
++    ('oval', (13, 39, 19, 44), {'fill': '#ff9fb5', 'outline': ''}, 'bob'),                          # cheeks
++    ('oval', (45, 39, 51, 44), {'fill': '#ff9fb5', 'outline': ''}, 'bob'),
++    ('arc', (26, 36, 38, 45), {'start': 205, 'extent': 130, 'style': 'arc', 'outline': C['ice'], 'width': 2}, 'bob'),
++]
++
++
++# ───────────────────────────── plain logic (no window, testable) ─────────────────────────────
++def home_dir():
++    return os.environ.get('SYMBIOTE_HOME') or os.path.join(os.path.expanduser('~'), '.symbiote')
++
++
++def load_settings():
++    cfg = dict(DEFAULTS)
++    try:
++        with open(os.path.join(home_dir(), 'config.json'), encoding='utf-8') as f:
++            user = json.load(f)
++        for k, default in DEFAULTS.items():
++            v = user.get(k)
++            if isinstance(default, bool):
++                if isinstance(v, bool):
++                    cfg[k] = v
++            elif isinstance(v, (int, float)) and not isinstance(v, bool):
++                cfg[k] = v
++    except (OSError, ValueError, AttributeError):
++        pass
++    cfg['mascot_fps'] = max(0, min(15, cfg['mascot_fps']))          # 0 turns the animation off
++    cfg['mascot_poll_seconds'] = max(5, cfg['mascot_poll_seconds'])
++    return cfg
++
++
++def read_session():
++    """The daemon's port and token, or None when it is not running."""
++    try:
++        with open(os.path.join(home_dir(), 'session.json'), encoding='utf-8') as f:
++            s = json.load(f)
++        if isinstance(s.get('port'), int) and isinstance(s.get('token'), str):
++            return s
++    except (OSError, ValueError, AttributeError):
++        pass
++    return None
++
++
++def daemon_url(sess):
++    return 'http://127.0.0.1:%d/' % sess['port']
++
++
++def get_health(sess, timeout=2):
++    """Ask the daemon how it is. Returns its answer, or None if it cannot be reached."""
++    if not sess:
++        return None
++    req = urllib.request.Request(daemon_url(sess) + 'api/health', headers={'X-Symbiote-Token': sess['token']})
++    try:
++        with urllib.request.urlopen(req, timeout=timeout) as r:
++            data = json.loads(r.read().decode() or '{}')
++        return data if isinstance(data, dict) and data.get('ok') else None
++    except Exception:
++        return None
++
++
++def png_size(path):
++    """(width, height, colour type) of a PNG read from its header, or None if it is not a PNG."""
++    try:
++        with open(path, 'rb') as f:
++            head = f.read(26)
++        if head[:8] == b'\x89PNG\r\n\x1a\n' and head[12:16] == b'IHDR':
++            w, h = struct.unpack('>II', head[16:24])
++            return w, h, head[25]
++    except (OSError, struct.error):
++        pass
++    return None
++
++
++def position_path():
++    return os.path.join(home_dir(), 'mascot.json')
++
++
++def load_position():
++    try:
++        with open(position_path(), encoding='utf-8') as f:
++            p = json.load(f)
++        x, y = p.get('x'), p.get('y')
++        if isinstance(x, int) and isinstance(y, int) and not isinstance(x, bool) and not isinstance(y, bool):
++            return x, y
++    except (OSError, ValueError, AttributeError):
++        pass
++    return None
++
++
++def save_position(x, y):
++    try:
++        os.makedirs(home_dir(), exist_ok=True)
++        tmp = position_path() + '.tmp'
++        with open(tmp, 'w', encoding='utf-8') as f:
++            json.dump({'x': int(x), 'y': int(y)}, f)
++        os.replace(tmp, position_path())
++    except OSError:
++        pass
++
++
++def clamp_position(x, y, w, h, screen_w, screen_h):
++    """Keep the whole window on the screen (a saved spot may belong to a monitor that is gone)."""
++    return max(0, min(x, max(0, screen_w - w))), max(0, min(y, max(0, screen_h - h)))
++
++
++def bubble_content(health, hello=False):
++    """What the bubble shows. MC1 placeholder; MC2 puts the real report for the folder you are in in `note`."""
++    n = health.get('places') if health else None
++    rows = [('STATUS', 'RUNNING' if health else 'NOT RUNNING', C['ok'] if health else C['bad'])]
++    if isinstance(n, int):
++        rows.append(('FOLDERS', str(n), C['text']))
++    return {'title': 'HELLO' if hello else 'REPORT',
++            'greeting': 'Hello.' if hello else '',
++            'online': bool(health),
++            'rows': rows,
++            'note': 'Placeholder text. Real reports arrive in the next step.',
++            'hint': '> click C-BOT to open the brain' if health else '> start Symbiote, then click C-BOT'}
++
++
++def bob_offset(frame, steps=8, amplitude=2):
++    """Vertical shift in pixels for a slow up-and-down bob."""
++    return round(amplitude * math.sin(2 * math.pi * (frame % steps) / steps))
++
++
++def is_click(press, release, limit=CLICK_PIXELS):
++    return abs(release[0] - press[0]) < limit and abs(release[1] - press[1]) < limit
++
++
++def bubble_position(mx, my, mw, bw, bh, screen_w, screen_h):
++    """Beside the mascot: to its right, or to its left if there is no room."""
++    x = mx + mw + 6
++    if x + bw > screen_w:
++        x = mx - bw - 6
++    return max(0, x), max(0, min(my, screen_h - bh))
++
++
++# ───────────────────────────── the window ─────────────────────────────
++BUBBLE_W, TAIL = 280, 8
++
++
++class Mascot:
++    def __init__(self, cfg):
++        import tkinter as tk              # imported here so the logic above works where tkinter is missing
++        self.tk = tk
++        self.cfg = cfg
++        self.root = tk.Tk()
++        self.root.title('Symbiote')
++        self.root.overrideredirect(True)  # no title bar or border
++        self.on_windows = sys.platform.startswith('win')
++        self.bg = KEY if self.on_windows else C['void']
++        self.root.configure(bg=self.bg)
++        if self.on_windows:
++            try:
++                self.root.attributes('-transparentcolor', KEY)
++            except tk.TclError:
++                self.bg = C['void']
++        self.set_topmost(cfg['mascot_always_on_top'])
++        self.img_open = self.img_blink = None
++        try:
++            self.img_open = tk.PhotoImage(file=os.path.join(ASSET_DIR, IMG_OPEN))
++            self.img_blink = tk.PhotoImage(file=os.path.join(ASSET_DIR, IMG_BLINK))
++            if (self.img_open.width(), self.img_open.height()) != (self.img_blink.width(), self.img_blink.height()):
++                raise tk.TclError('the two pictures differ in size')
++            self.w, self.h = self.img_open.width(), self.img_open.height() + 2 * IMG_PAD
++        except tk.TclError:                       # a picture is missing or unreadable: use the drawn bot
++            self.img_open = self.img_blink = None
++            self.w, self.h = BOT_W, BOT_H
++        self.canvas = tk.Canvas(self.root, width=self.w, height=self.h, bg=self.bg, highlightthickness=0, bd=0)
++        self.canvas.pack()
++        self.draw()
++        self.frame = 0
++        self.dy = 0
++        self.animate = cfg['mascot_fps'] > 0
++        self.active_until = time.time() + ACTIVE_SECONDS
++        self.bubble = None
++        self.bubble_after = None
++        self.press = None
++        self.drag_from = None
++        self.place()
++        for ev, fn in (('<ButtonPress-1>', self.on_press), ('<B1-Motion>', self.on_drag),
++                       ('<ButtonRelease-1>', self.on_release), ('<Button-3>', self.on_menu)):
++            self.canvas.bind(ev, fn)
++        self.menu = tk.Menu(self.root, tearoff=0)
++        self.menu.add_command(label='Show or hide report', command=self.toggle_bubble)
++        self.menu.add_command(label='Animation on or off', command=self.toggle_animation)
++        self.menu.add_separator()
++        self.menu.add_command(label='Quit', command=self.quit)
++        self.root.protocol('WM_DELETE_WINDOW', self.quit)
++        self.tick()
++        if cfg['mascot_hello_on_start']:
++            self.root.after(400, lambda: self.show_bubble(hello=True, seconds=BUBBLE_SECONDS))
++
++    # -- drawing: the C-BOT picture, or the BOT shape list above if the pictures are missing
++    def draw(self):
++        c = self.canvas
++        if self.img_open is not None:
++            c.create_image(0, IMG_PAD, image=self.img_open, anchor='nw', tags=('bob', 'pic'))
++            c.configure(cursor='hand2')
++            return
++        makers = {'oval': c.create_oval, 'line': c.create_line, 'arc': c.create_arc, 'rect': c.create_rectangle}
++        for kind, coords, opts, tag in BOT:
++            makers[kind](*coords, tags=tuple(tag.split()), **opts)
++        c.configure(cursor='hand2')
++
++    def place(self):
++        sw_, sh_ = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
++        pos = load_position() or (sw_ - self.w - 40, sh_ - self.h - 120)
++        x, y = clamp_position(pos[0], pos[1], self.w, self.h, sw_, sh_)
++        self.root.geometry('%dx%d+%d+%d' % (self.w, self.h, x, y))
++
++    def set_topmost(self, on):
++        try:
++            self.root.attributes('-topmost', bool(on))
++        except self.tk.TclError:
++            pass
++
++    # -- animation: low frame rate, rests when nothing has happened for a minute
++    def tick(self):
++        fps = self.cfg['mascot_fps']
++        delay = int(1000 / fps) if fps > 0 else 1000
++        c = self.canvas
++        if self.animate and fps > 0 and (self.bubble is not None or time.time() < self.active_until):
++            self.frame += 1
++            target = bob_offset(self.frame)
++            if target != self.dy:
++                c.move('bob', 0, target - self.dy)
++                self.dy = target
++            blink = self.frame % BLINK_EVERY == 0
++            if self.img_open is not None:
++                c.itemconfigure('pic', image=self.img_blink if blink else self.img_open)
++            else:
++                c.itemconfigure('eye', state='hidden' if blink else 'normal')
++                c.itemconfigure('lid', state='normal' if blink else 'hidden')
++        self.root.after(delay, self.tick)
++
++    def wake(self):
++        self.active_until = time.time() + ACTIVE_SECONDS
++
++    # -- mouse
++    def on_press(self, e):
++        self.press = (e.x_root, e.y_root)
++        self.drag_from = (e.x_root - self.root.winfo_x(), e.y_root - self.root.winfo_y())
++        self.wake()
++
++    def on_drag(self, e):
++        if self.drag_from:
++            self.root.geometry('+%d+%d' % (e.x_root - self.drag_from[0], e.y_root - self.drag_from[1]))
++            if self.bubble is not None:
++                self.hide_bubble()          # its tail would point at the wrong side once the bot has moved
++
++    def on_release(self, e):
++        if self.press and is_click(self.press, (e.x_root, e.y_root)):
++            self.open_brain()
++        else:
++            save_position(self.root.winfo_x(), self.root.winfo_y())
++        self.press = self.drag_from = None
++
++    def on_menu(self, e):
++        self.wake()
++        try:
++            self.menu.tk_popup(e.x_root, e.y_root)
++        finally:
++            self.menu.grab_release()
++
++    # -- actions
++    def open_brain(self):
++        sess = read_session()
++        if get_health(sess):
++            webbrowser.open(daemon_url(sess))
++        else:
++            self.show_bubble(seconds=BUBBLE_SECONDS)       # explains that the daemon is not running
++
++    def toggle_animation(self):
++        self.animate = not self.animate and self.cfg['mascot_fps'] > 0
++        self.wake()
++
++    def toggle_bubble(self):
++        if self.bubble is not None:
++            self.hide_bubble()
++        else:
++            self.show_bubble()
++
++    def show_bubble(self, hello=False, seconds=None):
++        tk = self.tk
++        import tkinter.font as tkfont
++        self.hide_bubble()
++        content = bubble_content(get_health(read_session()), hello)
++        mx, my = self.root.winfo_x(), self.root.winfo_y()
++        sw_, sh_ = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
++        tail = TAIL if self.on_windows else 0                  # the tail sits in a see-through margin, Windows only
++        side_right = mx + self.w + 6 + BUBBLE_W + tail <= sw_       # bubble goes to the right of the bot, else to the left
++        ox = tail if side_right else 0
++        mono = 'Consolas' if self.on_windows else 'Courier'
++        sans = 'Segoe UI' if self.on_windows else 'Helvetica'
++        f_brand, f_label, f_value = (mono, 9, 'bold'), (mono, 8), (mono, 9, 'bold')
++        f_hello, f_note, f_hint = (sans, 14, 'bold'), (sans, 9), (mono, 8)
++        accent = C['ok'] if content['online'] else C['bad']
++        b = tk.Toplevel(self.root)
++        b.overrideredirect(True)
++        try:
++            b.attributes('-topmost', True)
++            if tail:
++                b.attributes('-transparentcolor', KEY)
++        except tk.TclError:
++            pass
++        cv = tk.Canvas(b, bg=KEY if tail else C['void'], highlightthickness=0, bd=0, cursor='hand2')
++        cv.pack()
++        pad, x0, x1 = 14, ox + 14, ox + BUBBLE_W - 14
++        lh = lambda f: tkfont.Font(family=f[0], size=f[1], weight=f[2] if len(f) > 2 else 'normal').metrics('linespace')
++        y = 12
++        cv.create_text(x0, y, anchor='nw', text='SYMBIOTE', font=f_brand, fill=C['white'])
++        cv.create_text(x0 + 78, y, anchor='nw', text='/  ' + content['title'], font=f_label, fill=C['text2'])
++        cv.create_text(x1, y - 1, anchor='ne', text='x', font=f_label, fill=C['text2'])
++        cv.create_oval(x1 - 22, y + 3, x1 - 15, y + 10, fill=accent, outline='')
++        y += lh(f_brand) + 8
++        cv.create_line(x0, y, x1, y, fill=C['line'])
++        y += 10
++        if content['greeting']:
++            cv.create_text(x0, y, anchor='nw', text=content['greeting'], font=f_hello, fill=C['white'])
++            y += lh(f_hello) + 6
++        for label, value, colour in content['rows']:
++            cv.create_text(x0, y, anchor='nw', text=label, font=f_label, fill=C['text2'])
++            cv.create_text(x0 + 76, y, anchor='nw', text=value, font=f_value, fill=colour)
++            y += lh(f_value) + 5
++        y += 3
++        cv.create_line(x0, y, x1, y, fill=C['line'])
++        y += 10
++        note = cv.create_text(x0, y, anchor='nw', text=content['note'], font=f_note, fill=C['text2'], width=x1 - x0)
++        y = cv.bbox(note)[3] + 10
++        cv.create_text(x0, y, anchor='nw', text=content['hint'], font=f_hint, fill=C['ice'])
++        bh = y + lh(f_hint) + 14
++        cv.configure(width=ox + BUBBLE_W + (0 if side_right else tail), height=bh)
++        # the panel behind the text, the accent line on top, corner brackets and a tail pointing at the bot
++        left, right = ox, ox + BUBBLE_W - 1
++        back = cv.create_rectangle(left, 0, right, bh - 1, fill=C['void'], outline=C['edge'])
++        cv.tag_lower(back)
++        cv.create_rectangle(left, 0, right, 2, fill=accent, outline='')
++        for cx, cy, dx, dy_ in ((left + 1, 3, 1, 1), (right, 3, -1, 1), (left + 1, bh - 2, 1, -1), (right, bh - 2, -1, -1)):
++            cv.create_line(cx, cy, cx + 10 * dx, cy, fill=C['white'], width=2)
++            cv.create_line(cx, cy, cx, cy + 10 * dy_, fill=C['white'], width=2)
++        if tail:
++            ty = int(self.h * 0.27)                           # level with the bot's eyes
++            if side_right:
++                cv.create_polygon(ox, ty - 7, 0, ty, ox, ty + 7, fill=C['void'], outline=C['edge'])
++                cv.create_line(ox, ty - 6, ox, ty + 6, fill=C['void'])
++            else:
++                cv.create_polygon(right, ty - 7, right + tail, ty, right, ty + 7, fill=C['void'], outline=C['edge'])
++                cv.create_line(right, ty - 6, right, ty + 6, fill=C['void'])
++        cv.bind('<Button-1>', lambda _e: self.hide_bubble())        # click the bubble to close it
++        self.bubble = b
++        b.update_idletasks()
++        self.move_bubble()
++        if seconds:
++            self.bubble_after = self.root.after(int(seconds * 1000), self.hide_bubble)
++
++    def move_bubble(self):
++        b = self.bubble
++        x, y = bubble_position(self.root.winfo_x(), self.root.winfo_y(), self.w, b.winfo_reqwidth(), b.winfo_reqheight(),
++                               self.root.winfo_screenwidth(), self.root.winfo_screenheight())
++        b.geometry('+%d+%d' % (x, y))
++
++    def hide_bubble(self):
++        if self.bubble_after is not None:
++            try:
++                self.root.after_cancel(self.bubble_after)
++            except Exception:
++                pass
++            self.bubble_after = None
++        if self.bubble is not None:
++            try:
++                self.bubble.destroy()
++            except Exception:
++                pass
++            self.bubble = None
++
++    def quit(self):
++        save_position(self.root.winfo_x(), self.root.winfo_y())
++        self.root.destroy()
++
++    def run(self):
++        self.root.mainloop()
++
++
++def main():
++    cfg = load_settings()
++    try:
++        app = Mascot(cfg)
++    except ImportError:
++        print('tkinter is not available in this Python, so the mascot cannot open a window.')
++        print('On Windows, reinstall Python from python.org and keep "tcl/tk and IDLE" ticked.')
++        return 1
++    app.run()
++    return 0
++
++
++if __name__ == '__main__':
++    sys.exit(main())
+diff --git a/symbiote_watch.py b/symbiote_watch.py
+index 340e482..207a197 100644
+--- a/symbiote_watch.py
++++ b/symbiote_watch.py
+@@ -82,6 +82,9 @@ DEFAULTS = {
+                 'needs': '#ffc85a', 'unscored': '#2f4278'},
+     # discovery
+     'discovery_depth': 3, 'discovery_seconds': 5, 'port': 8765,
++    # mascot (design 5.13). The mascot is its own process and reads these from this same file.
++    'mascot_enabled': False, 'mascot_fps': 5, 'mascot_poll_seconds': 30,
++    'mascot_always_on_top': True, 'mascot_hello_on_start': True,
+ }
+ 
+ _cfg_cache = {'mt': None, 'cfg': None, 'path': None}
+diff --git a/tests/test_mascot.py b/tests/test_mascot.py
+new file mode 100644
+index 0000000..479d440
+--- /dev/null
++++ b/tests/test_mascot.py
+@@ -0,0 +1,136 @@
++"""Mascot logic (MC1). The window itself needs a display and tkinter, so it is checked by hand on Windows;
++everything that can be tested without one is tested here."""
++import os, sys, json, threading, http.server
++import pytest
++sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
++import symbiote_mascot as m
++
++
++@pytest.fixture
++def home(tmp_path, monkeypatch):
++    h = tmp_path / 'mhome'
++    h.mkdir()
++    monkeypatch.setenv('SYMBIOTE_HOME', str(h))
++    return h
++
++
++def test_settings_defaults_and_clamps(home):
++    assert m.load_settings()['mascot_fps'] == 5
++    (home / 'config.json').write_text(json.dumps({'mascot_fps': 99, 'mascot_poll_seconds': 1, 'mascot_always_on_top': False}))
++    s = m.load_settings()
++    assert s['mascot_fps'] == 15 and s['mascot_poll_seconds'] == 5 and s['mascot_always_on_top'] is False
++    (home / 'config.json').write_text(json.dumps({'mascot_fps': 0}))
++    assert m.load_settings()['mascot_fps'] == 0          # 0 = animation off
++
++
++def test_settings_ignore_bad_values_and_bad_file(home):
++    (home / 'config.json').write_text(json.dumps({'mascot_fps': 'fast', 'mascot_hello_on_start': 'yes'}))
++    s = m.load_settings()
++    assert s['mascot_fps'] == 5 and s['mascot_hello_on_start'] is True
++    (home / 'config.json').write_text('{not json')
++    assert m.load_settings()['mascot_fps'] == 5
++
++
++def test_position_round_trip_and_clamp(home):
++    assert m.load_position() is None
++    m.save_position(120, 340)
++    assert m.load_position() == (120, 340)
++    (home / 'mascot.json').write_text(json.dumps({'x': 'a', 'y': 3}))
++    assert m.load_position() is None
++    assert m.clamp_position(5000, 5000, 96, 112, 1366, 768) == (1270, 656)    # saved on a monitor that is gone
++    assert m.clamp_position(-30, -10, 96, 112, 1366, 768) == (0, 0)
++
++
++def test_bubble_content_states():
++    off = m.bubble_content(None)
++    assert off['online'] is False and off['rows'] == [('STATUS', 'NOT RUNNING', m.C['bad'])]
++    assert 'start Symbiote' in off['hint']
++    on = m.bubble_content({'ok': True, 'places': 2})
++    assert on['online'] is True and ('FOLDERS', '2', m.C['text']) in on['rows']
++    assert on['rows'][0] == ('STATUS', 'RUNNING', m.C['ok'])
++    assert 'open the brain' in on['hint'] and 'C-BOT' in on['hint']
++    assert m.bubble_content({'ok': True})['rows'] == [('STATUS', 'RUNNING', m.C['ok'])]   # count unknown: no folders row
++    hello = m.bubble_content(None, hello=True)
++    assert hello['greeting'] == 'Hello.' and hello['title'] == 'HELLO'
++    assert m.bubble_content(None)['greeting'] == '' and m.bubble_content(None)['title'] == 'REPORT'
++
++
++def test_bot_shape_list_is_well_formed():
++    kinds = {'oval', 'line', 'arc', 'rect'}
++    for kind, coords, opts, tag in m.BOT:
++        assert kind in kinds and len(coords) == 4 and all(isinstance(v, int) for v in coords)
++        assert 0 <= min(coords) and max(coords[0], coords[2]) <= m.BOT_W and max(coords[1], coords[3]) <= m.BOT_H
++        assert tag.split()[0] in ('bob', 'static')
++    tags = {t for _k, _c, _o, tg in m.BOT for t in tg.split()}
++    assert {'eye', 'lid', 'bob'} <= tags
++    assert all(o.get('state') == 'hidden' for _k, _c, o, tg in m.BOT if 'lid' in tg.split())   # lids start open
++
++
++def test_colours_are_hex():
++    import re
++    assert all(re.fullmatch(r'#[0-9a-f]{6}', v) for v in m.C.values())
++
++
++def test_bob_stays_small_and_repeats():
++    offs = [m.bob_offset(i) for i in range(16)]
++    assert max(offs) <= 3 and min(offs) >= -3 and offs[:8] == offs[8:]
++    assert offs[0] == 0
++
++
++def test_click_versus_drag():
++    assert m.is_click((100, 100), (102, 101))
++    assert not m.is_click((100, 100), (110, 100))
++
++
++def test_bubble_goes_left_near_the_right_edge():
++    assert m.bubble_position(100, 100, 96, 200, 80, 1366, 768) == (202, 100)
++    assert m.bubble_position(1200, 100, 96, 200, 80, 1366, 768)[0] == 1200 - 200 - 6
++    assert m.bubble_position(100, 760, 96, 200, 80, 1366, 768)[1] == 688
++
++
++def test_session_and_health_with_a_real_local_server(home):
++    assert m.read_session() is None and m.get_health(None) is None
++
++    class H(http.server.BaseHTTPRequestHandler):
++        def do_GET(self):
++            ok = self.headers.get('X-Symbiote-Token') == 'tok' and self.path == '/api/health'
++            body = json.dumps({'ok': True, 'places': 3} if ok else {'error': 'no'}).encode()
++            self.send_response(200 if ok else 401)
++            self.end_headers()
++            self.wfile.write(body)
++
++        def log_message(self, *a):
++            pass
++
++    srv = http.server.HTTPServer(('127.0.0.1', 0), H)
++    threading.Thread(target=srv.serve_forever, daemon=True).start()
++    try:
++        port = srv.server_address[1]
++        (home / 'session.json').write_text(json.dumps({'port': port, 'token': 'tok'}))
++        sess = m.read_session()
++        assert m.daemon_url(sess) == 'http://127.0.0.1:%d/' % port
++        assert m.get_health(sess)['places'] == 3
++        assert m.get_health({'port': port, 'token': 'wrong'}) is None
++    finally:
++        srv.shutdown()
++    assert m.get_health(sess, timeout=0.5) is None        # server gone: no crash, just None
++
++
++def test_main_says_so_when_tkinter_is_missing(monkeypatch, capsys):
++    monkeypatch.setitem(sys.modules, 'tkinter', None)     # makes "import tkinter" raise ImportError
++    assert m.main() == 1
++    assert 'tkinter' in capsys.readouterr().out
++
++
++def test_c_bot_pictures_are_there_and_match():
++    a = m.png_size(os.path.join(m.ASSET_DIR, m.IMG_OPEN))
++    b = m.png_size(os.path.join(m.ASSET_DIR, m.IMG_BLINK))
++    assert a is not None and a == b                      # same size, so the blink does not jump
++    assert a[2] == 6                                     # colour type 6 = RGBA, so the background is see-through
++    assert 40 <= a[0] <= 120 and 60 <= a[1] <= 160       # small, as asked
++
++
++def test_png_size_rejects_other_files(tmp_path):
++    f = tmp_path / 'x.png'
++    f.write_bytes(b'not a png at all, just text')
++    assert m.png_size(str(f)) is None and m.png_size(str(tmp_path / 'missing.png')) is None
+-- 
+2.43.0
+

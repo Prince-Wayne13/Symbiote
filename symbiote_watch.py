@@ -82,6 +82,9 @@ DEFAULTS = {
                 'needs': '#ffc85a', 'unscored': '#2f4278'},
     # discovery
     'discovery_depth': 3, 'discovery_seconds': 5, 'port': 8765,
+    # mascot (design 5.13). The mascot is its own process and reads these from this same file.
+    'mascot_enabled': False, 'mascot_fps': 5, 'mascot_poll_seconds': 30,
+    'mascot_always_on_top': True, 'mascot_hello_on_start': True,
 }
 
 _cfg_cache = {'mt': None, 'cfg': None, 'path': None}
