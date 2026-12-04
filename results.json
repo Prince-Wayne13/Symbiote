@@ -1,0 +1,467 @@
+{
+  "tool": "symbiote windows_tests",
+  "timestamp": "2026-12-04T12:16:19+0200",
+  "duration_seconds": 0.85,
+  "environment": {
+    "os": "Windows-11-10.0.26100-SP0",
+    "os_name": "nt",
+    "is_windows": true,
+    "python": "3.14.3",
+    "machine": "AMD64"
+  },
+  "summary": {
+    "total": 59,
+    "pass": 59,
+    "fail": 0,
+    "skip": 0,
+    "ok": true,
+    "by_group": {
+      "parse_title": {
+        "pass": 22,
+        "fail": 0,
+        "skip": 0
+      },
+      "resolver": {
+        "pass": 8,
+        "fail": 0,
+        "skip": 0
+      },
+      "probe_sim": {
+        "pass": 14,
+        "fail": 0,
+        "skip": 0
+      },
+      "front_watch": {
+        "pass": 8,
+        "fail": 0,
+        "skip": 0
+      },
+      "cli": {
+        "pass": 2,
+        "fail": 0,
+        "skip": 0
+      },
+      "windows_api": {
+        "pass": 5,
+        "fail": 0,
+        "skip": 0
+      }
+    }
+  },
+  "failures": [],
+  "results": [
+    {
+      "group": "parse_title",
+      "name": "plain file",
+      "status": "pass",
+      "detail": "",
+      "seconds": 0.002
+    },
+    {
+      "group": "parse_title",
+      "name": "unsaved dot",
+      "status": "pass",
+      "detail": "",
+      "seconds": 0.001
+    },
+    {
+      "group": "parse_title",
+      "name": "unsaved bullet",
+      "status": "pass",
+      "detail": "",
+      "seconds": 0.0
+    },
+    {
+      "group": "parse_title",
+      "name": "unsaved star",
+      "status": "pass",
+      "detail": "",
+      "seconds": 0.0
+    },
+    {
+      "group": "parse_title",
+      "name": "insiders",
+      "status": "pass",
+      "detail": "",
+      "seconds": 0.0
+    },
+    {
+      "group": "parse_title",
+      "name": "cursor",
+      "status": "pass",
+      "detail": "",
+      "seconds": 0.0
+    },
+    {
+      "group": "parse_title",
+      "name": "vscodium",
+      "status": "pass",
+      "detail": "",
+      "seconds": 0.0
+    },
+    {
+      "group": "parse_title",
+      "name": "windsurf",
+      "status": "pass",
+      "detail": "",
+      "seconds": 0.0
+    },
+    {
+      "group": "parse_title",
+      "name": "folder only",
+      "status": "pass",
+      "detail": "",
+      "seconds": 0.0
+    },
+    {
+      "group": "parse_title",
+      "name": "file, no folder",
+      "status": "pass",
+      "detail": "",
+      "seconds": 0.0
+    },
+    {
+      "group": "parse_title",
+      "name": "workspace suffix",
+      "status": "pass",
+      "detail": "",
+      "seconds": 0.0
+    },
+    {
+      "group": "parse_title",
+      "name": "workspace only",
+      "status": "pass",
+      "detail": "",
+      "seconds": 0.0
+    },
+    {
+      "group": "parse_title",
+      "name": "dev host tag",
+      "status": "pass",
+      "detail": "",
+      "seconds": 0.0
+    },
+    {
+      "group": "parse_title",
+      "name": "admin tag",
+      "status": "pass",
+      "detail": "",
+      "seconds": 0.0
+    },
+    {
+      "group": "parse_title",
+      "name": "welcome tab",
+      "status": "pass",
+      "detail": "",
+      "seconds": 0.0
+    },
+    {
+      "group": "parse_title",
+      "name": "settings tab",
+      "status": "pass",
+      "detail": "",
+      "seconds": 0.0
+    },
+    {
+      "group": "parse_title",
+      "name": "untitled tab",
+      "status": "pass",
+      "detail": "",
+      "seconds": 0.0
+    },
+    {
+      "group": "parse_title",
+      "name": "dashes in file name",
+      "status": "pass",
+      "detail": "",
+      "seconds": 0.0
+    },
+    {
+      "group": "parse_title",
+      "name": "rejects: not an editor",
+      "status": "pass",
+      "detail": "",
+      "seconds": 0.0
+    },
+    {
+      "group": "parse_title",
+      "name": "rejects: empty",
+      "status": "pass",
+      "detail": "",
+      "seconds": 0.0
+    },
+    {
+      "group": "parse_title",
+      "name": "rejects: None",
+      "status": "pass",
+      "detail": "",
+      "seconds": 0.0
+    },
+    {
+      "group": "parse_title",
+      "name": "rejects: browser",
+      "status": "pass",
+      "detail": "",
+      "seconds": 0.0
+    },
+    {
+      "group": "resolver",
+      "name": "unique name resolves",
+      "status": "pass",
+      "detail": "",
+      "seconds": 0.003
+    },
+    {
+      "group": "resolver",
+      "name": "nested file gives forward-slash path",
+      "status": "pass",
+      "detail": "",
+      "seconds": 0.0
+    },
+    {
+      "group": "resolver",
+      "name": "case-insensitive match",
+      "status": "pass",
+      "detail": "",
+      "seconds": 0.0
+    },
+    {
+      "group": "resolver",
+      "name": "same name twice = ambiguous, no guess",
+      "status": "pass",
+      "detail": "",
+      "seconds": 0.0
+    },
+    {
+      "group": "resolver",
+      "name": "unknown file = unmatched",
+      "status": "pass",
+      "detail": "",
+      "seconds": 0.0
+    },
+    {
+      "group": "resolver",
+      "name": "different project open = outside",
+      "status": "pass",
+      "detail": "",
+      "seconds": 0.0
+    },
+    {
+      "group": "resolver",
+      "name": "node_modules skipped",
+      "status": "pass",
+      "detail": "",
+      "seconds": 0.0
+    },
+    {
+      "group": "resolver",
+      "name": ".git skipped",
+      "status": "pass",
+      "detail": "",
+      "seconds": 0.0
+    },
+    {
+      "group": "probe_sim",
+      "name": "saw editor in front",
+      "status": "pass",
+      "detail": "",
+      "seconds": 0.0
+    },
+    {
+      "group": "probe_sim",
+      "name": "understood titles",
+      "status": "pass",
+      "detail": "",
+      "seconds": 0.0
+    },
+    {
+      "group": "probe_sim",
+      "name": "followed 3 focus changes (a, b, a)",
+      "status": "pass",
+      "detail": "",
+      "seconds": 0.0
+    },
+    {
+      "group": "probe_sim",
+      "name": "noticed one unsaved-typing start",
+      "status": "pass",
+      "detail": "",
+      "seconds": 0.0
+    },
+    {
+      "group": "probe_sim",
+      "name": "noticed idle",
+      "status": "pass",
+      "detail": "",
+      "seconds": 0.0
+    },
+    {
+      "group": "probe_sim",
+      "name": "no unmatched files",
+      "status": "pass",
+      "detail": "",
+      "seconds": 0.0
+    },
+    {
+      "group": "probe_sim",
+      "name": "b.py time = 30s, 10s unsaved",
+      "status": "pass",
+      "detail": "active=30.0, dirty=10.0",
+      "seconds": 0.0
+    },
+    {
+      "group": "probe_sim",
+      "name": "a.py time = 19s",
+      "status": "pass",
+      "detail": "",
+      "seconds": 0.0
+    },
+    {
+      "group": "probe_sim",
+      "name": "idle time = 10s",
+      "status": "pass",
+      "detail": "",
+      "seconds": 0.0
+    },
+    {
+      "group": "probe_sim",
+      "name": "other-app time = 10s",
+      "status": "pass",
+      "detail": "",
+      "seconds": 0.0
+    },
+    {
+      "group": "probe_sim",
+      "name": "events in order: focus,focus,typing,saved,focus",
+      "status": "pass",
+      "detail": "",
+      "seconds": 0.0
+    },
+    {
+      "group": "probe_sim",
+      "name": "report prints PASS checklist",
+      "status": "pass",
+      "detail": "(send me this):\n  [PASS] saw VS Code as the front window\n  [PASS] understood the window title\n  [PASS] followed you between at least 2 files\n  [PASS] noticed unsaved typing (the dot in the title)\n  [PASS] noticed you were idle\n  [PASS] every file matched to a file in --root",
+      "seconds": 0.0
+    },
+    {
+      "group": "probe_sim",
+      "name": "gap between samples capped at max_step",
+      "status": "pass",
+      "detail": "",
+      "seconds": 0.0
+    },
+    {
+      "group": "probe_sim",
+      "name": "other apps counted as seconds only",
+      "status": "pass",
+      "detail": "",
+      "seconds": 0.0
+    },
+    {
+      "group": "front_watch",
+      "name": "counts 4 window changes",
+      "status": "pass",
+      "detail": "",
+      "seconds": 0.0
+    },
+    {
+      "group": "front_watch",
+      "name": "time per program (code 9s, chrome 5s)",
+      "status": "pass",
+      "detail": "{'code.exe': 9.0, 'chrome.exe': 5.0}",
+      "seconds": 0.0
+    },
+    {
+      "group": "front_watch",
+      "name": "away time = 5s",
+      "status": "pass",
+      "detail": "",
+      "seconds": 0.0
+    },
+    {
+      "group": "front_watch",
+      "name": "understood 15 VS Code titles",
+      "status": "pass",
+      "detail": "",
+      "seconds": 0.0
+    },
+    {
+      "group": "front_watch",
+      "name": "prints one line per change",
+      "status": "pass",
+      "detail": "",
+      "seconds": 0.0
+    },
+    {
+      "group": "front_watch",
+      "name": "away line is labelled",
+      "status": "pass",
+      "detail": "  00:00:15 code.exe | b.py - demo - Visual Studio Code   (you were away: no keys or mouse)",
+      "seconds": 0.0
+    },
+    {
+      "group": "front_watch",
+      "name": "--hide-titles shows program only",
+      "status": "pass",
+      "detail": "  00:00:00 chrome.exe",
+      "seconds": 0.0
+    },
+    {
+      "group": "front_watch",
+      "name": "no foreground window handled",
+      "status": "pass",
+      "detail": "",
+      "seconds": 0.0
+    },
+    {
+      "group": "cli",
+      "name": "--simulate exits 0 and prints checklist",
+      "status": "pass",
+      "detail": "rc=0",
+      "seconds": 0.012
+    },
+    {
+      "group": "cli",
+      "name": "--save writes valid jsonl events",
+      "status": "pass",
+      "detail": "5 rows",
+      "seconds": 0.042
+    },
+    {
+      "group": "windows_api",
+      "name": "window_probe loads the Windows API",
+      "status": "pass",
+      "detail": "",
+      "seconds": 0.045
+    },
+    {
+      "group": "windows_api",
+      "name": "foreground sample has the right shape",
+      "status": "pass",
+      "detail": "type=tuple",
+      "seconds": 0.003
+    },
+    {
+      "group": "windows_api",
+      "name": "idle seconds is a sane number",
+      "status": "pass",
+      "detail": "2.422",
+      "seconds": 0.0
+    },
+    {
+      "group": "windows_api",
+      "name": "foreground program name is lower-case .exe",
+      "status": "pass",
+      "detail": "code.exe",
+      "seconds": 0.0
+    },
+    {
+      "group": "windows_api",
+      "name": "two samples in a row do not crash",
+      "status": "pass",
+      "detail": "",
+      "seconds": 0.0
+    }
+  ]
+}
