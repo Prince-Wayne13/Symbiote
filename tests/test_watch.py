@@ -196,3 +196,81 @@ def test_never_writes_inside_watched_folder(home):
     pl.load(); pl.reconcile(); pl.index_pending(initial=True); pl.snapshot(True)
     pl.ask('check'); pl.open_node(sw.nid('Start here.md')); settle(pl)
     assert snap(str(root)) == before
+
+
+# ── search: names, folders and inside notes, recent edits first, open links
+def _docx(path, text, mtime):
+    import zipfile
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with zipfile.ZipFile(path, 'w') as z:
+        z.writestr('word/document.xml', '<w:document><w:body><w:p><w:r><w:t>%s</w:t></w:r></w:p></w:body></w:document>' % text)
+    os.utime(path, (mtime, mtime))
+
+
+def _search_place(home):
+    root, pl = mk(home)
+    now = time.time()
+    fx.w(str(root / 'Biology' / 'lecture 4.md'), '# Lecture 4\nEnzymes lower the activation energy of a reaction.\n', now - 3600)
+    fx.w(str(root / 'Biology' / 'old summary.md'), '# Old\nEnzymes were covered in first year.\n', now - 60 * 86400)
+    _docx(str(root / 'Biology' / 'essay draft.docx'), 'My essay on enzyme kinetics &amp; inhibitors', now - 2 * 86400)
+    fx.w(str(root / 'Tax notes.md'), 'enzymes secret', now)   # sensitive name: never read, never returned
+    pl.reconcile(); pl.index_pending(initial=True)
+    return root, pl
+
+
+def test_search_finds_text_inside_notes_and_word_docs(home):
+    root, pl = _search_place(home)
+    r = pl.ask('enzyme')
+    names = [x['name'] for x in r['results']]
+    assert r['kind'] == 'matches'
+    assert 'lecture 4.md' in names and 'essay draft.docx' in names          # the word is only inside these
+    hit = next(x for x in r['results'] if x['name'] == 'lecture 4.md')
+    assert 'inside' in hit['where'] and 'activation energy' in hit['snippet']
+    docx = next(x for x in r['results'] if x['name'] == 'essay draft.docx')
+    assert 'kinetics & inhibitors' in docx['snippet']
+    assert 'sensitive file' not in names and 'Tax notes.md' not in names
+
+
+def test_search_recent_edit_comes_first(home):
+    root, pl = _search_place(home)
+    r = pl.ask('the file I was editing about enzymes lately')
+    names = [x['name'] for x in r['results']]
+    assert names.index('lecture 4.md') < names.index('old summary.md')
+    assert r['results'][0]['name'] == 'lecture 4.md'
+    assert 'Recent edits first' in r['detail']
+
+
+def test_search_by_time_alone_lists_recent_files(home):
+    root, pl = _search_place(home)
+    r = pl.ask('what was I editing today')
+    assert r['kind'] == 'matches' and r['results'][0]['name'] == 'lecture 4.md'
+
+
+def test_search_never_reads_sensitive_or_downloads(home):
+    root, pl = _search_place(home)
+    pl.ask('enzymes')
+    assert not any(rel == 'Tax notes.md' for kind, rel in sw.AUDIT)
+    droot, dl = mk(home, 'D', 'downloads', fx.make_downloads)
+    before = len(sw.AUDIT)
+    dl.ask('report')
+    assert not any(kind == 'read' for kind, rel in sw.AUDIT[before:])      # a Downloads place is matched by name only
+
+
+def test_search_cache_rereads_only_changed_files(home):
+    root, pl = _search_place(home)
+    pl.ask('enzymes')
+    n1 = sum(1 for k, r in sw.AUDIT if k == 'read' and r == 'Biology/lecture 4.md')
+    pl.ask('activation')
+    assert sum(1 for k, r in sw.AUDIT if k == 'read' and r == 'Biology/lecture 4.md') == n1
+
+
+def test_launch_opens_only_safe_files_and_counts_as_open(home, monkeypatch):
+    root, pl = _search_place(home)
+    seen = []
+    monkeypatch.setattr(sw, 'launch_path', lambda full: seen.append(full))
+    assert pl.launch_node(sw.nid('Biology/lecture 4.md'))['ok']
+    assert seen == [os.path.realpath(str(root / 'Biology' / 'lecture 4.md'))]
+    assert pl.mem.nodes['Biology/lecture 4.md']['op'] == 1
+    assert pl.launch_node(sw.nid('Tax notes.md')) is None                  # sensitive
+    assert pl.launch_node(sw.nid('Biology')) is None                       # a folder
+    assert pl.launch_node('nope') is None and len(seen) == 1
