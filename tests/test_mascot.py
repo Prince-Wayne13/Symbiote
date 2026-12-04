@@ -41,12 +41,34 @@ def test_position_round_trip_and_clamp(home):
     assert m.clamp_position(-30, -10, 96, 112, 1366, 768) == (0, 0)
 
 
-def test_bubble_text_states():
-    assert 'isn\'t running' in m.bubble_text(None)
-    assert m.bubble_text({'ok': True, 'places': 2}).count('watching 2 folders') == 1
-    assert 'watching 1 folder.' in m.bubble_text({'ok': True, 'places': 1})
-    assert m.bubble_text(None, hello=True).startswith('Hello.')
-    assert m.bubble_text({'ok': True}).endswith('Symbiote is running.')
+def test_bubble_content_states():
+    off = m.bubble_content(None)
+    assert off['online'] is False and off['rows'] == [('STATUS', 'NOT RUNNING', m.C['bad'])]
+    assert 'start Symbiote' in off['hint']
+    on = m.bubble_content({'ok': True, 'places': 2})
+    assert on['online'] is True and ('FOLDERS', '2', m.C['text']) in on['rows']
+    assert on['rows'][0] == ('STATUS', 'RUNNING', m.C['ok'])
+    assert 'open the brain' in on['hint'] and 'C-BOT' in on['hint']
+    assert m.bubble_content({'ok': True})['rows'] == [('STATUS', 'RUNNING', m.C['ok'])]   # count unknown: no folders row
+    hello = m.bubble_content(None, hello=True)
+    assert hello['greeting'] == 'Hello.' and hello['title'] == 'HELLO'
+    assert m.bubble_content(None)['greeting'] == '' and m.bubble_content(None)['title'] == 'REPORT'
+
+
+def test_bot_shape_list_is_well_formed():
+    kinds = {'oval', 'line', 'arc', 'rect'}
+    for kind, coords, opts, tag in m.BOT:
+        assert kind in kinds and len(coords) == 4 and all(isinstance(v, int) for v in coords)
+        assert 0 <= min(coords) and max(coords[0], coords[2]) <= m.BOT_W and max(coords[1], coords[3]) <= m.BOT_H
+        assert tag.split()[0] in ('bob', 'static')
+    tags = {t for _k, _c, _o, tg in m.BOT for t in tg.split()}
+    assert {'eye', 'lid', 'bob'} <= tags
+    assert all(o.get('state') == 'hidden' for _k, _c, o, tg in m.BOT if 'lid' in tg.split())   # lids start open
+
+
+def test_colours_are_hex():
+    import re
+    assert all(re.fullmatch(r'#[0-9a-f]{6}', v) for v in m.C.values())
 
 
 def test_bob_stays_small_and_repeats():
@@ -98,3 +120,17 @@ def test_main_says_so_when_tkinter_is_missing(monkeypatch, capsys):
     monkeypatch.setitem(sys.modules, 'tkinter', None)     # makes "import tkinter" raise ImportError
     assert m.main() == 1
     assert 'tkinter' in capsys.readouterr().out
+
+
+def test_c_bot_pictures_are_there_and_match():
+    a = m.png_size(os.path.join(m.ASSET_DIR, m.IMG_OPEN))
+    b = m.png_size(os.path.join(m.ASSET_DIR, m.IMG_BLINK))
+    assert a is not None and a == b                      # same size, so the blink does not jump
+    assert a[2] == 6                                     # colour type 6 = RGBA, so the background is see-through
+    assert 40 <= a[0] <= 120 and 60 <= a[1] <= 160       # small, as asked
+
+
+def test_png_size_rejects_other_files(tmp_path):
+    f = tmp_path / 'x.png'
+    f.write_bytes(b'not a png at all, just text')
+    assert m.png_size(str(f)) is None and m.png_size(str(tmp_path / 'missing.png')) is None

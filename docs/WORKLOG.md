@@ -4,21 +4,25 @@ Newest first. One entry per change set: what changed, why, how it was checked.
 !!!!!!!!
 python s0_measure.py --no-pull --model qwen3:4b-instruct-2507-q4_K_M --words 600 this is the script of the model that worked
 
-## 2026-12-04: MC1 mascot shell
+## 2026-12-04: MC1 mascot shell (C-BOT)
 
-**Why:** build step MC1 of design v1.3 (5.13): a floating character that opens the brain on a click and shows a report bubble. Placeholder text only; real reports are MC2.
+**Why:** build step MC1 of design v1.3 (5.13): a floating character that opens the brain on a click and shows a report bubble. Placeholder text only; real reports are MC2. The character is C-BOT, your own artwork, and the bubble follows the brain page's look.
 
-**Changed** (`symbiote_mascot.py`, `symbiote_watch.py`, `tests/test_mascot.py`)
-- New `symbiote_mascot.py`, standard library only, its own process. Borderless, always-on-top window with an original drawn character, drag with remembered position, slow bob at `mascot_fps`, left click opens the brain page, right click menu (report bubble, animation on or off, quit). A hello bubble shows for 8 s on start.
-- The bubble says whether the daemon is running and how many folders it watches (from `/api/health`). The rest is placeholder text.
-- It reads the port and token from `session.json`, only reads, and opens no folder. If the daemon is not running, a click shows a bubble saying so.
-- The bob rests 60 s after the last click or drag, to save CPU (a simple stand-in for "idle").
+**Changed** (`symbiote_mascot.py`, `assets/c-bot.png`, `assets/c-bot-blink.png`, `symbiote_watch.py`, `tests/test_mascot.py`)
+- New `symbiote_mascot.py`, standard library only, its own process. Borderless, always on top, transparent background on Windows, drag with remembered position.
+- C-BOT is your picture, cut out of its background and shrunk to 61 by 104 px, in two frames (eyes open, eyes closed). tkinter loads the PNGs directly, so no extra install. If the pictures are missing, a simple drawn bot is used instead.
+- Animation at `mascot_fps`: a slow 2 px bob and a blink about every 5 s. It rests 60 s after the last click or drag.
+- Left click opens the brain page. Right click: report bubble, animation on or off, quit. A hello bubble shows for 8 s on start.
+- The bubble is a black-glass panel in the brain page's colours: thin edge, corner brackets, a coloured top line (teal when Symbiote is running, red when not), mono labels, a status dot, a tail pointing at C-BOT, and a hint line. It goes to the right of the bot, or to the left near the screen edge. Dragging the bot closes it.
+- Content comes from `bubble_content()`: status and folder count from `/api/health`, then placeholder text.
+- It reads the port and token from `session.json`, only reads, and opens no folder. If the daemon is not running, a click shows the bubble saying so.
 - `symbiote_watch.py`: added the settings `mascot_enabled` (false), `mascot_fps`, `mascot_poll_seconds`, `mascot_always_on_top`, `mascot_hello_on_start`. The daemon does not start the mascot yet.
 
 **Checked**
-- 60 tests pass (9 new, for the logic: settings, saved position, bubble text, bob, click versus drag, bubble placement, session and health against a real local server, and the message when tkinter is missing).
+- 64 tests pass (13 new, for the logic: settings, saved position, bubble content, fallback shape list, colours, the two pictures exist and match in size and are RGBA, bob, click versus drag, bubble placement, session and health against a real local server, and the message when tkinter is missing).
+- The pictures were checked on light, dark and green backgrounds, and the two frames at 4 times size. The bubble preview is a lookalike made in HTML.
 
-**Not checked:** the window itself. The build environment has no tkinter or display, so nothing was drawn or clicked. Needs a manual run on Windows: does it float, drag, stay on top, open the brain on a click; idle CPU; behaviour over fullscreen video. Run `python symbiote_mascot.py`.
+**Not checked:** the window itself. The build environment has no tkinter or display, so nothing was drawn or clicked by tkinter. Needs a manual run on Windows: how the picture edges look over your wallpaper (a faint dark rim is possible), size at your screen scaling, drag, stay on top, click opens the brain, bubble layout and fonts (Consolas, Segoe UI), the tail, the blink, idle CPU, and behaviour over fullscreen video. Run `python symbiote_mascot.py`.
 
 ## 2026-12-03: design v1.3 and requirements v0.4: profile brain and mascot (no code changed)
 
