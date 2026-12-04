@@ -3,7 +3,7 @@
 *A free, offline AI that lives in your folders, learns how you work in each one, and helps: it reminds you, advises you, and shows its memory honestly.*
 
 - **Document:** Design (scope, requirements, architecture, schema, algorithms, profiles, build plan)
-- **Version:** 1.4 draft, 4 December 2026 (records the learning layer and the window reading: section 5.14, decisions D-37 and D-38, steps LP1 and FW1 in 12.1, and open items 14 to 18 in Part 13. No code changed by this update. Version 1.3 draft, 3 December 2026 (adds the profile brain and the mascot: sections 3.8, 5.13, 8.17, 10.7, 12.5 and decisions D-28 to D-36. Version 1.2 added readers, keyword and hybrid search, and the learning signals: sections 3.7, 5.11, 5.12, 6.4b, 8.14 to 8.16, 12.4 and decisions D-20 to D-27; the heat and link numbers are still the ones from the current page))
+- **Version:** 1.5 draft, 4 December 2026 (adds the data catalog, section 5.15, decisions D-39 to D-41, and the data-first order of work DC1 to DC5 in 12.1. Version 1.4 draft, 4 December 2026 recorded the learning layer and the window reading: section 5.14, decisions D-37 and D-38, and open items 14 to 21 in Part 13. The steps LP1 and FW1 are folded into DC1 to DC5. No code changed by this update. Version 1.3 draft, 3 December 2026 (adds the profile brain and the mascot: sections 3.8, 5.13, 8.17, 10.7, 12.5 and decisions D-28 to D-36. Version 1.2 added readers, keyword and hybrid search, and the learning signals: sections 3.7, 5.11, 5.12, 6.4b, 8.14 to 8.16, 12.4 and decisions D-20 to D-27; the heat and link numbers are still the ones from the current page)))
 - **Owner:** Prince Msowoya
 - **Status:** design plus built prototypes. Built: the watcher, the brain page, the opens reader, the mascot shell (MC1), and a first learning layer (`symbiote_algos.py`, `symbiote_me.py`) and a window-reading test (`window_probe.py`). The learning layer and the window reading are not yet run on real history and not yet connected to the watcher (5.14). See `WORKLOG.md`.
 - **Builds on:** "Requirements, Architecture, Schema and Build Plan" (now v0.2, updated to match), and the merged "Personal Intelligence and Profiles" v0.4. This document is the plan. Where the others differ, this one wins.
@@ -260,6 +260,9 @@ Priority: **M** must, **S** should, **L** later.
 | D-36 | Greetings and nudges are code templates. "You are studying X" is known from folder and file activity the watcher already sees, without reading any file. The model is optional wording polish only. The character is an original design. The study app will later bundle the profile brain and the mascot as parts. | Instant, no fan noise, and honest about how little it knows |
 | D-37 | Add the front-window reading (`window_probe.py`) to the pipeline. It adds "this file was in front of you for N seconds" lines to the same activity record the watcher writes. It reads window titles only for the editors you allow and only keeps file names inside a watched folder; every other title is dropped at once. | You asked for it after the test showed your VS Code file, Chrome, Task Manager and PowerShell correctly. Saves alone cannot show reading, thinking or time in a file. |
 | D-38 | The learning layer (Algos and Me) only reads the activity record and never writes to the watcher or to your folders. The activity record stays the master copy, so everything the layer builds can be rebuilt from it (as D-1 and 6.5 already say). | Matches how the prototypes are built today: both read the record and neither saves a file. |
+| D-39 | Data first. The work from here is: DC1 collect all the data in the catalog (5.15); DC2 connect it to the watcher; DC3 feed it to Algos; DC4 feed it to Me; DC5 check that the results are meaningful. Everything else (reports, model wording, mascot words, search) is built after that and does not come before it. | Your instruction: build the system around all the data that can be had. |
+| D-40 | The privacy check is deferred. While the data is being collected and connected, N-13 and the privacy limits in 5.9 are not applied. They stay written in this document and must be reviewed after DC5, before anyone else uses Symbiote or any data leaves the machine. | Your instruction: check privacy once what you want is built. Recorded so the rule is not lost. |
+| D-41 | Whatever the privacy review decides, the key listener keeps only the kind of key and the time, never which letter. | A design choice, not a privacy rule: letters would capture passwords and add nothing about habits. |
 
 # 5. Architecture
 
@@ -559,7 +562,7 @@ Algos reads these event types from the record as built: `create`, `modify`, `ope
 
 - **Two versions of heat and links.** The watcher already computes heat and links (8.2, 8.3, D-17). Algos rebuilds heat and links from the record in its own way. Until one is named the master there are two versions of the same idea. D-17 says the server's numbers are the ones the page draws; Algos' numbers are used only by Algos and Me.
 - **numpy.** D-24 and open item 7 treat numpy as optional with a pure-Python fallback. Algos and Me need numpy and have no fallback.
-- **Privacy rules.** N-13 allows only derived numbers and short chunks, never keystrokes, screenshots or audio. The window reading stays inside that rule only if it keeps what the probe promises: window titles are read only for editors you allow, a title from any other program is dropped at once and only the seconds elsewhere are counted, a file name is kept only if it matches a file inside a watched folder, idle time comes from the system's last-input timer (no key contents), and the "unsaved" dot comes from the title. It must be switchable in settings (setting name to be chosen in FW1).
+- **Privacy rules (deferred by D-40).** N-13 allows only derived numbers and short chunks, never keystrokes, screenshots or audio. The check is postponed until after DC5. The window reading as built stays inside that rule if it keeps what the probe promises: window titles are read only for editors you allow, a title from any other program is dropped at once and only the seconds elsewhere are counted, a file name is kept only if it matches a file inside a watched folder, idle time comes from the system's last-input timer (no key contents), and the "unsaved" dot comes from the title. It must be switchable in settings (setting name to be chosen in FW1).
 - **What the window cannot see.** Scrolling in a PDF or in any app leaves no trace in the title. Only the open file's name and the time it is in front can be known.
 
 ### What this is for
@@ -569,6 +572,135 @@ The facts list from Algos is the input to stage 5 of the Emergent Pipeline (the 
 ### Not checked
 
 All earlier tests of Algos and Me used a made-up student. They have not been run on your real record. The test files written for them (`test_algos.py`, `test_me.py`, `test_window_probe.py`) are not in the repository's `tests` folder, so test counts reported in earlier chats were not rechecked for this update.
+
+## 5.15 The data catalog (everything we can try to collect)
+
+**Purpose:** this is the full list of data Symbiote can try to collect from the computer, taken from your list of habit signals. The work is focused on this data first. Everything else (reports, the model, the mascot's words) is built after the data is collected, connected and giving meaningful results.
+
+**Status, 4 December 2026:** only two kinds of data have run on your PC. (1) File data from the Watcher: saves, opens, files used together, searches, deletes. (2) From `window_probe.py`: which program is in front, how long, idle time, and switches. Everything else below is **untested**: "Yes" means Windows lets a program read it, not that it has worked here. Each item must be tested on your PC before it is relied on.
+
+**How the listening works (design choice D-41):** a small background listener reads mouse movement, clicks, wheel turns and key presses as they happen. For keys it keeps only the kind of key (letter, backspace, shortcut, arrow, page key) and the time. It never keeps which letter was pressed. It keeps counts and timings, not raw events, as far as that is possible.
+
+**Key:** Yes = Windows gives it directly. Partly = depends on the program, or comes out rough. No = cannot be had this way.
+
+### Group 1. Mouse and cursor
+
+| Signal | Can we? | How |
+| --- | --- | --- |
+| Cursor speed, smoothness, wandering path, tiny shaking | Yes | Read the cursor position many times a second and work out distance over time |
+| Cursor parked on the document or at the edge | Yes | Compare the cursor position with the front window's position and size |
+| Cursor drifting toward the taskbar, tabs or close button | Yes | Same positions, checked against the window's edges |
+| Hovering still over the page | Yes | The cursor stays inside the window and barely moves for a few seconds. Which word: no |
+| Following text with the cursor | Partly | Slow, steady sideways movement across the page is a rough sign |
+| Rage clicks, right-clicks, double-clicks | Yes | Listen for clicks and count them in a short time |
+| Selecting text | Partly | A double-click or click-and-drag is visible; whether text was really selected is not |
+
+### Group 2. Scrolling and navigation
+
+| Signal | Can we? | How |
+| --- | --- | --- |
+| Scroll speed, direction, bursts, scroll-backs (down, then up) | Yes | Listen to each wheel or touchpad turn, with its direction and size |
+| Short or long scroll-back distance | Partly | Count the turns for a rough distance, not exact lines |
+| Wheel versus touchpad | Partly | A touchpad gives many small steady steps; a wheel gives bigger steps |
+| Dragging the scrollbar | Partly | The mouse button is held down at the right edge of the window |
+| Arrow, Page Up/Down, Space, Home/End | Yes | Count them by key name |
+| Side-to-side scrolling | Yes | Listen for sideways wheel turns |
+| Back and forward buttons | Yes | Mouse side buttons, and Alt with the arrows |
+| Where the reading line sits, bouncing past the end of a page | No | Not shown to other programs |
+
+### Group 3. Screen and view
+
+| Signal | Can we? | How |
+| --- | --- | --- |
+| Window resize, split screen, fullscreen, which monitor | Yes | Read the window's position and size and compare with the screen sizes |
+| Zoom changes | Partly | Count Ctrl with wheel, plus and minus. The zoom level itself: no |
+| Dark mode | Partly | Windows keeps a setting for it |
+| Brightness, font size, reader mode | No | Depends on the program |
+
+### Group 4. Content (slides, pages, PDFs)
+
+The words on each page come from the file itself. The hard part is knowing **which page you are on**.
+
+| Signal | Can we? | How |
+| --- | --- | --- |
+| Which page you are on | Partly | Some programs show it in the window title. Otherwise it is guessed from how far you scrolled and the file's page count, which drifts. Must be tested with your PDF program |
+| Time per page, time per word, skipped pages, repeat visits, exit page, last page reached | Partly | All need the page number above. Time per word then comes from the file's text |
+| Slowing on equations, tables and code | Partly | Needs the page number and the file's text to know what is on that page |
+| Ctrl+F being used | Yes | Count the key combination. The words searched for: not available, because letters are not kept |
+| Copying, and where it is pasted | Yes | See Ctrl+C, then which window is in front at Ctrl+V. The copied text is not read |
+| Highlights and notes | Partly | If your program saves them into the file, the Watcher sees the file change |
+
+### Group 5. Keyboard (kinds of key and times only)
+
+| Signal | Can we? | How |
+| --- | --- | --- |
+| Typing speed, change over a session, pauses between bursts | Yes | Key times only |
+| Backspace share | Yes | Count backspace against all keys |
+| Alt+Tab, Ctrl+Tab and similar shortcuts | Yes | Count by key combination |
+| How long a key is held, gap between keys | Yes | The press and release times |
+
+### Group 6. Windows, apps and focus
+
+| Signal | Can we? | How |
+| --- | --- | --- |
+| Time in each program, switches, which program to which | Yes | Done by the probe |
+| Time before coming back to study | Yes | From the switch lines |
+| First distraction in each session | Yes | You give a list of study programs and distraction programs |
+| Number of windows open | Yes | Count them |
+| Number of browser tabs, the web address | No | Only the title of the tab in front is seen |
+| Which site | Partly | The tab title usually names the site or page |
+| Notifications arriving | Hard | Left for later |
+| Music or video playing | Partly | Windows knows which program is making sound; the song name only shows if that program puts it in its title |
+
+### Group 7. Presence, idle and sleep
+
+| Signal | Can we? | How |
+| --- | --- | --- |
+| Idle time in short, medium and long bands | Yes | Done by the probe (last-input timer) |
+| Screen lock, sleep, wake, lid closing | Yes | Windows announces these |
+| Time from waking to the first real action | Yes | Wake time to the next input |
+| Who locked it (you or the timeout) | Partly | A timeout shows up as a lock after a long idle time |
+| Video playing with no input | Partly | Sound from a program, with no input |
+| Phone pickups | No | Needs an app on the phone |
+
+### Group 8. Time context
+
+| Signal | Can we? | How |
+| --- | --- | --- |
+| Time of day, weekday, day of month, time since first activity of the day | Yes | The computer's clock |
+| Exam or deadline dates, planned start time | Yes | You tell Symbiote the dates |
+| Power cuts | Partly | A laptop switching to battery suggests one |
+| Internet down | Yes | Check whether the connection works |
+| Weather | Partly | Needs an internet weather service |
+| Time since your last meal | No | Only if you log it |
+
+### Group 9. Session structure
+
+Worked out from the signals above, so **yes** once they exist: session length, how focus fades, breaks, warm-up, the order of things you open, switching between subjects, how a session ends, and streaks. What counts as one session must be decided; the earlier gap guess was shaky.
+
+### Group 10. Files and folders
+
+The Watcher already covers most of this. **Yes:** open counts, time of day per folder, files used together, what is opened after what, edited versus only-read files, renames and deletes, abandoned files, file age, versions like "final_v2" (from names), files opened and closed within 10 seconds (now that the window reading shows how long a file was in front), downloads never opened (if Downloads is watched). **Partly:** folder depth. **No:** searches typed in File Explorer.
+
+### Group 11. Learning results
+
+| Signal | Can we? | How |
+| --- | --- | --- |
+| Quiz and flashcard scores | No, not yet | Symbiote has no quiz. The study cards site would have to send them. The plan only has a "got it / still lost" tap |
+| One-tap mood or energy prompt | Yes | Through the mascot |
+
+### Group 12. Device
+
+| Signal | Can we? | How |
+| --- | --- | --- |
+| Battery, charging, connected Wi-Fi name, external monitor, laptop or desktop, computer load | Yes | Windows reports these |
+| Headphones connected | Partly | Depends on how they connect |
+| Microphone noise level | Possible, low value | Left until last |
+
+### The eight algorithms on top of the data (built after the data works)
+
+Focus score per minute; confusion detector; exit predictor; peak-window finder; personal forgetting curve; workflow miner; avoidance detector; anomaly detection. Three are close already: "what is opened after what" is in Algos, unusual days are in Me, and the focus score needs only the new columns. Confusion, exit prediction and avoidance need the page number. The forgetting curve needs quiz scores, which do not exist yet.
+
 
 # 6. Schema
 
@@ -1363,8 +1495,11 @@ This follows the advice you pasted, with **one change**: the watcher, API and vi
 | 4a | **MC1** Mascot shell | `symbiote_mascot.py`: floating window, drag, remembered position, idle animation, click opens the brain page, speech bubble with placeholder report text (5.13) | A character floats over your screen, a click opens the brain, and the bubble shows placeholder text | 3 |
 | 4b | **PB1** Profile brain | Fingerprint, the seven profile types, the fixed registry, the narrow model pick with its fixed answer format, report templates, the check and the fallback (8.17, 10.7) | `symbiote profiles` lists each folder with a proposed type, confidence and one-line reason; you confirm once; the same folder gives the same report sentences every time | 4 |
 | 4c | **MC2** Mascot connected | `GET /api/p/{p}/now`, real report sentences in the bubble, greetings and nudges from templates | The bubble shows the real report for the folder you are in, and it greets you by name with minutes from real activity | 4a, 4b |
-| 4d | **LP1** Learning layer, first run | Run `symbiote_algos.py` and `symbiote_me.py` on your real activity record; compare the habit facts with what you actually did for one week; list what they get wrong (5.14). Built as prototypes; this step is the first real check, not new code | A printed readout of habit groups, unusual days and routines, with "not enough yet" where history is short, and your list of mistakes | 3 |
-| 4e | **FW1** Front-window reading | Connect `window_probe.py` to the watcher so it writes `front` lines to the activity record; add the seconds-in-front column to Algos and Me; add the setting that switches it off; keep to the privacy rules in 5.14 | Time per file in the page and in the facts list, with reading and thinking time included and idle time left out. Scrolling in a PDF stays invisible | 3, 4d |
+| 4d | **DC1** Collect all the data | One test script on your PC that reads the signals in 5.15 (groups 1 to 8, 12) and prints counts and timings for two minutes, saving nothing unless asked. You run it, send what it printed, and it is fixed until each signal works or is marked not possible. Includes testing which page you are on with your PDF program | A list showing, for every signal in 5.15, one of: works, rough, not possible | 3 |
+| 4e | **DC2** Connect the data to the watcher | Add the working signals to the activity record (the window reading, as `front` lines, is the first); an off switch per group in settings | The record holds the new data lines alongside the file lines | 4d |
+| 4f | **DC3** Feed Algos | Add the new columns to the table in Algos and run it on your real record. Includes the first real run of the habit facts (the old LP1) | A weekly facts list built from all the data, checked by hand against a real week | 4e |
+| 4g | **DC4** Feed Me | Add the new columns to Me's fingerprint and run it on your real record | Habit groups, unusual days and routines that use the new data | 4f |
+| 4h | **DC5** Meaningful results | Read what Algos and Me produce for your real week and list what is wrong or useless; fix the data or columns first. Then review privacy (D-40) | A short list of results you trust, and a list of what to fix | 4g |
 | 5 | **D0** Downloads v0 | The analyzers in 8.11, report, API route | Open Downloads and see the report | 4 |
 | 6 | **L1** Open loops | Rules in 8.7, `symbiote today`, loops panel | Your 3 overdue tasks and the question, each once | 4 |
 | 7 | **PL** Obsidian plugin | Sends `open` events | Opening a note raises its heat | 3 |
@@ -1474,8 +1609,8 @@ The order MC1, then PB1, then MC2 follows your last message (see the mascot firs
 | The animation costs CPU | A few frames, a low rate, an off switch; measure idle CPU in MC1 before adding anything |
 | The model answers in the wrong shape or picks a poor type | Strict parser, code's own top score as fallback, and you confirm every type once |
 | Dropping summaries clashes with the earlier plan (D-22, S2c) | Flagged as an open item. Nothing earlier is removed until you confirm |
-| Two versions of heat and links (watcher and Algos) | Name one the master before FW1; until then Algos and Me only read and never change the watcher (D-38) |
-| The learning layer gives rough groups on little data | Each part says "not enough yet" below its minimum history; judge it on your real record at LP1 |
+| Two versions of heat and links (watcher and Algos) | Name one the master before DC2; until then Algos and Me only read and never change the watcher (D-38) |
+| The learning layer gives rough groups on little data | Each part says "not enough yet" below its minimum history; judge it on your real record at DC3 to DC5 |
 | The window reading records more than you intend | Allowed editors only, non-matching titles dropped at once, file names kept only inside watched folders, a setting to switch it off (5.14, D-37) |
 | Time in front is mistaken for work | It counts only seconds with the file in front and you not idle; it says what it saw and does not claim you understood anything |
 
@@ -1498,4 +1633,7 @@ The order MC1, then PB1, then MC2 follows your last message (see the mascot firs
 15. **Which heat and links are the master?** The watcher's (D-17) or Algos' own. Not decided.
 16. **numpy.** Algos and Me need it and have no fallback, which differs from item 7. Is that acceptable?
 17. **What counts as study?** Question 1 of the Emergent Pipeline. Me offers an answer (you tag a few files and it labels the rest) but you have not chosen it.
-18. **How much of the front-window reading do you want on?** Which editors, whether other apps are counted only as seconds elsewhere, and the setting's name. The probe's defaults are VS Code, VS Code Insiders, Cursor, VSCodium and Windsurf; only VS Code's title format has been seen on your machine.
+18. **Which switches are on for the data catalog?** An off switch per group (5.15), and which editors the window reading allows. Only VS Code's title format has been seen on your machine.
+19. **Which program do you read PDFs in?** The page number (group 4) depends on it. Needed at DC1.
+20. **What counts as one session?** The gap guess was shaky (group 9). Needed at DC3.
+21. **Where do quiz scores come from?** Symbiote has no quiz yet (group 11). The study cards site could send them. Not needed before DC5.

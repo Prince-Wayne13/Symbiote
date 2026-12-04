@@ -4,6 +4,18 @@ Newest first. One entry per change set: what changed, why, how it was checked.
 !!!!!!!!
 python s0_measure.py --no-pull --model qwen3:4b-instruct-2507-q4_K_M --words 600 this is the script of the model that worked
 
+## 2026-12-04: data catalog and data-first order written into the design (no code changed)
+
+**Why:** your focus is the data. You asked for the full list of signals that can be collected (mouse, scrolling, screen, content, keys, windows, idle, time, session, files, learning results, device) to be written into the design, and for the work to follow the data: collect it, connect it to the watcher, then Algos, then Me, then check the results.
+
+**Written down** (`Design Document.md` v1.5, `Requirements and Build Plan (v0.2).md` v0.6, `Emergent Pipeline (1).md` v0.3)
+- The data catalog (Design 5.15, also in the Emergent Pipeline): 12 groups, each signal marked Yes, Partly or No with how it would be read. Only the Watcher's file data and the window probe's data (program in front, idle time, switches) have run on your PC. Everything else is untested.
+- The new order of work, DC1 to DC5: collect all the data; connect it to the watcher; feed Algos; feed Me; check the results are meaningful. Everything else waits. LP1 and FW1 are folded into these.
+- D-39 (data first), D-40 (privacy check postponed until after DC5; N-13 stays written and must be reviewed then), D-41 (the key listener keeps the kind of key and the time, never which letter; a design choice, not a privacy rule). Build Plan DD-27 to DD-29, FR-58, FR-59.
+- Open items 18 to 21 in Design Part 13: switches per group, which program you read PDFs in (needed for page number), what counts as one session, where quiz scores come from.
+
+**Not checked:** nothing in the catalog beyond the file data and the window probe has been tried on your PC. "Yes" in the catalog means Windows lets a program read it, not that it has worked here. The page number is the hardest signal and depends on your PDF program.
+
 ## 2026-12-04: learning layer and front-window reading recorded in the design (no code changed)
 
 **Why:** `symbiote_algos.py`, `symbiote_me.py` and `window_probe.py` were added to the repository (commits `0d8709f` and `ed7aec7`) but the design documents did not mention them, and it was unclear how they join the older pipeline.
