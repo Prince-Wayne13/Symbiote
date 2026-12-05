@@ -1,11 +1,11 @@
 {
   "manifest_version": 3,
   "name": "Symbiote Browser Tag",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Tells your own Symbiote on this PC what kind of page is in front (video, pdf, AI chat ...). Sends the page kind, site, title and address.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAncp3VmXhsR93TvpW8jk0043V+f2bmFvECrz5AJXNUC5Uq7ZJwxGxSUlVF1AL317KF/r/BRsgXq7Gzt4OehkKvhMWrJflQAOAApfNmRX2ya4H+GuEBAraWfzsELJKGHJX/j5pl9gkZh1bzJ7V+UiDQxf8JphVTzROiEL4ZUjEbhzLPz412Amlrj44jFfcWN3eX/OdGIEQNbYBpEvudPtv2bNDb71ZMXQdGNrF1NKqJ9mSkIeUaUp0PC4oEIeLm8kdvaKMdVilPJEOboC5DBk8mRuQiWpuBKBRxs+AyR09300QzwXo2FexV4T3L3eiU+wTUNMprFimJuXC/7VqCZt5pwIDAQAB",
-  "permissions": ["tabs", "alarms", "storage"],
-  "host_permissions": ["http://127.0.0.1/*", "http://localhost/*"],
+  "permissions": ["tabs", "alarms", "storage", "webRequest"],
+  "host_permissions": ["http://127.0.0.1/*", "http://localhost/*", "http://*/*", "https://*/*"],
   "background": { "service_worker": "background.js" },
   "options_page": "options.html",
   "incognito": "not_allowed"

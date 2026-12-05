@@ -23,6 +23,9 @@
 | After DC1 (first real live signals run) | Is 5 minutes the right length for one row? (test B3) | R-2 |
 | When the diary passes 50 MB, or the speed check says TOO SLOW | Time to build the compact memory | R-4, R-5 |
 | Before any saving of notes is built | Read the safety list in R-6 | R-6 |
+| After the first week of real answers | Are clues-not-verdicts working? Check for clues that are really one event, and for "stuck" having too few answers | R-12 |
+| After the first week of real answers | Do Learning / Doing / Resting / Stuck fit you? Is "Doing" too flat? Does Doing vs Resting separate? | R-13 |
+| After you run the new extension (0.2.0) | Does a PDF in Chrome show as `pdf`, and does split view show `layout: split`? (tests F1 to F4 in `Live Signals Test Cases.md`) | R-15 |
 
 ## The register
 
@@ -49,7 +52,7 @@
   3. Show the order only, never percentages, until tests show its percentages are honest.
   4. Always end the list with "something else" (you type) and "skip".
 - **Limit of the swap check:** it only tests position between the top two. It cannot tell whether seeing a guess at all steers you. Recheck after the first real day of answers (test C1 and C2).
-- **Still OPEN inside this:** the list of options, and any other columns.
+- **Still OPEN inside this:** any other columns. (The list of options is now decided: R-13.)
 - **Tests:** `Live Signals Test Cases.md` holds the tests to run after the first build.
 - **Touches:** Design Document (data catalog, 5.15), Emergent Pipeline (DC2 to DC4).
 
@@ -124,6 +127,46 @@ Remember these before building R-5.
 - **Still in the code, not yet changed:** the name rules that mark files as sensitive and never open them (`symbiote_watch.py`, `symbiote_algos.py`, their tests and the schema columns), and the window reader that drops titles of non-editor programs. The documents no longer require these. Whether to switch them off in the code is OPEN.
 - **Kept on purpose:** D-41 (the key listener never records which letter). It is a design choice, not a privacy rule.
 - **Touches:** every document in `docs/`; the browser tag receiver (now keeps title and address).
+
+### R-12: Rules are clues, not verdicts
+- **You said (5 Dec 2026):** The reason we collect lots of data is not just to use pairs. We want linked data to build better probability spreads. If a guess is wrong that is fine, it should learn. Check after a week.
+- **Verdict (DECIDED):** A meaning rule no longer says "you are stuck". It is one **clue**. Symbiote adds up all the clues that are on and gives a **spread of chances** over the options (for example 45% Learning, 25% Resting, 15% Stuck). Thin data gives a flat spread, so it does not pretend to know. Your check-in answers are the marks that change how much each clue counts. The old thresholds (8 backspaces, 20 s still cursor and so on) are only the starting opinion.
+- **Structure:** six layers (Read, Measure, Clue, Pair, Combine, Learn). Each layer reads only the one below. Every guess saves a receipt (measures, clues that fired, weights used) so a wrong guess is traced bottom up and stopped at the first wrong layer. Full text: `Algorithm Structure.md`.
+- **Costs, said plainly:** the first days are close to guessing; clues that are one event (still cursor + no typing + sound) can make it too sure, so they are grouped in families; rare answers like "stuck" need many taps.
+- **Still true:** the bubble shows the order only, not percentages, until tests show the percentages are honest.
+- **Open (guess):** the "half weight inside a family" number.
+- **Replaces:** the question "should stuck need two of three signals?". The answer is now: every signal is a clue and the learner decides.
+
+### R-13: The prompt options are four plain kinds (supersedes the 8 options in the Handoff and the OPEN item in R-2)
+- **You said (5 Dec 2026):** The wording must apply to anyone (coders, graphic editors, office workers). Not "working" and not "hobby". Fewer top-level options.
+- **Verdict (DECIDED):** **Learning** (taking something in: reading, lectures, revision), **Doing** (getting a task done: coding, editing, emails, spreadsheets, designing), **Resting** (break or free time), **Stuck** (lost or confused), then **Something else** and **Skip**. Rejected words: Working (you said no), Making (sounds like a craft), Producing (stiff), Tasks (sounds like a to-do list), Studying (sounds like school).
+- **Why four:** each option gets more of your taps, so it learns faster. "Watching or listening" is gone as an option: it can be Learning (a lecture) or Resting (YouTube), and the program list and your answers decide.
+- **Your own words:** coding, logo design, exam revision and so on are second-level **labels** set once in setup (R-14). They are not buttons. The guess line can read "Doing (logo design)". The prompt stays one tap, as already decided.
+- **Weak spots:** "Doing" says little by itself; Doing and Resting can look alike in the data (scrolling messages). The program lists, what came just before, time of day and the check-in itself are what separate them.
+- **Recheck:** after the first week of answers (see the Recheck list).
+- **Touches:** `Symbiote Handoff.md` (Options line), `Algorithm Structure.md`, the check-in mock-up (needs the new words).
+
+### R-14: Setup lists what you use the PC for, and which apps
+- **You said (5 Dec 2026):** Setup should ask what you use your PC for, then which apps you use for each thing; when a program name arrives from the signals it is matched to that list. Searching by typing could do the wrong thing, so let Windows list the apps and you choose. Other people study in Edge, so browsers need a proper fix.
+- **Verdict (DECIDED):**
+  1. Setup asks what you use the PC for, in your own words (these are the labels in R-13).
+  2. For each label you tick apps from a **list**, never free typing. The list is the apps Windows reports as installed plus the programs the watcher has actually seen running (most used first). Typing only filters the list. Nothing is fuzzy-matched.
+  3. A program on a label's list becomes one more clue ("this app belongs to this thing you do"). A program on two labels starts with equal weight for each; your answers shift it. The list is a hint, not a rule.
+  4. Chrome, Edge, Firefox and Brave count as one browser group. A browser starts as "both" (leans neither way). The browser extension (R-15) supplies the real clue.
+  5. Setup stays editable. When a program keeps showing up and is on no list, it asks once "which of your things is this for?".
+- **OPEN:** whether that one question lives inside the normal check-in bubble or in a separate small prompt (my suggestion: separate, so the bubble stays about what you are doing now).
+- **OPEN (not built):** getting the installed-apps list on your PC. Not tried yet.
+- **OPEN:** mouse-heavy clues (drag, pen) for graphic work. The code has not been checked for whether the live signals measure dragging or pen use.
+
+### R-15: Browser extension (Symbiote Browser Tag)
+- **You said (5 Dec 2026):** Make a plugin so that when you use Chrome or any browser we get the tab title and the content. You use Chrome for PDFs (to understand), YouTube and Gemini. Then: PDFs you open in Chrome are not read, and split screen should show as split screen in Chrome, not as separate entries. The PDF problem is the real issue.
+- **Built:** `symbiote-browser/` (Chrome and Edge, Firefox not supported) and `symbiote_browser.py` (the watcher's receiver). Per page it sends: kind (video, pdf, ai_chat, docs, mail, social, code, search, other), your own tag, site name, tab title, address, sound playing, browser, and the layout. It saves to `browser_tabs.jsonl` next to `symbiote_watch.py`. Private windows are ignored. Page **text** is not read yet.
+- **PDF fix (0.2.0, checked in a real Chromium 158 against a fake watcher):** a PDF is now recognised four ways: `.pdf` anywhere in the address (also before a `?`), Chrome's own PDF viewer page, a `blob:` address made by a site (WhatsApp Web, mail), and the server saying `application/pdf` for that exact page (the new `webRequest` permission). Local PDFs worked in the test without the "Allow access to file URLs" switch, but if one does not show up on your PC, turn that switch on in the extension's details. Pages the extension cannot classify (not http, https, file or blob) are no longer silent: the Options page says what was skipped.
+- **Split view fix (0.2.0):** each record now has `layout`: `split`, `single` or `unknown`. `unknown` means this Chrome cannot report split view. Chrome only reports it from **version 155** (`tabs.Tab.splitViewId`); older versions cannot say, and nothing in the extension can work around that. Splitting or unsplitting now sends a record straight away (it used to wait up to a minute), and the heartbeat is 30 seconds. In split view the record is the focused page plus `others` (the other pane). The Options page shows your Chrome version and whether it reports split view.
+- **Not checked:** your real Chrome and Edge. In the test the first web PDF writes two records (the title changes from the address to the file name); that is expected.
+- **Still open:** reading page text or PDF text (a separate decision, a separate build); whether the learner uses the tags yet (it does not: DC2 will use them as clues); a Windows-side check of the watcher's own window reader for PDFs opened in non-browser programs.
+- **Security kept:** the watcher accepts exactly one outside caller, this extension by its fixed ID, for the session token and the tab route only.
+- **Touches:** `symbiote-browser/*`, `symbiote_browser.py`, `symbiote_watch.py`, `tests/test_browser.py`.
 
 ## Monthly speed log
 

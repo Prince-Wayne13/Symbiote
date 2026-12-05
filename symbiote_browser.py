@@ -1,8 +1,8 @@
 """Receives the browser tag from the Symbiote Browser Tag extension and saves it.
 
 What is kept: time (from this PC, not from the browser), kind, your own tag, playing yes/no, browser name,
-site name, tab title and address (decision R-11: no privacy limits), and whether the browser is in split view
-with the other pages on screen. Unknown fields are still dropped, so the file stays a known shape.
+site name, tab title and address (decision R-11: no privacy limits), and the layout (split / single / unknown)
+with the other pages on screen when split. Unknown fields are still dropped, so the file stays a known shape.
 """
 import os, re, json, threading
 
@@ -46,6 +46,8 @@ def clean(body, now):
         if k in p:
             rec[k] = p[k]
     rec['split'] = body.get('split') is True
+    # split = two pages side by side, single = one page, unknown = this Chrome cannot say (Chrome 155+ can)
+    rec['layout'] = body.get('layout') if body.get('layout') in ('split', 'single', 'unknown') else ('split' if rec['split'] else 'single')
     others = [q for q in (_pane(o) for o in (body.get('others') or [])[:3]) if q]
     if others:
         rec['others'] = others

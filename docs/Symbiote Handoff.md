@@ -36,13 +36,24 @@
 - Live signals go in a **separate time table**, not under the file columns. One row = **5 minutes**. Each row points to a file only when one was in front.
 - Time table columns: start time, file code, program; key presses, mouse, scrolling, program switches, sound seconds, idle seconds (each kept as five 1-minute slots); did you answer, your answer, typed or pressed, Symbiote's guess at that moment.
 - The "what are you doing?" prompt: the mascot's bubble shows the whole option list at once, Symbiote's guess first, then the rest in order (no percentages, no labels). Now and then the first two are swapped, and the list ends with "something else" and "skip". We save the list shown, its order and your pick.
-- Options: Studying or reading, Editing or fixing something, Writing something new, Watching or listening, Office work, Coding, Break or free time, Stuck or confused.
+- Options (R-13, replaces the older list of 8): **Learning, Doing, Resting, Stuck**, then "Something else" and "Skip". Your own words (coding, logo design, invoices) are labels from setup, not buttons.
+- Rules are **clues, not verdicts** (R-12): the learner adds up clues into a spread of chances and your answers change the weights. Full structure in `Algorithm Structure.md`.
+- Setup (R-14): you say what you use the PC for, then tick apps from a list (Windows installed apps plus programs the watcher has seen). No free-typed search. Browsers start as "both".
+- Browser extension (R-15): `symbiote-browser/` plus `symbiote_browser.py`. Sends page kind, site, title, address, sound, browser and layout (split / single / unknown) to `browser_tabs.jsonl`. Version 0.2.0 fixes PDFs (by address, viewer page, blob, and server content type) and sends split view straight away. Split view needs Chrome 155 or newer to be reported at all.
 - When it asks: about 10 to 15 minutes since last time, at a program switch when you are not typing or scrolling, and sooner when the rules are unsure. If ignored, it asks at a different moment and less often. No quiet check for full-screen, Focus Assist or deep work.
 - Mascot: use the new C-BOT drawing from the mock-up.
 - Speed: keep rebuilding for now, run the speed check monthly (limit: under 2 minutes for a 50 MB diary).
 - Compact memory (permanent file codes, facts instead of events, teach first then delete) is **parked**, not built.
 
 ## Not yet decided or not yet done
+
+- **Browser extension 0.2.0 has not been run on your real Chrome or Edge.** Reload it on `chrome://extensions` after pulling (the manifest now asks for the `webRequest` permission and all http/https sites). Then run tests F1 to F4 in `Live Signals Test Cases.md`.
+- If a PDF still does not show: send the "Last result" line from the extension's Options page and one line from `browser_tabs.jsonl`.
+- If `layout` says `unknown`: your Chrome is older than 155. The Options page shows your version.
+- Page text and PDF text are not read. That is its own decision and its own build.
+- Whether the "which of your things is this for?" question goes in the check-in bubble or a separate prompt (R-14).
+- Getting the installed-apps list on your PC for setup (R-14); mouse-heavy clues for graphic work.
+- The sensitive-file feature is still in the code (R-11).
 
 - Whether the mascot gets hands or arms (and a faster animation while it waves).
 - The icon for Symbiote and the mascot (you have it, not discussed).
@@ -52,7 +63,7 @@
 
 ## The next questions, in order
 
-1. Go through the **meaning rules** one at a time, low-confidence ones first (stuck, slow to start, re-reading, skimming). For each: is the condition right, and how will we test it?
+1. ~~Go through the meaning rules one at a time~~ Done in principle (R-12): every rule is now a clue. What is left is checking the clue table in `Algorithm Structure.md` section 3 against the four options (Learning, Doing, Resting, Stuck) and adding a clue for the app lists and for the browser tags.
 2. **Full-screen:** drop the `fullscreen_media` rule, or keep a weaker version?
 3. **Typed answers:** how many times must you type the same thing before it becomes a new button?
 4. **Which file is "in front"?** How does a time row pick the file when the program is not in a watched folder, or when music is playing?

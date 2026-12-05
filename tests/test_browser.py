@@ -26,7 +26,7 @@ def lines(home):
 def test_clean_keeps_known_fields_and_drops_unknown_ones():
     r = sb.clean({'kind': 'video', 'tag': 'learning', 'playing': True, 'browser': 'edge',
                   'title': 'Lecture 3', 'url': 'https://x.test/a?b=1', 'text': 'page words', 'extra': 1}, 100.0)
-    assert set(r) == {'t', 'kind', 'tag', 'playing', 'browser', 'title', 'url', 'split'} and r['split'] is False
+    assert set(r) == {'t', 'kind', 'tag', 'playing', 'browser', 'title', 'url', 'split', 'layout'} and r['split'] is False
     assert r['t'] == 100.0 and r['playing'] is True and r['browser'] == 'edge'
     assert r['title'] == 'Lecture 3' and r['url'] == 'https://x.test/a?b=1'
 
@@ -126,3 +126,15 @@ def test_split_view_keeps_the_other_pages_too():
 def test_split_must_be_true_and_others_are_capped():
     r = sb.clean({'kind': 'other', 'split': 'yes', 'others': [{'kind': 'other'}] * 9}, 1.0)
     assert r['split'] is False and len(r['others']) == 3
+
+
+def test_layout_is_split_single_or_unknown():
+    assert sb.clean({'kind': 'pdf', 'split': True, 'layout': 'split'}, 1.0)['layout'] == 'split'
+    assert sb.clean({'kind': 'pdf', 'layout': 'unknown'}, 1.0)['layout'] == 'unknown'      # old Chrome: not the same as "not split"
+    assert sb.clean({'kind': 'pdf', 'layout': 'weird'}, 1.0)['layout'] == 'single'
+    assert sb.clean({'kind': 'pdf', 'split': True}, 1.0)['layout'] == 'split'              # extension from before layout existed
+
+
+def test_blob_and_viewer_urls_are_kept():
+    r = sb.clean({'kind': 'pdf', 'domain': 'web.whatsapp.com', 'url': 'blob:https://web.whatsapp.com/1234-abcd', 'title': 'Lecture.pdf'}, 1.0)
+    assert r['url'].startswith('blob:') and r['domain'] == 'web.whatsapp.com'

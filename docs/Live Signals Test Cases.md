@@ -9,6 +9,19 @@
 
 **One stretch of time = 5 minutes** (decided 5 December 2026).
 
+## Browser extension tests (F1 to F4, added 5 Dec 2026, R-15)
+
+Reload the extension on `chrome://extensions` first. Watch the file with `Get-Content .\browser_tabs.jsonl -Wait` in PowerShell, from the Symbiote folder.
+
+| # | Do this | Expect |
+|---|---|---|
+| F1 | Open a PDF from your disk in Chrome | a line with `"kind": "pdf"` and the file name as `title` |
+| F2 | Open a PDF from a website or your university portal, especially one whose address does not end in .pdf | `"kind": "pdf"`. If it says `other`, send me the `url` and `title` |
+| F3 | Open a PDF from WhatsApp Web or mail (a `blob:` address) | `"kind": "pdf"`, `domain` is the site |
+| F4 | Put two tabs in Chrome's split view, then take them apart | one line with `"layout": "split"` and `others` holding the second page, then a line with `"layout": "single"`. If you only ever see `"unknown"`, your Chrome is older than 155 |
+
+Also look at the Options page: it should say "Last result: ok", your Chrome version, and whether split view is reported.
+
 ## Before you start
 
 - Close everything you do not need, so other programs do not add noise.

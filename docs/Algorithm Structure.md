@@ -5,6 +5,31 @@
 **Replaces the idea of:** "one rule = one verdict". A rule is now a **clue**.
 **Goal:** Learn from many signals together, give a spread of chances (not one hard answer), and make every wrong guess easy to trace to one reason.
 
+**Update 5 December 2026 (R-13, R-14, R-15).** This draft was first written with 8 options. They are now **four: Learning, Doing, Resting, Stuck** (plus "Something else" and "Skip"). Wherever this file says "the 8 options" or names an old option, read it as follows, until section 3 is rewritten:
+
+| Old word in this file | Now |
+|---|---|
+| Studying, Watching (a lecture) | Learning |
+| Writing, Coding, Editing, Office | Doing |
+| Break, Watching (YouTube, music) | Resting |
+| Stuck or confused | Stuck |
+
+"Watching or listening" is not an option any more. Whether sound with no typing means Learning or Resting comes from the program lists (R-14), the browser tag and your answers.
+
+**New clues (all guesses, to be tuned by your answers):**
+
+| Clue | Reads | Leans toward | Note |
+|---|---|---|---|
+| app_label | the program is on one of your setup lists | Doing (label), Learning (label) | Strongest day-one clue. A program on no list leans Resting a little. A program on two lists starts equal. A browser is "both" and leans neither way. |
+| browser_kind_pdf | extension says the page in front is a PDF | Learning | Slow scrolling, no typing |
+| browser_kind_video | page is video, and sound is on | Learning or Resting | The tag cannot tell a lecture from music. Answers decide. |
+| browser_kind_ai_chat | page is an AI chat | Learning or Doing | Typing in bursts with pauses. Hardest to separate from a PDF. |
+| browser_kind_social / mail | page is social or mail | Resting / Doing | |
+| browser_tag_mine | page matches one of your own tags in the extension | the label you gave it | |
+| layout_split | extension says two pages are side by side | adds both pages as clues | `unknown` (Chrome older than 155) says nothing. It is not "single". |
+
+Put all browser clues in one **Browser family** so one page is not counted as many. A mouse-heavy version of the typing clues is still needed for graphic work (R-14, open).
+
 ---
 
 ## 1. The one picture

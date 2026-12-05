@@ -7,6 +7,22 @@ Newest first. One entry per change set: what changed, why, how it was checked.
 !!!!!!!!
 python s0_measure.py --no-pull --model qwen3:4b-instruct-2507-q4_K_M --words 600 this is the script of the model that worked
 
+## 2026-12-05 (evening): browser PDFs and split view fixed; options, clues and setup written down
+
+**Why:** you said PDFs opened in Chrome were still not read, and split screen showed as separate entries. You also asked for everything from the chat to go into the documents.
+
+**Found (reproduced in headless Chromium 158 with the real extension and a fake watcher):**
+- A PDF whose address and title do not say "pdf" was classified `other`. `blob:` addresses and Chrome's PDF viewer page were dropped silently. A local PDF already worked.
+- Split view was only reported on the next heartbeat (up to a minute). Chrome older than 155 cannot report it at all, and the diary could not tell "single" from "unknown".
+
+**Changed:**
+- `symbiote-browser` 0.2.0: PDF detection by address (also before `?`), PDF viewer page, `blob:`, and the server's `application/pdf` (`webRequest`, kept in `storage.session`); `layout` field; reports on split change and on highlight change; 30 second heartbeat; skipped pages are named in the status line; Options shows Chrome version and split support.
+- `symbiote_browser.py`: keeps `layout` (split, single, unknown).
+- Tests: node tests for the classifier and background script, 2 new Python tests. 87 Python tests pass, both node suites pass.
+- Docs: Decision Register R-12 to R-15 (clues not verdicts, four options, setup lists, browser extension); Handoff options, status and open list; Algorithm Structure update block (four options, new clues); test cases F1 to F4.
+
+**Not checked:** your real Chrome and Edge. The first test run showed a web PDF as `other` only because the test started before the extension had settled.
+
 ## 2026-12-05: privacy rules dropped from the documents; browser tag built
 
 **Why:** you asked to drop privacy rules entirely and write the section once, later, in the agreements.

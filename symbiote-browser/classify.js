@@ -21,17 +21,21 @@
   function hostMatches(host, site) { return host === site || host.endsWith('.' + site); }
 
   // "rules" is the person's own list: [{match: 'canvas', tag: 'my course'}]. A match on the site name or on a word in the title gives the tag.
-  function classify(tab, rules) {
+  // hints.pdf = the background script saw "application/pdf" come back for this exact address.
+  const PDF_VIEWER = /^chrome-extension:\/\/mhjfbmdgcfjbbpaeojofohoefgiehjai\//i;
+  function classify(tab, rules, hints) {
     const url = (tab && tab.url) || '';
-    if (!/^(https?|file):/i.test(url)) return null;          // chrome:// pages and the new-tab page say nothing
-    const host = hostOf(url), path = pathOf(url), title = ((tab && tab.title) || '').toLowerCase();
+    const viewer = PDF_VIEWER.test(url);                      // Chrome's own PDF viewer page
+    if (!viewer && !/^(https?|file|blob):/i.test(url)) return null;   // chrome:// pages and the new-tab page say nothing
+    const inner = /^blob:/i.test(url) ? url.slice(5) : url;   // blob:https://site/id -> the site that made it
+    const host = viewer ? '' : hostOf(inner), path = viewer ? '' : pathOf(inner), title = ((tab && tab.title) || '').toLowerCase();
     let tag = '';
     for (const r of (rules || [])) {
       const m = (r.match || '').toLowerCase().trim();
       if (m && (host.includes(m) || title.includes(m))) { tag = String(r.tag || '').trim(); break; }
     }
     let kind = 'other';
-    if (path.endsWith('.pdf') || /\/pdf\//.test(path) || title.endsWith('.pdf')) kind = 'pdf';
+    if (viewer || (hints && hints.pdf) || /\.pdf(?:$|[?#&;])/i.test(inner) || /\/pdf\//.test(path) || title.endsWith('.pdf')) kind = 'pdf';
     else {
       for (const k of ORDER) {
         if (SETS[k].some(s => hostMatches(host, s))) { kind = k; break; }

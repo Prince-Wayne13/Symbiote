@@ -42,4 +42,13 @@ assert.strictEqual(t('https://example.com/', 'plain').tag, '');
 
 // output has exactly these fields
 assert.deepStrictEqual(Object.keys(r).sort(), ['domain', 'kind', 'playing', 'tag', 'title', 'url']);
+// PDFs in every form we have seen
+assert.strictEqual(t('https://lms.uni.test/files/Week%204.pdf?forcedownload=1', 'Week 4').kind, 'pdf');   // .pdf before the ?
+assert.strictEqual(t('https://x.test/get?file=notes.pdf&dl=0', 'Notes').kind, 'pdf');                      // .pdf inside the query
+assert.strictEqual(t('blob:https://web.whatsapp.com/1234-abcd', 'Lecture.pdf').kind, 'pdf');                // blob made by a site
+assert.strictEqual(t('blob:https://web.whatsapp.com/1234-abcd', 'Lecture.pdf').domain, 'web.whatsapp.com');
+assert.strictEqual(t('chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/index.html', 'x').kind, 'pdf');   // Chrome's PDF viewer page
+assert.strictEqual(SymbioteClassify.classify({ url: 'https://x.test/view?id=7', title: 'Week 4' }, [], { pdf: true }).kind, 'pdf'); // server said application/pdf
+assert.strictEqual(t('https://x.test/view?id=7', 'Week 4').kind, 'other');
+assert.strictEqual(t('chrome://extensions', 'x'), null);
 console.log('classify: all checks passed');

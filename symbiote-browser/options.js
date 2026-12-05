@@ -25,4 +25,11 @@ $('save').onclick = async () => {
   });
   $('saved').textContent = 'Saved.';
 };
-load();
+async function env() {
+  const v = (navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?';
+  const [t] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  const knows = t && t.splitViewId !== undefined;
+  $('env').textContent = 'Browser version ' + v + '. Split view: ' + (knows ? 'this browser reports it.' : 'this browser does NOT report it (needs Chrome 155 or newer), so the diary will say layout "unknown".') +
+    ' Version ' + chrome.runtime.getManifest().version + '.';
+}
+load(); env();
