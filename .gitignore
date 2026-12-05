@@ -2,3 +2,4 @@ __pycache__/
 .pytest_cache/
 *.pyc
 .pytest_tmp/
+browser_tabs.jsonl

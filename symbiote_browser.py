@@ -9,6 +9,8 @@ import os, re, json, threading
 EXTENSION_ID = 'hkpgfimpkaepekakfeilhlnnbbpnpaco'          # fixed by the "key" in symbiote-browser/manifest.json
 KINDS = ('video', 'ai_chat', 'docs', 'mail', 'social', 'code', 'search', 'pdf', 'other')
 BROWSERS = ('chrome', 'edge', 'other')
+HERE = os.path.dirname(os.path.abspath(__file__))   # the folder symbiote_watch.py lives in
+LOG_DIR = HERE                                        # tests point this somewhere else
 _lock = threading.Lock()
 
 
@@ -34,11 +36,11 @@ def clean(body, now):
     return rec
 
 
-def log_path(home):
-    return os.path.join(home, 'browser_tabs.jsonl')
+def log_path():
+    return os.path.join(LOG_DIR, 'browser_tabs.jsonl')
 
 
-def append(home, rec):
-    os.makedirs(home, exist_ok=True)
-    with _lock, open(log_path(home), 'a', encoding='utf-8') as f:
+def append(rec):
+    os.makedirs(LOG_DIR, exist_ok=True)
+    with _lock, open(log_path(), 'a', encoding='utf-8') as f:
         f.write(json.dumps(rec, ensure_ascii=False) + '\n')

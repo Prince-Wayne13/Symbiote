@@ -7,7 +7,8 @@ EXT = 'chrome-extension://' + sb.EXTENSION_ID
 
 
 @pytest.fixture
-def srv(home):
+def srv(home, monkeypatch):
+    monkeypatch.setattr(sb, 'LOG_DIR', str(home))
     d = sw.Daemon()
     server = sw.make_server(d, 18701)
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -17,7 +18,7 @@ def srv(home):
 
 
 def lines(home):
-    p = sb.log_path(str(home))
+    p = sb.log_path()
     return [json.loads(l) for l in open(p, encoding='utf-8')] if os.path.exists(p) else []
 
 
@@ -106,3 +107,8 @@ def test_preflight_only_for_our_extension(srv):
     assert opt(EXT, '/api/browser/tab') == (204, EXT)
     assert opt('https://evil.test', '/api/browser/tab')[0] == 403
     assert opt(EXT, '/api/config')[0] == 403
+
+
+def test_default_folder_is_the_one_symbiote_watch_lives_in():
+    assert os.path.dirname(sb.log_path()) == os.path.dirname(os.path.abspath(sw.__file__))
+    assert os.path.basename(sb.log_path()) == 'browser_tabs.jsonl'

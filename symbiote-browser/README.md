@@ -9,6 +9,6 @@ Tells Symbiote what KIND of page is in front. Tag only.
 4. Start Symbiote (`symbiote_watch.py`). Open the extension's Options to see "Last result: ok".
 
 **What it sends:** kind (video, pdf, ai_chat, docs, mail, social, code, search, other), your own tag (optional), whether the tab is making sound, which browser, the site name, the tab title and the address. Private windows are ignored. Page text is not read yet.
-**Where it goes:** only to Symbiote on this PC (127.0.0.1). Saved in `~/.symbiote/browser_tabs.jsonl`.
+**Where it goes:** only to Symbiote on this PC (127.0.0.1). Saved in `browser_tabs.jsonl`, in the same folder as `symbiote_watch.py`.
 
 Tests: `node symbiote-browser/classify.test.js` and `python -m pytest tests/test_browser.py`

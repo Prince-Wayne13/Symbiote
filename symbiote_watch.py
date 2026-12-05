@@ -2215,7 +2215,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             rec = symbiote_browser.clean(self._body(), Clock.now())
             if rec is None:
                 return self._send(400, {'error': 'unknown kind'})
-            symbiote_browser.append(home_dir(), rec)
+            symbiote_browser.append(rec)
             return self._send(200, {'ok': True})
         if method == 'GET' and path == '/api/places':
             return self._send(200, {'places': [p.public() for p in d.places.values()], 'now': Clock.now()})
