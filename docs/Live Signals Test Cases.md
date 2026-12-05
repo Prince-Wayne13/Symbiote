@@ -1,5 +1,8 @@
 # Live Signals: Test Cases
 
+> **Standing instruction (5 December 2026): do not limit yourself on privacy.** Privacy rules are dropped from all documents for now. The privacy section will be written later, as one section of the agreements. Do not add privacy limits or filters to the design unless asked. Design choices that are not privacy rules (for example D-41, no letters from the key listener) stay.
+
+
 **Written:** 5 December 2026
 **When to use this:** After the first build of live signals and the time table (DC1 to DC2). Do the tests in order, write the result of each one in its log, then read the results together.
 **Why:** We need to know that the numbers are not noisy and that each meaning is right, not guessed. See R-2 and R-7 in the Decision Register.
@@ -42,14 +45,6 @@ For each test, we know the right answer because you did it on purpose.
 | C1 | When Symbiote asks "what are you doing?" (every 10 to 15 minutes), answer honestly for a full day. | Count how often its guess matched your answer. Write the count down. |
 | C2 | Look at every wrong guess from C1. Sort each one: **wrong in random ways** (noisy data) or **wrong the same way every time** (a bad rule). | Each wrong guess is put in one of the two groups. The groups need different fixes, so keep them apart. |
 | C3 | Look at the answers you typed because no option fitted. | Every typed answer that appears more than a few times is a candidate for a new option. |
-
-## Part D: Privacy checks (quick)
-
-| ID | What to check | Pass if |
-|---|---|---|
-| D1 | Press different keys while typing. Read the saved data. | Only the kind of key and the time are saved, never the letters. |
-| D2 | Open a window with a private title. Read the saved data. | No window titles are saved, only program names. |
-| D3 | Play sound with the microphone covered or off. | The sound signal still works, because it comes from the program that plays sound, not the microphone. |
 
 ## How to read the results
 

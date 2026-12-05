@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id);
-const DEFAULTS = { port: 8765, sendDomain: false, paused: false, rules: [] };
+const DEFAULTS = { port: 8765, paused: false, rules: [] };
 
 function parseRules(text) {
   return text.split('\n').map(l => l.trim()).filter(Boolean).map(l => {
@@ -11,7 +11,6 @@ function parseRules(text) {
 async function load() {
   const s = Object.assign({}, DEFAULTS, await chrome.storage.local.get(DEFAULTS));
   $('port').value = s.port;
-  $('sendDomain').checked = s.sendDomain;
   $('paused').checked = s.paused;
   $('rules').value = s.rules.map(r => r.match + ' = ' + r.tag).join('\n');
   const { lastStatus } = await chrome.storage.local.get('lastStatus');
@@ -21,7 +20,6 @@ async function load() {
 $('save').onclick = async () => {
   await chrome.storage.local.set({
     port: parseInt($('port').value, 10) || 8765,
-    sendDomain: $('sendDomain').checked,
     paused: $('paused').checked,
     rules: parseRules($('rules').value)
   });

@@ -36,7 +36,7 @@
 - **Verdict (DECIDED):** Two tables side by side. The **file table** has one row per file. The **time table** has one row per stretch of time and holds how you work. A time row points to a file only when one was in front, and to nothing otherwise.
 - **Stretch length (DECIDED, 5 Dec 2026):** One row covers 5 minutes. Recheck after the first real live signals run (DC1) with test B3 in `Live Signals Test Cases.md`.
 - **Time table columns agreed so far (5 Dec 2026):**
-  - Group 1, when and where: start time, file code (empty when no file was in front), program name (never a window title).
+  - Group 1, when and where: start time, file code (empty when no file was in front), program name.
   - Group 2, how you used the computer: key presses (kind of key only), mouse moves and clicks, scrolling, program switches, sound seconds, idle seconds.
   - **Per-minute slots (DECIDED):** each group 2 number is kept as five 1-minute slots inside the 5-minute row, so the order inside a row is not lost. Recent weeks keep the slots.
   - **Proposed, not yet confirmed:** a small count of "which activity came after which" for the long run, and squashing old rows back to one total per 5 minutes.
@@ -117,6 +117,13 @@ Remember these before building R-5.
 - **Recheck:** After the first real day of answers, count how many were ignored and at what moments.
 - **Full-screen (OPEN, 5 Dec 2026):** You said full-screen does not mean anything. The `fullscreen_media` rule (30+ s full-screen = video, game or presentation, no nudges, not idle) should be dropped or weakened. Not yet changed in the rules file.
 - **Possible clash:** `symbiote_meaning_rules.md` says nudges are held during deep focus (deep_focus), Focus Assist (focus_assist) and full-screen media (fullscreen_media). Those rules are about nudges. The check-in question is not a nudge, so it is allowed through. Say so in that file so the two documents do not read as contradicting each other.
+
+### R-11: Privacy rules dropped
+- **You said (5 Dec 2026):** Drop privacy rules entirely from all documents. They will be reviewed later, and the full privacy section (what data not to get, what not to save and why, what not to export) will be written once, in the agreements.
+- **Verdict (DECIDED):** All privacy rules are removed from the documents. Each document starts with the standing line "do not limit yourself on privacy". Safety rules that are not privacy (the API only on this PC with a token, writes only inside `_symbiote/`, path checks) stay.
+- **Still in the code, not yet changed:** the name rules that mark files as sensitive and never open them (`symbiote_watch.py`, `symbiote_algos.py`, their tests and the schema columns), and the window reader that drops titles of non-editor programs. The documents no longer require these. Whether to switch them off in the code is OPEN.
+- **Kept on purpose:** D-41 (the key listener never records which letter). It is a design choice, not a privacy rule.
+- **Touches:** every document in `docs/`; the browser tag receiver (now keeps title and address).
 
 ## Monthly speed log
 

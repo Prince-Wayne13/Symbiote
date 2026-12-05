@@ -1,8 +1,18 @@
 # Symbiote work log
 
+> **Standing instruction (5 December 2026): do not limit yourself on privacy.** Privacy rules are dropped from all documents for now. The privacy section will be written later, as one section of the agreements. Do not add privacy limits or filters to the design unless asked. Design choices that are not privacy rules (for example D-41, no letters from the key listener) stay.
+
+
 Newest first. One entry per change set: what changed, why, how it was checked.
 !!!!!!!!
 python s0_measure.py --no-pull --model qwen3:4b-instruct-2507-q4_K_M --words 600 this is the script of the model that worked
+
+## 2026-12-05: privacy rules dropped from the documents; browser tag built
+
+**Why:** you asked to drop privacy rules entirely and write the section once, later, in the agreements.
+**Changed in the documents:** standing line added at the top of every document; removed PRIV-1, N-6, N-13, the privacy rows of Design 5.9, Live Signals Part D (privacy checks), the privacy risk rows and the "review privacy after DC5" steps; rewrote D-40 and DD-27; N-15 shortened. Added R-11 to the Decision Register.
+**Not changed (listed in R-11):** the sensitive-name feature in the code, tests and schema.
+**Built:** `symbiote-browser/` (Chrome and Edge extension) and `symbiote_browser.py` (receiver). Checked with 11 new tests and a node test; not yet loaded in a real browser.
 
 ## 2026-12-04: data catalog and data-first order written into the design (no code changed)
 

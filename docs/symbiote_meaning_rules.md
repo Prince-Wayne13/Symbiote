@@ -1,5 +1,8 @@
 # Symbiote: signals and what Symbiote should do
 
+> **Standing instruction (5 December 2026): do not limit yourself on privacy.** Privacy rules are dropped from all documents for now. The privacy section will be written later, as one section of the agreements. Do not add privacy limits or filters to the design unless asked. Design choices that are not privacy rules (for example D-41, no letters from the key listener) stay.
+
+
 Every rule is a hypothesis until the user's own self-report taps (focused / tired / stuck) confirm it. Thresholds are untested on the user.
 
 ## New data added (58 signals in live_signals_test.py)

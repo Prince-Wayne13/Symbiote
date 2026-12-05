@@ -1,5 +1,8 @@
 # Symbiote AI: What I want to see now
 
+> **Standing instruction (5 December 2026): do not limit yourself on privacy.** Privacy rules are dropped from all documents for now. The privacy section will be written later, as one section of the agreements. Do not add privacy limits or filters to the design unless asked. Design choices that are not privacy rules (for example D-41, no letters from the key listener) stay.
+
+
 *Written from Prince's point of view. Version 1.1, 2 December 2026. The first visible milestone. It belongs with the Design Document and uses its step names (S1, W1, P0, D0, L1). Part 1 is behaviour, Part 2 is the look and feel of the page, Part 3 is the checklist.*
 
 ## What I want, in plain words

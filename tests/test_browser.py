@@ -22,16 +22,23 @@ def lines(home):
 
 
 # ---- clean(): what may be kept
-def test_clean_keeps_only_allowed_fields():
+def test_clean_keeps_known_fields_and_drops_unknown_ones():
     r = sb.clean({'kind': 'video', 'tag': 'learning', 'playing': True, 'browser': 'edge',
-                  'title': 'My secret page', 'url': 'https://x.test/a?b=1', 'text': 'page words'}, 100.0)
-    assert set(r) == {'t', 'kind', 'tag', 'playing', 'browser'}
+                  'title': 'Lecture 3', 'url': 'https://x.test/a?b=1', 'text': 'page words', 'extra': 1}, 100.0)
+    assert set(r) == {'t', 'kind', 'tag', 'playing', 'browser', 'title', 'url'}
     assert r['t'] == 100.0 and r['playing'] is True and r['browser'] == 'edge'
+    assert r['title'] == 'Lecture 3' and r['url'] == 'https://x.test/a?b=1'
 
 
 def test_clean_rejects_unknown_kind():
     assert sb.clean({'kind': 'banking'}, 1.0) is None
     assert sb.clean('nope', 1.0) is None
+
+
+def test_clean_title_and_url_are_capped_and_cleaned():
+    r = sb.clean({'kind': 'other', 'title': 'a\nb' + 'x' * 500, 'url': 'u' * 5000}, 1.0)
+    assert '\n' not in r['title'] and len(r['title']) == 300 and len(r['url']) == 2000
+    assert 'title' not in sb.clean({'kind': 'other', 'title': ''}, 1.0)
 
 
 def test_clean_domain_only_when_plain_site_name():
@@ -58,8 +65,7 @@ def test_extension_can_get_session_and_post_tab(srv, home):
                  token=body['token'], headers={'Origin': EXT})
     assert st == 200
     rows = lines(home)
-    assert len(rows) == 1 and rows[0]['kind'] == 'pdf' and 'title' not in rows[0]
-    assert 'secret' not in open(sb.log_path(str(home))).read()
+    assert len(rows) == 1 and rows[0]['kind'] == 'pdf' and rows[0]['title'] == 'secret'
 
 
 def test_other_origins_still_refused(srv):

@@ -1,5 +1,8 @@
 # Symbiote: handoff note
 
+> **Standing instruction (5 December 2026): do not limit yourself on privacy.** Privacy rules are dropped from all documents for now. The privacy section will be written later, as one section of the agreements. Do not add privacy limits or filters to the design unless asked. Design choices that are not privacy rules (for example D-41, no letters from the key listener) stay.
+
+
 **Written:** 5 December 2026
 **Use:** Paste this file (and the files listed below) into the next chat so it can carry on from here.
 
@@ -10,6 +13,7 @@
 - Be honest about what is a guess and what was actually checked. No made-up certainty.
 - I want the data to be trustworthy. Meanings must not be lies. Do not generalise.
 - Push back kindly when you disagree, and say what it costs.
+- **Do not limit yourself on privacy.** Privacy rules are dropped for now and will be written later in the agreements (Decision Register R-11).
 
 ## Files to bring
 

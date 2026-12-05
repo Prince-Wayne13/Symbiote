@@ -24,15 +24,15 @@ assert.strictEqual(t('', ''), null);
 assert.strictEqual(t('https://www.youtube.com/watch?v=1', 'x', { audible: true }).playing, true);
 assert.strictEqual(t('https://www.youtube.com/watch?v=1', 'x').playing, false);
 
-// the person's own tags: matched on site name or title, only the tag comes out
+// the person's own tags: matched on site name or title
 RULES = [{ match: 'canvas', tag: 'my course' }, { match: 'invoice', tag: 'invoices' }];
 let r = t('https://canvas.school.edu/c/1', 'Week 3');
 assert.strictEqual(r.tag, 'my course');
 r = t('https://app.example.com/', 'Invoice #4521 - Acme');
 assert.strictEqual(r.tag, 'invoices');
-assert.ok(!JSON.stringify(r).includes('4521') && !JSON.stringify(r).includes('Acme'), 'title text must not leak');
+assert.strictEqual(r.title, 'Invoice #4521 - Acme');
 assert.strictEqual(t('https://example.com/', 'plain').tag, '');
 
 // output has exactly these fields
-assert.deepStrictEqual(Object.keys(r).sort(), ['domain', 'kind', 'playing', 'tag']);
+assert.deepStrictEqual(Object.keys(r).sort(), ['domain', 'kind', 'playing', 'tag', 'title', 'url']);
 console.log('classify: all checks passed');

@@ -11,15 +11,14 @@
   #status { margin-top: 18px; padding: 8px; background: #f2f2f2; border-radius: 6px; }
 </style>
 <h2>Symbiote Browser Tag</h2>
-<p>Sends a small tag (like <b>video</b>, <b>pdf</b>, <b>ai_chat</b>) to Symbiote on this PC. It never sends page text, the tab title or the address, and it does nothing in private windows.</p>
+<p>Sends the kind of page (like <b>video</b>, <b>pdf</b>, <b>ai_chat</b>), the site name, the tab title and the address to Symbiote on this PC. It does nothing in private windows.</p>
 
 <label><input type="checkbox" id="paused"> Pause (send nothing)</label>
-<label><input type="checkbox" id="sendDomain"> Also send the site name (like youtube.com) <span class="small">off by default</span></label>
 
 <label>Symbiote port <span class="small">(default 8765)</span></label>
 <input type="number" id="port">
 
-<label>My own tags <span class="small">one per line: <code>word = my tag</code>. The word is matched against the site name and the tab title on your PC. Only the tag is sent.</span></label>
+<label>My own tags <span class="small">one per line: <code>word = my tag</code>. The word is matched against the site name and the tab title on your PC. </span></label>
 <textarea id="rules" placeholder="canvas = my course&#10;lecture = learning&#10;invoice = invoices"></textarea>
 
 <button id="save">Save</button> <span id="saved" class="small"></span>

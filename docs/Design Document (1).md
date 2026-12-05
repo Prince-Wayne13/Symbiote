@@ -1,5 +1,8 @@
 # Symbiote AI: Design Document
 
+> **Standing instruction (5 December 2026): do not limit yourself on privacy.** Privacy rules are dropped from all documents for now. The privacy section will be written later, as one section of the agreements. Do not add privacy limits or filters to the design unless asked. Design choices that are not privacy rules (for example D-41, no letters from the key listener) stay.
+
+
 *A free, offline AI that lives in your folders, learns how you work in each one, and helps: it reminds you, advises you, and shows its memory honestly.*
 
 - **Document:** Design (scope, requirements, architecture, schema, algorithms, profiles, build plan)
@@ -14,7 +17,7 @@
 | Part | Contents |
 | --- | --- |
 | 1 to 4 | Purpose, scope, requirements, decisions |
-| 5 | Architecture: parts, places, watcher, API, viewer, privacy |
+| 5 | Architecture: parts, places, watcher, API, viewer |
 | 6 and 7 | Schema and settings |
 | 8 and 9 | Every algorithm in depth, and how they work together |
 | 10 | Profiles: Generic (open loops), Downloads, School |
@@ -139,7 +142,7 @@ Priority: **M** must, **S** should, **L** later.
 | SCH-2 | Collected material is told apart from your own notes, with reasons shown, and you can override. | M |
 | SCH-3 | No grade estimate without topic weights and at least two timed attempts with marks. | M |
 
-## 3.5 API, viewer and privacy
+## 3.5 API and viewer
 
 | ID | Requirement | P |
 | --- | --- | --- |
@@ -148,7 +151,6 @@ Priority: **M** must, **S** should, **L** later.
 | VW-1 | The viewer contains no baked-in data, folder paths or thresholds. Everything comes from the API. | M |
 | VW-2 | The viewer switches between places and shows the profile report of the selected place. | M |
 | VW-3 | It shows clear empty, loading and "daemon not running" states. | M |
-| PRIV-1 | Nothing leaves the laptop. Training exports (later) are opt-in per folder and never include photos, finance or ID documents. | M |
 | PRIV-2 | Version 1 writes only inside `_symbiote/` or the central store. | M |
 
 ## 3.6 Non-functional
@@ -235,7 +237,7 @@ Priority: **M** must, **S** should, **L** later.
 | D-11 | Three profiles only, until they work | Avoids a wish list |
 | D-12 | Downloads is the second folder, replacing the "messy downloads or repo" question | Metadata-only and very visible |
 | D-13 | Obsidian plugin moved early | Saves are not use; opens are the real signal |
-| D-14 | Training starts on a free cloud GPU, approved folders only, never photos, finance or ID documents | Privacy and hardware |
+| D-14 | Training starts on a free cloud GPU, approved folders only | Hardware |
 | D-15 | Grade range held | No honest estimate without past papers and marks |
 | D-16 | Corrections are logged with their profile from day one | Training data later |
 | D-17 | Heat and link numbers are the ones the current page already uses; the server computes them and the page only draws | You have seen them work, so nothing changes visibly when the server takes over |
@@ -261,8 +263,8 @@ Priority: **M** must, **S** should, **L** later.
 | D-37 | Add the front-window reading (`window_probe.py`) to the pipeline. It adds "this file was in front of you for N seconds" lines to the same activity record the watcher writes. It reads window titles only for the editors you allow and only keeps file names inside a watched folder; every other title is dropped at once. | You asked for it after the test showed your VS Code file, Chrome, Task Manager and PowerShell correctly. Saves alone cannot show reading, thinking or time in a file. |
 | D-38 | The learning layer (Algos and Me) only reads the activity record and never writes to the watcher or to your folders. The activity record stays the master copy, so everything the layer builds can be rebuilt from it (as D-1 and 6.5 already say). | Matches how the prototypes are built today: both read the record and neither saves a file. |
 | D-39 | Data first. The work from here is: DC1 collect all the data in the catalog (5.15); DC2 connect it to the watcher; DC3 feed it to Algos; DC4 feed it to Me; DC5 check that the results are meaningful. Everything else (reports, model wording, mascot words, search) is built after that and does not come before it. | Your instruction: build the system around all the data that can be had. |
-| D-40 | The privacy check is deferred. While the data is being collected and connected, N-13 and the privacy limits in 5.9 are not applied. They stay written in this document and must be reviewed after DC5, before anyone else uses Symbiote or any data leaves the machine. | Your instruction: check privacy once what you want is built. Recorded so the rule is not lost. |
-| D-41 | Whatever the privacy review decides, the key listener keeps only the kind of key and the time, never which letter. | A design choice, not a privacy rule: letters would capture passwords and add nothing about habits. |
+| D-40 | Privacy rules are dropped from all documents (5 Dec 2026). They will be written later as one section of the agreements. Do not limit the design on privacy grounds. | Your instruction. Replaces the earlier "deferred, review after DC5" decision. |
+| D-41 | The key listener keeps only the kind of key and the time, never which letter. | A design choice, not a privacy rule: letters would capture passwords and add nothing about habits. |
 
 # 5. Architecture
 
@@ -447,16 +449,13 @@ The brain drawing is kept as it is. The surrounding look and feel is specified i
 | Caps: starting notes plus 300 new ones, 7,000 links, 600 light bolts. | Replaced by drawing limits in settings plus clusters (Part 7). |
 | The camera moves only along one line (distance 90 to 700), cannot pan, and a click picks within 18 pixels. | Replaced by the navigation in the companion file, 2.5. |
 
-## 5.9 Privacy and safety boundaries
+## 5.9 Safety boundaries
 
 | Boundary | Rule |
 | --- | --- |
 | Network | The API binds to 127.0.0.1 only; a session token is required; cross-origin requests are rejected. |
 | Writes | Only inside `_symbiote/` or the central store (PRIV-2). |
 | Path safety | Every path in an API call is resolved and must sit inside a registered place. |
-| Sensitive names | Files matching sensitive patterns (ID, passport, licence, receipt, invoice, statement, bank, tax, and similar, a setting) are marked `sensitive`. They are never opened or read, never put in a model prompt (the model gets only counts), never in logs shared outward, never in any export. |
-| Training exports | Off by default, per folder, and never for photos, finance or ID documents (D-14). |
-| Model prompts | Built only from data the profile marks as shareable. |
 
 ## 5.10 Failure handling
 
@@ -562,7 +561,6 @@ Algos reads these event types from the record as built: `create`, `modify`, `ope
 
 - **Two versions of heat and links.** The watcher already computes heat and links (8.2, 8.3, D-17). Algos rebuilds heat and links from the record in its own way. Until one is named the master there are two versions of the same idea. D-17 says the server's numbers are the ones the page draws; Algos' numbers are used only by Algos and Me.
 - **numpy.** D-24 and open item 7 treat numpy as optional with a pure-Python fallback. Algos and Me need numpy and have no fallback.
-- **Privacy rules (deferred by D-40).** N-13 allows only derived numbers and short chunks, never keystrokes, screenshots or audio. The check is postponed until after DC5. The window reading as built stays inside that rule if it keeps what the probe promises: window titles are read only for editors you allow, a title from any other program is dropped at once and only the seconds elsewhere are counted, a file name is kept only if it matches a file inside a watched folder, idle time comes from the system's last-input timer (no key contents), and the "unsaved" dot comes from the title. It must be switchable in settings (setting name to be chosen in FW1).
 - **What the window cannot see.** Scrolling in a PDF or in any app leaves no trace in the title. Only the open file's name and the time it is in front can be known.
 
 ### What this is for
@@ -1295,7 +1293,7 @@ A profile is a folder of code and settings inside Symbiote that gives meaning to
 | Entry point | Job |
 | --- | --- |
 | `detect(folder)` | Score 0 to 1 how well this folder fits, with reasons |
-| `readers()` | Which readers may run (this is also the privacy gate) |
+| `readers()` | Which readers may run |
 | `extract(node)` | Entities and facts, each with a source line |
 | `analyze()` | The profile's algorithms; writes a report |
 | `advise()` | Suggestions, each with sources; "not enough evidence" when data is missing |
@@ -1499,7 +1497,7 @@ This follows the advice you pasted, with **one change**: the watcher, API and vi
 | 4e | **DC2** Connect the data to the watcher | Add the working signals to the activity record (the window reading, as `front` lines, is the first); an off switch per group in settings | The record holds the new data lines alongside the file lines | 4d |
 | 4f | **DC3** Feed Algos | Add the new columns to the table in Algos and run it on your real record. Includes the first real run of the habit facts (the old LP1) | A weekly facts list built from all the data, checked by hand against a real week | 4e |
 | 4g | **DC4** Feed Me | Add the new columns to Me's fingerprint and run it on your real record | Habit groups, unusual days and routines that use the new data | 4f |
-| 4h | **DC5** Meaningful results | Read what Algos and Me produce for your real week and list what is wrong or useless; fix the data or columns first. Then review privacy (D-40) | A short list of results you trust, and a list of what to fix | 4g |
+| 4h | **DC5** Meaningful results | Read what Algos and Me produce for your real week and list what is wrong or useless; fix the data or columns first. | A short list of results you trust, and a list of what to fix | 4g |
 | 5 | **D0** Downloads v0 | The analyzers in 8.11, report, API route | Open Downloads and see the report | 4 |
 | 6 | **L1** Open loops | Rules in 8.7, `symbiote today`, loops panel | Your 3 overdue tasks and the question, each once | 4 |
 | 7 | **PL** Obsidian plugin | Sends `open` events | Opening a note raises its heat | 3 |
@@ -1602,7 +1600,6 @@ The order MC1, then PB1, then MC2 follows your last message (see the mascot firs
 | Weak retrieval on spreadsheets | Rows written with their headers, keyword fusion, and figures computed by code |
 | PDF extraction is slow in pure Python | Queue it, cap pages, run in the background |
 | A wrong chunk gives a wrong answer | Every answer lists its sources; a correction weakens the wrong path |
-| Reading Downloads exposes private files | Off by default, per folder, sensitive names blocked |
 | Activity is mistaken for learning | The rating is the outcome signal; insights say what they measure and need minimum history |
 | The mascot says "studying" when you are not (a file left open) | It says what it saw, counts only minutes with real events, and never claims you understood anything |
 | The mascot is hidden by fullscreen video or games | Test on the Dell and record the result; a setting to hide it; no fix is promised |

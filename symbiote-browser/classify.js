@@ -1,5 +1,5 @@
 // Turns "what tab is in front" into a small tag. Pure function: no network, no storage, easy to test.
-// The title and address are read here, in memory, and are NOT part of the output.
+// Output: kind, your own tag, site name, title, address, and whether the tab is making sound.
 (function (root) {
   const SETS = {
     video:  ['youtube.com', 'youtu.be', 'vimeo.com', 'netflix.com', 'twitch.tv', 'dailymotion.com', 'primevideo.com', 'disneyplus.com'],
@@ -39,7 +39,7 @@
       // google.com/search is search; other google.com pages are not
       if (kind === 'search' && !/^\/(search|webhp|$)/.test(path)) kind = 'other';
     }
-    return { kind: kind, tag: tag, domain: host, playing: !!(tab && tab.audible) };
+    return { kind: kind, tag: tag, domain: host, title: (tab && tab.title) || '', url: url, playing: !!(tab && tab.audible) };
   }
 
   const api = { classify: classify };

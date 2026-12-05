@@ -1,5 +1,8 @@
 # Symbiote: Emergent Pipeline (v0.3, 2026-12-04)
 
+> **Standing instruction (5 December 2026): do not limit yourself on privacy.** Privacy rules are dropped from all documents for now. The privacy section will be written later, as one section of the agreements. Do not add privacy limits or filters to the design unless asked. Design choices that are not privacy rules (for example D-41, no letters from the key listener) stay.
+
+
 **What this is:** the order of work after S0, split into two tracks that run at the same time. Track A is code (no model needed). Track B is the model (you, in parallel). They meet at marked join points.
 
 **Why "emergent":** the first plan was built around asking questions. Your real aim is different: Symbiote learns your study and work habits and shows them back to you. So the pipeline grows from the data Symbiote already collects, not from a chat window.
@@ -38,7 +41,7 @@ The model does not judge you, diagnose anything, or give health, finance or care
 | DC2 | **Connect the data to the watcher.** Working signals are written to the activity record (the window reading, as `front` lines, first). An off switch per group. | The record holds the new data lines beside the file lines. | DC1 |
 | DC3 | **Feed Algos.** New columns in the table; first real run of the habit facts (the old LP1). | A weekly facts list from all the data, checked by hand against a real week. | DC2 |
 | DC4 | **Feed Me.** New columns in the fingerprint. | Habit groups, unusual days and routines that use the new data. | DC3 |
-| DC5 | **Meaningful results.** Read the output for your real week, list what is wrong or useless, fix the data first. Then review privacy (D-40). | A short list of results you trust, and a list of what to fix. | DC4 |
+| DC5 | **Meaningful results.** Read the output for your real week, list what is wrong or useless, fix the data first. | A short list of results you trust, and a list of what to fix. | DC4 |
 | A4 | **S2b: embeddings and hybrid search.** | A changed slide re-embeds one chunk. | A1, model B2 |
 | A5 | **W1: weekly reflection job.** Builds the facts block, asks the model to word it, runs the check, saves the note. | A note appears; a made-up number is blocked. | A3, join J2 |
 | A6 | **W2: lazy summaries.** Only for files that are hot, often opened together, or clicked. | Unopened files get an outline, not a summary. | A1, join J3 |
@@ -207,11 +210,9 @@ The 30-second target (N-3) was written for a chat answer. Proposed replacement:
 | Chat window answer | Your choice, in settings (1 to 3 minutes suggested for this laptop) |
 | Keyword search and facts | Instant (no model) |
 
-## Safety rules that carry over
+## Safety rules that carry over (not privacy)
 
-- Sensitive-named files are never opened, never sent to the model, never exported.
-- The model only gets data the profile marks as shareable.
-- Everything stays on your machine (`~/.symbiote`). Nothing is changed, moved or deleted inside your folders.
+- Nothing is changed, moved or deleted inside your folders.
 - Health, finance and career: the model never gives verdicts. It words your own facts, or summarises material you saved, and shows the source.
 
 ## Decisions for you

@@ -1,5 +1,8 @@
 # Symbiote AI: Requirements, Architecture, Schema and Build Plan
 
+> **Standing instruction (5 December 2026): do not limit yourself on privacy.** Privacy rules are dropped from all documents for now. The privacy section will be written later, as one section of the agreements. Do not add privacy limits or filters to the design unless asked. Design choices that are not privacy rules (for example D-41, no letters from the key listener) stay.
+
+
 *A free, offline AI you drop into any folder. It learns the place, shows its memory as a living 3D brain, and answers questions from that memory.*
 
 - **Project name:** Symbiote AI
@@ -163,16 +166,14 @@ Priority: must (version 1), should (version 1 if time allows), later.
 | N-3 | Target answer time under 30 seconds with the 4B model (default). Step S0 measures this. The 8B model is tested later as an upgrade. |
 | N-4 | A first scan of a vault of about 400 notes finishes in under 30 minutes and can be stopped and resumed. |
 | N-5 | All stored formats are plain: SQLite and JSON lines, so another language can read them. |
-| N-6 | Nothing leaves the laptop. Training data goes out only for folders you approve. |
 | N-7 | Every rate and threshold is a setting in `config.json`, never hard-coded. |
 | N-8 | The update rules have automated tests. |
 | N-9 | One change at a time, checked on a fixed test set the model never trains on. |
 | N-10 | Switching the embedding model rebuilds all vectors. The model name is stored so this is detected. |
 | N-11 | Sources appear in under 1 second of a question, and the full answer in under 30 seconds (S0 measures both). |
 | N-12 | Indexing never slows the person's work: it runs only when idle and at below-normal priority. |
-| N-13 | Only derived numbers and short chunks are stored. Never keystrokes, screenshots or audio. |
 | N-14 | The mascot and the profile brain never slow the person's work: idle-only background jobs, short bursts, a low animation rate, measured in MC1. |
-| N-15 | The learning layer and the front-window reading follow N-13: derived numbers only, never keystrokes, screenshots or audio. Window titles of programs that are not allowed editors are never stored. |
+| N-15 | The learning layer and the front-window reading use the data collected under the data catalog. |
 
 ## 6. User journeys
 
@@ -710,7 +711,7 @@ Each step says what we do, why it comes now, what you will see working after it,
 
 ### DC5: Meaningful results
 
-- **What we do:** Read what Algos and Me produce for your real week. List what is wrong or useless. Fix the data or the columns first. Then review privacy (DD-27).
+- **What we do:** Read what Algos and Me produce for your real week. List what is wrong or useless. Fix the data or the columns first.
 - **After this step:** A short list of results you trust, and a list of what to fix. The rest of the plan is built from here.
 
 ### S3: Graph and spreading activation
@@ -818,7 +819,7 @@ The test set has right answers, so the model cannot learn only to please you.
 | DD-24 | Greetings and nudges are templates; "you are studying X" comes from recorded activity, not file contents; original character only | Instant, honest, no copying |
 | DD-25 | Add the front-window reading to the pipeline as `front` lines in the same activity record | Saves cannot show reading, thinking or time in a file; the test on your PC read your VS Code file and other apps correctly |
 | DD-26 | The learning layer only reads the activity record; where its multidimensional table is saved (inside `memory.db` or its own file) is not decided | Matches how the prototypes are built; the table is rebuilt from the record on every run today |
-| DD-27 | The privacy check is postponed until after DC5. N-13 stays written and is reviewed then, before anyone else uses Symbiote or any data leaves the machine | You asked to build what you want first and check privacy after |
+| DD-27 | Privacy rules are dropped from all documents. They will be written later as one section of the agreements | Your instruction, 5 Dec 2026 |
 | DD-28 | Data first: DC1 collect, DC2 connect to the watcher, DC3 feed Algos, DC4 feed Me, DC5 check the results. Everything else waits | Your focus is the data |
 | DD-29 | The key listener keeps only the kind of key and the time, never which letter | A design choice: letters would capture passwords and add nothing about habits |
 
@@ -829,7 +830,6 @@ The test set has right answers, so the model cannot learn only to please you.
 | Small-model summaries can be wrong | Corrections, re-reads, and the fixed test set |
 | Update rules drift over time | Tests, a reset button, snapshots in `versions/` |
 | Answers are too slow on this laptop | Measure in S0 with the 4B model. If it is still too slow, shorten the prompts (code already does the numbers) before changing model. |
-| Private data in logs | Filter before anything leaves the laptop |
 | Doing too much at once | Finish S1 to S6 before any training or extra windows |
 | Spreadsheets retrieve badly | Rows written with their headers, keyword fusion, figures computed by code |
 | Activity is mistaken for learning | The rating is the outcome signal; insights say what they measure |

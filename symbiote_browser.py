@@ -1,8 +1,8 @@
 """Receives the browser tag from the Symbiote Browser Tag extension and saves it.
 
 What is kept: time (from this PC, not from the browser), kind, your own tag, playing yes/no, browser name,
-and the site name only if you switched that on in the extension.
-What is never kept, even if something sends it: tab title, address, page text. Everything else is dropped here.
+site name, tab title and address (decision R-11: no privacy limits). Unknown fields are still dropped, so the
+file stays a known shape.
 """
 import os, re, json, threading
 
@@ -27,6 +27,10 @@ def clean(body, now):
     d = body.get('domain')
     if isinstance(d, str) and re.fullmatch(r'[a-z0-9.-]{1,80}', d):
         rec['domain'] = d
+    for k, cap in (('title', 300), ('url', 2000)):
+        v = body.get(k)
+        if isinstance(v, str) and v:
+            rec[k] = re.sub(r'[\x00-\x1f\x7f]', '', v)[:cap]
     return rec
 
 

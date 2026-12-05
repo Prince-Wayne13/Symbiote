@@ -1,6 +1,6 @@
 importScripts('classify.js');
 
-const DEFAULTS = { port: 8765, sendDomain: false, paused: false, rules: [] };
+const DEFAULTS = { port: 8765, paused: false, rules: [] };
 let token = null;
 
 async function settings() {
@@ -48,8 +48,7 @@ async function report() {
   if (!tab || tab.incognito) return;
   const c = SymbioteClassify.classify(tab, s.rules);
   if (!c) return;
-  const rec = { kind: c.kind, tag: c.tag, playing: c.playing, browser: browserName() };
-  if (s.sendDomain) rec.domain = c.domain;
+  const rec = { kind: c.kind, tag: c.tag, playing: c.playing, browser: browserName(), domain: c.domain, title: c.title, url: c.url };
   await send(rec, s);
 }
 
