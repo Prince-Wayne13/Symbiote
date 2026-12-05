@@ -115,6 +115,8 @@ Remember these before building R-5.
 - **If you ignore it:** The bubble goes away after about a minute and is saved as "no answer". The next ask comes at a different kind of moment, the next program switch with no typing or scrolling, not the same moment again. After several ignores in a row, it asks less often.
 - **Numbers are guesses:** How long a pause counts, how long to wait, how many ignores. Tune them on real days.
 - **Recheck:** After the first real day of answers, count how many were ignored and at what moments.
+- **Full-screen (OPEN, 5 Dec 2026):** You said full-screen does not mean anything. The `fullscreen_media` rule (30+ s full-screen = video, game or presentation, no nudges, not idle) should be dropped or weakened. Not yet changed in the rules file.
+- **Possible clash:** `symbiote_meaning_rules.md` says nudges are held during deep focus (deep_focus), Focus Assist (focus_assist) and full-screen media (fullscreen_media). Those rules are about nudges. The check-in question is not a nudge, so it is allowed through. Say so in that file so the two documents do not read as contradicting each other.
 
 ## Monthly speed log
 
