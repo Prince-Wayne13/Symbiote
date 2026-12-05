@@ -23,7 +23,7 @@
   // "rules" is the person's own list: [{match: 'canvas', tag: 'my course'}]. A match on the site name or on a word in the title gives the tag.
   function classify(tab, rules) {
     const url = (tab && tab.url) || '';
-    if (!/^https?:/i.test(url)) return null;                 // chrome:// pages, new tab, files: say nothing
+    if (!/^(https?|file):/i.test(url)) return null;          // chrome:// pages and the new-tab page say nothing
     const host = hostOf(url), path = pathOf(url), title = ((tab && tab.title) || '').toLowerCase();
     let tag = '';
     for (const r of (rules || [])) {
@@ -31,7 +31,7 @@
       if (m && (host.includes(m) || title.includes(m))) { tag = String(r.tag || '').trim(); break; }
     }
     let kind = 'other';
-    if (path.endsWith('.pdf')) kind = 'pdf';
+    if (path.endsWith('.pdf') || /\/pdf\//.test(path) || title.endsWith('.pdf')) kind = 'pdf';
     else {
       for (const k of ORDER) {
         if (SETS[k].some(s => hostMatches(host, s))) { kind = k; break; }

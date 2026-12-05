@@ -1,8 +1,8 @@
 """Receives the browser tag from the Symbiote Browser Tag extension and saves it.
 
 What is kept: time (from this PC, not from the browser), kind, your own tag, playing yes/no, browser name,
-site name, tab title and address (decision R-11: no privacy limits). Unknown fields are still dropped, so the
-file stays a known shape.
+site name, tab title and address (decision R-11: no privacy limits), and whether the browser is in split view
+with the other pages on screen. Unknown fields are still dropped, so the file stays a known shape.
 """
 import os, re, json, threading
 
@@ -18,21 +18,37 @@ def allowed_origin(origin):
     return origin == 'chrome-extension://' + EXTENSION_ID
 
 
-def clean(body, now):
-    """Keep only the allowed fields. Returns None when the kind is not one we know."""
+def _pane(body):
+    """One page: kind, your tag, sound, site name, title, address. None if the kind is not one we know."""
     if not isinstance(body, dict) or body.get('kind') not in KINDS:
         return None
     tag = body.get('tag', '')
     tag = re.sub(r'[\x00-\x1f\x7f]', '', tag).strip()[:40] if isinstance(tag, str) else ''
-    rec = {'t': round(now, 3), 'kind': body['kind'], 'tag': tag, 'playing': body.get('playing') is True,
-           'browser': body.get('browser') if body.get('browser') in BROWSERS else 'other'}
+    p = {'kind': body['kind'], 'tag': tag, 'playing': body.get('playing') is True}
     d = body.get('domain')
     if isinstance(d, str) and re.fullmatch(r'[a-z0-9.-]{1,80}', d):
-        rec['domain'] = d
+        p['domain'] = d
     for k, cap in (('title', 300), ('url', 2000)):
         v = body.get(k)
         if isinstance(v, str) and v:
-            rec[k] = re.sub(r'[\x00-\x1f\x7f]', '', v)[:cap]
+            p[k] = re.sub(r'[\x00-\x1f\x7f]', '', v)[:cap]
+    return p
+
+
+def clean(body, now):
+    """The page in front, plus (when the browser is in split view) the other pages on screen. Unknown fields are dropped."""
+    p = _pane(body)
+    if p is None:
+        return None
+    rec = {'t': round(now, 3), 'kind': p['kind'], 'tag': p['tag'], 'playing': p['playing'],
+           'browser': body.get('browser') if body.get('browser') in BROWSERS else 'other'}
+    for k in ('domain', 'title', 'url'):
+        if k in p:
+            rec[k] = p[k]
+    rec['split'] = body.get('split') is True
+    others = [q for q in (_pane(o) for o in (body.get('others') or [])[:3]) if q]
+    if others:
+        rec['others'] = others
     return rec
 
 

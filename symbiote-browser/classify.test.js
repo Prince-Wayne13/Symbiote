@@ -8,6 +8,13 @@ assert.strictEqual(t('https://www.youtube.com/watch?v=1', 'Lecture 3').kind, 'vi
 assert.strictEqual(t('https://gemini.google.com/app', 'Gemini').kind, 'ai_chat');
 assert.strictEqual(t('https://example.edu/notes/week1.pdf?x=1', 'week1.pdf').kind, 'pdf');
 assert.strictEqual(t('https://mail.google.com/mail/u/0/', 'Inbox').kind, 'mail');
+// pdfs: web, local file, and addresses with /pdf/ in them or a title ending .pdf
+assert.strictEqual(t('file:///C:/Users/me/Study/week1.pdf', 'week1.pdf').kind, 'pdf');
+assert.strictEqual(t('file:///C:/Users/me/Study/week%201.PDF', 'week 1.PDF').kind, 'pdf');
+assert.strictEqual(t('https://arxiv.org/pdf/2401.00001', 'Some paper').kind, 'pdf');
+assert.strictEqual(t('https://files.example.com/download?id=7', 'report.pdf').kind, 'pdf');
+assert.strictEqual(t('file:///C:/Users/me/notes.txt', 'notes.txt').kind, 'other');
+assert.strictEqual(t('file:///C:/x/a.pdf', 'a.pdf').domain, '');
 assert.strictEqual(t('https://github.com/a/b', 'repo').kind, 'code');
 assert.strictEqual(t('https://www.google.com/search?q=x', 'x - Google Search').kind, 'search');
 assert.strictEqual(t('https://www.google.com/maps', 'Maps').kind, 'other');

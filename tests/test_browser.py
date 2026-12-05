@@ -26,7 +26,7 @@ def lines(home):
 def test_clean_keeps_known_fields_and_drops_unknown_ones():
     r = sb.clean({'kind': 'video', 'tag': 'learning', 'playing': True, 'browser': 'edge',
                   'title': 'Lecture 3', 'url': 'https://x.test/a?b=1', 'text': 'page words', 'extra': 1}, 100.0)
-    assert set(r) == {'t', 'kind', 'tag', 'playing', 'browser', 'title', 'url'}
+    assert set(r) == {'t', 'kind', 'tag', 'playing', 'browser', 'title', 'url', 'split'} and r['split'] is False
     assert r['t'] == 100.0 and r['playing'] is True and r['browser'] == 'edge'
     assert r['title'] == 'Lecture 3' and r['url'] == 'https://x.test/a?b=1'
 
@@ -112,3 +112,17 @@ def test_preflight_only_for_our_extension(srv):
 def test_default_folder_is_the_one_symbiote_watch_lives_in():
     assert os.path.dirname(sb.log_path()) == os.path.dirname(os.path.abspath(sw.__file__))
     assert os.path.basename(sb.log_path()) == 'browser_tabs.jsonl'
+
+
+def test_split_view_keeps_the_other_pages_too():
+    r = sb.clean({'kind': 'pdf', 'title': 'notes.pdf', 'url': 'file:///C:/s/notes.pdf', 'split': True,
+                  'others': [{'kind': 'ai_chat', 'domain': 'gemini.google.com', 'title': 'Gemini', 'extra': 1},
+                             {'kind': 'bogus'}, 'junk']}, 5.0)
+    assert r['split'] is True and len(r['others']) == 1
+    assert r['others'][0]['kind'] == 'ai_chat' and r['others'][0]['domain'] == 'gemini.google.com'
+    assert 'extra' not in r['others'][0]
+
+
+def test_split_must_be_true_and_others_are_capped():
+    r = sb.clean({'kind': 'other', 'split': 'yes', 'others': [{'kind': 'other'}] * 9}, 1.0)
+    assert r['split'] is False and len(r['others']) == 3

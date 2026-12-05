@@ -17,7 +17,7 @@ async function getToken(base) {
   token = (await r.json()).token;
 }
 
-async function send(rec, s) {
+async function send(rec, s, splitKnown) {
   const base = 'http://127.0.0.1:' + s.port;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
@@ -28,7 +28,7 @@ async function send(rec, s) {
         body: JSON.stringify(rec)
       });
       if (r.status === 401) { token = null; continue; }
-      await note(r.ok ? 'ok: sent ' + rec.kind + (rec.tag ? ' / ' + rec.tag : '') : 'watcher said ' + r.status);
+      await note(r.ok ? 'ok: sent ' + rec.kind + (rec.tag ? ' / ' + rec.tag : '') + (rec.split ? ' + split view (' + (rec.others || []).length + ' other)' : '') + (splitKnown ? '' : ' [this Chrome does not report split view]') : 'watcher said ' + r.status);
       return;
     } catch (e) {
       token = null;
@@ -38,18 +38,40 @@ async function send(rec, s) {
   }
 }
 
+let lastSig = '', lastSigAt = 0;
+
 async function report() {
   const s = await settings();
   if (s.paused) return;
   const win = await chrome.windows.getLastFocused();
   if (!win || !win.focused || win.incognito) return;        // browser not in front: say nothing
-  const tabs = await chrome.tabs.query({ active: true, windowId: win.id });
-  const tab = tabs[0];
-  if (!tab || tab.incognito) return;
-  const c = SymbioteClassify.classify(tab, s.rules);
+  const tabs = await chrome.tabs.query({ windowId: win.id });
+  const active = tabs.find(t => t.active);
+  if (!active || active.incognito) return;
+  const c = SymbioteClassify.classify(active, s.rules);
   if (!c) return;
-  const rec = { kind: c.kind, tag: c.tag, playing: c.playing, browser: browserName(), domain: c.domain, title: c.title, url: c.url };
-  await send(rec, s);
+
+  // Split view (Chrome 155 and newer tells extensions which tabs share a split view; older versions do not).
+  const splitKnown = active.splitViewId !== undefined;
+  const inSplit = splitKnown && active.splitViewId !== -1;
+  const others = [];
+  if (inSplit) {
+    for (const t of tabs) {
+      if (t.id !== active.id && t.splitViewId === active.splitViewId && !t.incognito) {
+        const o = SymbioteClassify.classify(t, s.rules);
+        if (o) others.push(o);
+      }
+    }
+  }
+  const pane = p => ({ kind: p.kind, tag: p.tag, playing: p.playing, domain: p.domain, title: p.title, url: p.url });
+  const rec = Object.assign(pane(c), { browser: browserName(), split: inSplit });
+  if (others.length) rec.others = others.map(pane);
+
+  const sig = JSON.stringify([rec.kind, rec.url, rec.title, rec.playing, rec.split, (rec.others || []).map(o => o.url)]);
+  const now = Date.now();
+  if (sig === lastSig && now - lastSigAt < 2000) return;    // the browser often fires two events for one change
+  lastSig = sig; lastSigAt = now;
+  await send(rec, s, splitKnown);
 }
 
 chrome.tabs.onActivated.addListener(report);
