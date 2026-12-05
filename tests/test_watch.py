@@ -172,6 +172,7 @@ def test_forget_removes_activity_only(home):
     root, pl = mk(home)
     a = 'Start here.md'
     pl.append([{'type': 'modify', 'path': a, 'k': 'f', 'size': 5, 'mt': time.time(), 'bn': 1}])
+    sw.Clock.offset += 20                       # a real open comes later than the save, not as its echo
     pl.append([{'type': 'open', 'path': a}] * 1)
     h_edit_open = pl.mem.nodes[a]['h']
     pl.forget()

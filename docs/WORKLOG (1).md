@@ -4,6 +4,20 @@ Newest first. One entry per change set: what changed, why, how it was checked.
 !!!!!!!!
 python s0_measure.py --no-pull --model qwen3:4b-instruct-2507-q4_K_M --words 600 this is the script of the model that worked
 
+## 2026-12-05: one heat and one link rule (watcher is the master); content search
+
+**Why:** the watcher and Algos each computed heat and links from the same record, with separate copies of the numbers (open 0.6, edit 1.0, search 0.5/0.3/0.2, decay 14 days). Link strengths already differed (Algos added 0.3 or 0.4 each time; the watcher starts at 0.25 or 0.3 and then adds 0.1). Algos also dropped an "open" within 8 s of a save; the watcher did not, so the page and Algos could disagree. Decision D-42: the watcher's `Mem` is the master.
+
+**Changed** (`symbiote_watch.py`, `symbiote_algos.py`, `tests/test_algos_master.py`, `tests/test_watch.py`)
+- `TensorMemory` now replays every event through the watcher's own `Mem` and only copies out heat (`heat_now`) and link strength (`edge_w`). Its own formulas and numbers are gone. It keeps its extra axes: counts, hour of day, weekday, open transitions, behaviour vectors.
+- The save-echo rule moved into the watcher: an open within `save_echo_seconds` (8) of a save of the same file is not counted, on the page and in Algos. An open you do yourself (the Open or Count as opened buttons) carries `x: 1` and is never dropped.
+- Algos now follows renames and malformed events, and imports `symbiote_watch` at the top.
+- Search: names, folders and inside notes (.md, .txt, .docx), recent edits first, with an Open file button.
+
+**Checked:** 75 tests pass (4 new parity tests: Algos heat and links equal the watcher's on the same events, a changed setting is followed, the save echo is dropped, rename and delete stay in step; 1 for explicit opens; 6 for search). Algos' command line ran on made-up events.
+
+**Not checked:** Algos and Me on your real `events.jsonl`. Numbers from Algos will differ a little from before (links especially); there is no earlier saved output to compare.
+
 ## 2026-12-04: data catalog and data-first order written into the design (no code changed)
 
 **Why:** your focus is the data. You asked for the full list of signals that can be collected (mouse, scrolling, screen, content, keys, windows, idle, time, session, files, learning results, device) to be written into the design, and for the work to follow the data: collect it, connect it to the watcher, then Algos, then Me, then check the results.

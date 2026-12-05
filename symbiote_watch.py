@@ -56,6 +56,7 @@ DEFAULTS = {
     # loops (8.7)
     'use_notifications': True, 'reconcile_seconds': 600, 'notify_selftest_seconds': 6,
     'watch_opens': True, 'opens_poll_seconds': 2, 'opens_min_gap_seconds': 20,
+    'save_echo_seconds': 8,   # an 'open' this soon after a save of the same file is the save echoed by Windows, not a new open
     'loop_markers': ['TODO', 'FIXME', 'XXX', 'ask', 'to check', 'check', '???'], 'loops_shown': 20,
     # downloads (8.11)
     'stale_days': 90, 'big_file_mb': 500, 'partial_old_hours': 24, 'installer_old_days': 30,
@@ -462,12 +463,14 @@ class Mem:
                     n['c'] = None
                 elif kind == 'f':
                     n['c'] = t
+                    n['le'] = t
                     n['idx'] = False
                     bump(n, cfg['heat_create_factor'] * bw, t, cfg)
             else:
                 n['size'], n['mt'] = ev.get('size', n['size']), ev.get('mt', n['mt'])
                 if kind == 'f' and not ev.get('base'):
                     n['ed'] += 1
+                    n['le'] = t
                     bump(n, bw, t, cfg)
         elif ty == 'delete':
             if n is not None:
@@ -505,6 +508,8 @@ class Mem:
                         self.edges[k] = {'w': cfg['co_change_weight'], 't': t, 'on': True}
                         made += 1
         elif ty == 'open':
+            if n is not None and not ev.get('x') and 0 <= t - n.get('le', -1e18) <= cfg['save_echo_seconds']:
+                return          # the save, echoed back as an open: not a new open (the one rule for the page and for Algos)
             if n is not None:
                 n['op'] += 1
                 bump(n, cfg['heat_open'], t, cfg, act=True)
@@ -1245,7 +1250,7 @@ class Place:
         if os.path.commonpath([root, full]) != root or not os.path.isfile(full):
             return None
         launch_path(full)
-        self.record_open(rel, 'opened from search')
+        self.record_open(rel, 'opened from search', explicit=True)
         return {'ok': True, 'id': node_id}
 
     def open_node(self, node_id):
@@ -1254,18 +1259,18 @@ class Place:
             if rel is None or self.mem.nodes[rel]['s'] or self.mem.nodes[rel]['k'] != 'f':
                 return None
             before = score_of(heat_now(self.mem.nodes[rel], Clock.now(), CFG()), CFG())
-            self.append([{'type': 'open', 'path': rel}])
+            self.append([{'type': 'open', 'path': rel, 'x': 1}])      # x: you did it yourself, so never a save echo
             self.snapshot()
             self.after_user_event(rel, before)
             return {'ok': True, 'id': node_id}
 
-    def record_open(self, rel, source):
+    def record_open(self, rel, source, explicit=False):
         with self.lock:
             n = self.mem.nodes.get(rel)
             if n is None or n['s'] or n['k'] != 'f':
                 return False  # unknown, a folder, or a sensitive-looking name: never recorded
             before = score_of(heat_now(n, Clock.now(), CFG()), CFG())
-            self.append([{'type': 'open', 'path': rel}])
+            self.append([{'type': 'open', 'path': rel, **({'x': 1} if explicit else {})}])
             self.snapshot()
             self.after_user_event(rel, before, source)
             return True

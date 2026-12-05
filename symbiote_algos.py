@@ -16,6 +16,7 @@ No dependency except numpy.
 """
 import math, json, datetime
 import numpy as np
+import symbiote_watch as W
 
 DAY = 86400.0
 # feature columns of the memory matrix (order is the contract)
@@ -32,17 +33,19 @@ class TensorMemory:
        T   [N, N]      open-transition counts (row = from, col = to) for next-file prediction
     """
 
-    def __init__(self, tau_days=14.0, link_tau_days=30.0):
-        self.tau, self.link_tau = tau_days, link_tau_days
+    def __init__(self, cfg=None):
+        # The watcher's Mem is the MASTER for heat and links (D-17, D-42). This class replays the same events
+        # through it and only COPIES heat and link strength out. It keeps its own extra axes: counts, hour of
+        # day, weekday and open transitions. So there is one heat formula and one link rule, never two.
+        self.cfg = cfg or W.CFG()
+        self.master = W.Mem()
         self.idx, self.paths = {}, []
         self._cap = 64
         self._alloc(self._cap)
         self.now = 0.0
         self.last_open = None
         self.events = []          # (t, path_idx, kind) for habit facts, kept compact
-        self.last_edit_t = {}     # path -> time of last modify (to spot a save echoed as an 'open')
-        self.save_echo_s = 8.0    # an 'open' this soon after a save of the same file is the save, not a new open
-        self.echoes_dropped = 0
+        self.echoes_dropped = 0   # opens the master refused because they were a save echoed back
 
     # growth ---------------------------------------------------
     def _alloc(self, n):
@@ -75,21 +78,26 @@ class TensorMemory:
         return i
 
     # one event -------------------------------------------------
-    def apply(self, ev, open_heat=0.6, edit_heat=1.0, search_heat=(0.5, 0.3, 0.2), search_other=0.05):
+    def apply(self, ev):
         ty, t = ev.get('type'), float(ev.get('t', 0) or 0)
+        if ty is None:
+            return
         self.now = max(self.now, t)
-        p = ev.get('path')
-        if ty == 'open' and p is not None and 0 <= t - self.last_edit_t.get(p, -1e18) <= self.save_echo_s:
+        p, M = ev.get('path'), self.master
+        if ty == 'open' and p is not None and p not in M.nodes:      # opened a file the record never created: give it a node
+            M.apply({'type': 'create', 'path': p, 'k': 'f', 'size': ev.get('size', 0), 't': t, 'mt': t, 'base': True}, self.cfg)
+        op_before = M.nodes[p]['op'] if ty == 'open' and p in M.nodes else None
+        try:
+            M.apply(ev, self.cfg)             # heat and links are decided here, by the watcher's own rules
+        except KeyError:
+            return                            # a malformed event: skip it, as the watcher would
+        if ty == 'open' and p in M.nodes and M.nodes[p]['op'] == op_before:
             self.echoes_dropped += 1
             return
-        if ty in ('create', 'modify') and p is not None:
-            self.last_edit_t[p] = t
         if ty in ('create', 'modify', 'open') and p is not None:
             i = self.row(p, t, ev.get('size', 0))
-            self._decay_row(i, t)
             kind = 'open' if ty == 'open' else 'edit'
             self.X[i, FEATS.index('opens' if kind == 'open' else 'edits')] += 1
-            self.X[i, 0] += open_heat if kind == 'open' else edit_heat * min(1.2, 2 / max(1, ev.get('bn', 1)) ** 0.9)
             dt = datetime.datetime.fromtimestamp(t)
             self.TOD[i, dt.hour] += 1
             self.DOW[i, dt.weekday()] += 1
@@ -98,56 +106,40 @@ class TensorMemory:
             if kind == 'open':
                 if self.last_open is not None and self.last_open != i:
                     self.T[self.last_open, i] += 1
-                    self._link(self.last_open, i, 0.3, t)
                 self.last_open = i
-        elif ty == 'co':
-            ids = [self.row(q, t) for q in ev.get('paths', []) if q in self.idx]
-            for a in range(len(ids)):
-                for b in range(a + 1, len(ids)):
-                    self._link(ids[a], ids[b], 0.4, t)
         elif ty == 'search':
-            for k, q in enumerate(ev.get('results', [])):
+            for q in ev.get('results', []):
                 if q in self.idx:
-                    i = self.idx[q]
-                    self._decay_row(i, t)
-                    self.X[i, FEATS.index('searches')] += 1
-                    self.X[i, 0] += search_heat[k] if k < len(search_heat) else search_other
+                    self.X[self.idx[q], FEATS.index('searches')] += 1
+        elif ty == 'rename' and ev.get('from') in self.idx and p is not None and p not in self.idx:
+            i = self.idx.pop(ev['from'])
+            self.idx[p] = i
+            self.paths[i] = p
         elif ty == 'delete' and p in self.idx:
             i = self.idx[p]
             self.X[i], self.TOD[i], self.DOW[i] = 0, 0, 0
             self.A[i, :] = self.A[:, i] = 0
             self.T[i, :] = self.T[:, i] = 0
 
-    def _decay_row(self, i, t):
-        self.X[i, 0] *= math.exp(-max(0.0, t - self.ht[i]) / (self.tau * DAY))
-        self.ht[i] = max(t, self.ht[i])
-
-    def _link(self, a, b, x, t):
-        w = self.A[a, b] * math.exp(-max(0.0, t - self._lt(a, b)) / (self.link_tau * DAY))
-        w = w + x * (1 - w)      # same Hebbian rule as Mem.hebb
-        self.A[a, b] = self.A[b, a] = w
-        self._lts[(min(a, b), max(a, b))] = t
-
-    @property
-    def _lts(self):
-        if not hasattr(self, '_lt_d'):
-            self._lt_d = {}
-        return self._lt_d
-
-    def _lt(self, a, b):
-        return self._lts.get((min(a, b), max(a, b)), self.now)
-
-    def load(self, events, **kw):
+    def load(self, events):
         for ev in events:
-            self.apply(ev, **kw)
+            self.apply(ev)
         return self.refresh()
 
-    # derived columns, vectorised ----------------------------------
+    # derived columns: heat and links are copied from the master, the rest is computed here -------
     def refresh(self, t=None):
         t = self.now if t is None else t
         n = len(self.paths)
-        X = self.X[:n]
-        X[:, 0] *= np.exp(-np.maximum(0.0, t - self.ht[:n]) / (self.tau * DAY))
+        X, M, cfg = self.X[:n], self.master, self.cfg
+        for i, p in enumerate(self.paths):
+            nd = M.nodes.get(p)
+            X[i, 0] = W.heat_now(nd, t, cfg) if nd else 0.0
+        self.A[:] = 0
+        for k, e in M.edges.items():
+            a, b = k.split('\t')[:2]
+            if a in self.idx and b in self.idx:
+                ia, ib = self.idx[a], self.idx[b]
+                self.A[ia, ib] = self.A[ib, ia] = max(self.A[ia, ib], W.edge_w(e, t, cfg))
         self.ht[:n] = t
         X[:, FEATS.index('age_days')] = (t - self.born[:n]) / DAY
         X[:, FEATS.index('idle_days')] = (t - self.last_use[:n]) / DAY
@@ -523,10 +515,6 @@ def rank_next(mem, current=None, model=None, top=8):
 def load_events(path, skip_sensitive=True):
     """Read a Symbiote events.jsonl. Sensitive-named files are dropped here too (belt and braces)."""
     evs = []
-    try:
-        import symbiote_watch as W
-    except Exception:
-        W = None
     with open(path, encoding='utf-8') as f:
         for line in f:
             try:
@@ -534,7 +522,7 @@ def load_events(path, skip_sensitive=True):
             except ValueError:
                 continue
             p = e.get('path') or ''
-            if skip_sensitive and W and p and W.is_sensitive(p.rsplit('/', 1)[-1]):
+            if skip_sensitive and p and W.is_sensitive(p.rsplit('/', 1)[-1]):
                 continue
             evs.append(e)
     return sorted(evs, key=lambda e: e.get('t', 0))
