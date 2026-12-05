@@ -1,0 +1,48 @@
+// Turns "what tab is in front" into a small tag. Pure function: no network, no storage, easy to test.
+// The title and address are read here, in memory, and are NOT part of the output.
+(function (root) {
+  const SETS = {
+    video:  ['youtube.com', 'youtu.be', 'vimeo.com', 'netflix.com', 'twitch.tv', 'dailymotion.com', 'primevideo.com', 'disneyplus.com'],
+    ai_chat: ['gemini.google.com', 'chatgpt.com', 'chat.openai.com', 'claude.ai', 'copilot.microsoft.com', 'perplexity.ai', 'poe.com'],
+    docs:   ['docs.google.com', 'drive.google.com', 'notion.so', 'office.com', 'onedrive.live.com', 'sharepoint.com', 'dropbox.com'],
+    mail:   ['mail.google.com', 'outlook.live.com', 'outlook.office.com', 'mail.yahoo.com', 'proton.me'],
+    social: ['facebook.com', 'instagram.com', 'x.com', 'twitter.com', 'tiktok.com', 'reddit.com', 'snapchat.com', 'linkedin.com', 'whatsapp.com', 'web.whatsapp.com', 'telegram.org', 'web.telegram.org'],
+    search: ['google.com', 'bing.com', 'duckduckgo.com'],
+    code:   ['github.com', 'gitlab.com', 'stackoverflow.com', 'developer.mozilla.org', 'codepen.io', 'replit.com']
+  };
+  const ORDER = ['video', 'ai_chat', 'docs', 'mail', 'social', 'code', 'search'];
+
+  function hostOf(url) {
+    try { return new URL(url).hostname.toLowerCase().replace(/^www\./, ''); } catch (e) { return ''; }
+  }
+  function pathOf(url) {
+    try { return new URL(url).pathname.toLowerCase(); } catch (e) { return ''; }
+  }
+  function hostMatches(host, site) { return host === site || host.endsWith('.' + site); }
+
+  // "rules" is the person's own list: [{match: 'canvas', tag: 'my course'}]. A match on the site name or on a word in the title gives the tag.
+  function classify(tab, rules) {
+    const url = (tab && tab.url) || '';
+    if (!/^https?:/i.test(url)) return null;                 // chrome:// pages, new tab, files: say nothing
+    const host = hostOf(url), path = pathOf(url), title = ((tab && tab.title) || '').toLowerCase();
+    let tag = '';
+    for (const r of (rules || [])) {
+      const m = (r.match || '').toLowerCase().trim();
+      if (m && (host.includes(m) || title.includes(m))) { tag = String(r.tag || '').trim(); break; }
+    }
+    let kind = 'other';
+    if (path.endsWith('.pdf')) kind = 'pdf';
+    else {
+      for (const k of ORDER) {
+        if (SETS[k].some(s => hostMatches(host, s))) { kind = k; break; }
+      }
+      // google.com/search is search; other google.com pages are not
+      if (kind === 'search' && !/^\/(search|webhp|$)/.test(path)) kind = 'other';
+    }
+    return { kind: kind, tag: tag, domain: host, playing: !!(tab && tab.audible) };
+  }
+
+  const api = { classify: classify };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.SymbioteClassify = api;
+})(typeof self !== 'undefined' ? self : globalThis);

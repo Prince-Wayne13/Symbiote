@@ -12,6 +12,7 @@ watched folder, never moves or deletes anything, and never opens a sensitive-nam
 """
 import os, sys, re, json, time, math, hashlib, threading, secrets, subprocess, fnmatch
 import http.server, socketserver, urllib.parse, datetime, traceback, webbrowser, urllib.request
+import symbiote_browser
 
 VERSION = '0.3.0-milestone1'
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -2106,6 +2107,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_header('Content-Length', str(len(body)))
         self.send_header('Cache-Control', 'no-store')
         self.send_header('X-Content-Type-Options', 'nosniff')
+        o = self.headers.get('Origin')
+        if o and symbiote_browser.allowed_origin(o):
+            self.send_header('Access-Control-Allow-Origin', o)
         self.end_headers()
         self.wfile.write(body)
 
@@ -2117,8 +2121,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return False
         origin = self.headers.get('Origin')
         if origin and origin not in ('http://127.0.0.1:%d' % d.port, 'http://localhost:%d' % d.port):
-            self._send(403, {'error': 'cross-origin requests are refused'})
-            return False
+            # One exception: our own browser extension, and only for the two things it needs.
+            p = urllib.parse.unquote(urllib.parse.urlparse(self.path).path)
+            ok = symbiote_browser.allowed_origin(origin) and (self.command, p) in (
+                ('GET', '/api/session'), ('POST', '/api/browser/tab'), ('OPTIONS', '/api/session'), ('OPTIONS', '/api/browser/tab'))
+            if not ok:
+                self._send(403, {'error': 'cross-origin requests are refused'})
+                return False
         return True
 
     def _auth(self, q):
@@ -2142,6 +2151,20 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def do_POST(self):
         self.route('POST')
+
+    def do_OPTIONS(self):
+        # Only the browser extension's pre-check ever gets a yes (the guard refuses every other origin).
+        if not self._guard({}):
+            return
+        o = self.headers.get('Origin')
+        if not (o and symbiote_browser.allowed_origin(o)):
+            return self._send(403, {'error': 'not allowed'})
+        self.send_response(204)
+        self.send_header('Access-Control-Allow-Origin', o)
+        self.send_header('Access-Control-Allow-Headers', 'X-Symbiote-Token, Content-Type')
+        self.send_header('Access-Control-Allow-Methods', 'GET, POST')
+        self.send_header('Content-Length', '0')
+        self.end_headers()
 
     def do_PATCH(self):
         self.route('PATCH')
@@ -2188,6 +2211,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
                                     'model': {'used': False, 'note': 'No model is used in this milestone.'}})
         if method == 'GET' and path == '/api/config':
             return self._send(200, CFG())
+        if method == 'POST' and path == '/api/browser/tab':
+            rec = symbiote_browser.clean(self._body(), Clock.now())
+            if rec is None:
+                return self._send(400, {'error': 'unknown kind'})
+            symbiote_browser.append(home_dir(), rec)
+            return self._send(200, {'ok': True})
         if method == 'GET' and path == '/api/places':
             return self._send(200, {'places': [p.public() for p in d.places.values()], 'now': Clock.now()})
         if method == 'GET' and path == '/api/discover':

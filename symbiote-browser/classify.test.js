@@ -1,0 +1,38 @@
+// Run:  node symbiote-browser/classify.test.js
+const { classify } = require('./classify.js');
+const assert = require('assert');
+const t = (url, title, extra) => classify(Object.assign({ url, title }, extra || {}), RULES);
+let RULES = [];
+
+assert.strictEqual(t('https://www.youtube.com/watch?v=1', 'Lecture 3').kind, 'video');
+assert.strictEqual(t('https://gemini.google.com/app', 'Gemini').kind, 'ai_chat');
+assert.strictEqual(t('https://example.edu/notes/week1.pdf?x=1', 'week1.pdf').kind, 'pdf');
+assert.strictEqual(t('https://mail.google.com/mail/u/0/', 'Inbox').kind, 'mail');
+assert.strictEqual(t('https://github.com/a/b', 'repo').kind, 'code');
+assert.strictEqual(t('https://www.google.com/search?q=x', 'x - Google Search').kind, 'search');
+assert.strictEqual(t('https://www.google.com/maps', 'Maps').kind, 'other');
+assert.strictEqual(t('https://some.unknown.site/', 'Hi').kind, 'other');
+assert.strictEqual(t('https://m.youtube.com/', 'x').kind, 'video');            // sub-domain counts
+assert.strictEqual(t('https://notyoutube.com/', 'x').kind, 'other');           // look-alike does not
+
+// pages that are not websites say nothing
+assert.strictEqual(t('chrome://settings', 'Settings'), null);
+assert.strictEqual(t('edge://newtab', 'New tab'), null);
+assert.strictEqual(t('', ''), null);
+
+// playing comes from the browser's own "tab is making sound" flag
+assert.strictEqual(t('https://www.youtube.com/watch?v=1', 'x', { audible: true }).playing, true);
+assert.strictEqual(t('https://www.youtube.com/watch?v=1', 'x').playing, false);
+
+// the person's own tags: matched on site name or title, only the tag comes out
+RULES = [{ match: 'canvas', tag: 'my course' }, { match: 'invoice', tag: 'invoices' }];
+let r = t('https://canvas.school.edu/c/1', 'Week 3');
+assert.strictEqual(r.tag, 'my course');
+r = t('https://app.example.com/', 'Invoice #4521 - Acme');
+assert.strictEqual(r.tag, 'invoices');
+assert.ok(!JSON.stringify(r).includes('4521') && !JSON.stringify(r).includes('Acme'), 'title text must not leak');
+assert.strictEqual(t('https://example.com/', 'plain').tag, '');
+
+// output has exactly these fields
+assert.deepStrictEqual(Object.keys(r).sort(), ['domain', 'kind', 'playing', 'tag']);
+console.log('classify: all checks passed');
