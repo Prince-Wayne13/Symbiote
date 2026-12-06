@@ -170,3 +170,30 @@ def test_walk_between_ends_exactly_and_frames_alternate():
     assert m.walk_between(10, 25, 6) == [10, 16, 22, 25] and m.walk_between(25, 10, 6) == [25, 19, 13, 10]
     assert m.walk_between(5, 5) == [5]
     assert m.walk_frame(0, 1) == 'c-bot-walk-right-1' and m.walk_frame(3, -1) == 'c-bot-walk-left-2'
+
+
+def test_walk_off_and_walk_on_are_mirror_images():
+    off = m.walk_off_path(1500, 100, 1920)
+    assert off[0] == (1500, 1) and off[-1][0] == 1920
+    on = m.walk_on_path(1500, 100, 1920, left_by=1)
+    assert on[0] == (1920, -1) and on[-1] == (1500, -1)              # comes back in from the right, facing left
+    on_left = m.walk_on_path(100, 100, 1920, left_by=-1)
+    assert on_left[0] == (-100, 1) and on_left[-1] == (100, 1)
+    assert m.walk_path(1500, 100, 1920)[:len(off)] == off            # the full walk is off, a pause, then on
+
+
+def test_command_file_is_read_once_and_bad_words_are_ignored(home):
+    assert m.read_command() is None
+    (home / 'mascot_command.txt').write_text('  Arrive \n', encoding='utf-8')
+    assert m.read_command(remove=False) == 'arrive' and (home / 'mascot_command.txt').exists()
+    assert m.read_command() == 'arrive' and not (home / 'mascot_command.txt').exists()
+    (home / 'mascot_command.txt').write_text('dance wildly', encoding='utf-8')
+    assert m.read_command() is None and not (home / 'mascot_command.txt').exists()
+    for word in m.COMMANDS:
+        (home / 'mascot_command.txt').write_text(word, encoding='utf-8')
+        assert m.read_command() == word
+
+
+def test_away_minutes_setting_has_a_floor(home):
+    (home / 'config.json').write_text('{"mascot_away_minutes": 0}', encoding='utf-8')
+    assert m.load_settings()['mascot_away_minutes'] == 1

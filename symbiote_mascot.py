@@ -9,7 +9,11 @@ thin white edges, corner brackets, mono labels).
     right click  menu: show or hide the report bubble, play an animation, animation on or off, quit
     drag         moves it; the position is remembered
 
-Animations: idle bob and blink, wave, jump, cheer, look around, and walk off screen and back. Every so often
+Animations: idle bob and blink, wave, jump, cheer, look around, and walk off screen and back. It can also go
+away (walk off and stay hidden) and show up again (walk in from the edge it left by, wave, then show a bubble):
+that is how the check-in question will reach you. Anything can ask for it by writing one word (wave, look, cheer,
+jump, walk, leave or arrive) into mascot_command.txt in the Symbiote folder; the mascot reads it and deletes it.
+If nothing calls it back, it returns by itself after "mascot_away_minutes" (default 10). Every so often
 it plays one by itself (turn that off with "mascot_random_animations": false in config.json), or pick one from
 the right-click menu. The pictures for them are drawn by tools/make_cbot.py.
 
@@ -25,7 +29,7 @@ import os, sys, json, math, time, struct, random, webbrowser, urllib.request
 
 # Settings (design 5.13). Read from the same config.json as the daemon; these are the fallbacks.
 DEFAULTS = {'mascot_fps': 5, 'mascot_always_on_top': True, 'mascot_hello_on_start': True,
-            'mascot_poll_seconds': 30, 'mascot_random_animations': True}
+            'mascot_poll_seconds': 30, 'mascot_random_animations': True, 'mascot_away_minutes': 10}
 BUBBLE_SECONDS = 8        # how long the hello bubble stays when the mascot starts
 ACTIVE_SECONDS = 60       # after a click or drag the bob keeps going this long, then it rests
 CLICK_PIXELS = 4          # a press that moves less than this is a click, not a drag
@@ -49,6 +53,8 @@ ANIMATIONS = {
 }
 WALK_FRAMES = ['c-bot-walk-%s-%d' % (s, i) for s in ('left', 'right') for i in (1, 2)]
 ANIMATION_NAMES = ('wave', 'look', 'cheer', 'jump', 'walk')
+COMMANDS = ANIMATION_NAMES + ('leave', 'arrive')    # words that can be written into mascot_command.txt
+COMMAND_CHECK_SECONDS = 1
 KEEP_BUBBLE = ('wave', 'look', 'cheer')      # these do not move the window, so the report bubble can stay
 FRAME_NAMES = sorted({f for a in ANIMATIONS.values() for f, _ in a['frames']} | set(WALK_FRAMES))
 
@@ -104,6 +110,7 @@ def load_settings():
         pass
     cfg['mascot_fps'] = max(0, min(15, cfg['mascot_fps']))          # 0 turns the animation off
     cfg['mascot_poll_seconds'] = max(5, cfg['mascot_poll_seconds'])
+    cfg['mascot_away_minutes'] = max(1, cfg['mascot_away_minutes'])
     return cfg
 
 
@@ -232,12 +239,41 @@ def walk_frame(i, direction, every=3):
     return 'c-bot-walk-%s-%d' % ('right' if direction > 0 else 'left', 1 + (i // every) % 2)
 
 
+def walk_off_path(x0, w, screen_w, step=WALK_STEP):
+    """Steps from the resting spot to just past the nearer screen edge: a list of (x, direction)."""
+    d = walk_direction(x0, w, screen_w)
+    return [(x, d) for x in walk_between(x0, screen_w if d > 0 else -w, step)]
+
+
+def walk_on_path(x0, w, screen_w, left_by, step=WALK_STEP):
+    """Steps back in from the edge it left by (left_by is +1 for the right edge, -1 for the left), facing inward."""
+    return [(x, -left_by) for x in walk_between(screen_w if left_by > 0 else -w, x0, step)]
+
+
 def walk_path(x0, w, screen_w, step=WALK_STEP, pause_steps=WALK_PAUSE_MS // WALK_MS):
     """Every step of a walk off screen and back: a list of (x, direction); x is None while it waits out of sight."""
-    d = walk_direction(x0, w, screen_w)
-    edge = screen_w if d > 0 else -w
-    return ([(x, d) for x in walk_between(x0, edge, step)] + [(None, 0)] * pause_steps
-            + [(x, -d) for x in walk_between(edge, x0, step)])
+    off = walk_off_path(x0, w, screen_w, step)
+    return off + [(None, 0)] * pause_steps + walk_on_path(x0, w, screen_w, off[0][1], step)
+
+
+def command_path():
+    return os.path.join(home_dir(), 'mascot_command.txt')
+
+
+def read_command(remove=True):
+    """The one-word command waiting in mascot_command.txt (and delete the file), or None. Unknown words are ignored."""
+    path = command_path()
+    try:
+        with open(path, encoding='utf-8') as f:
+            word = f.read().strip().lower()
+    except (OSError, ValueError):
+        return None
+    if remove:
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+    return word if word in COMMANDS else None
 
 
 def pick_animation(r):
@@ -278,6 +314,15 @@ class Mascot:
         self.frames = {}
         self.busy = False
         self.anim_origin = None
+        self.away = False                 # walked off and hidden
+        self.home = None                  # where it stands when it is here
+        self.left_by = 1
+        self.leaving = False
+        self.walked_in = False
+        self.then = None                  # what to do once it has walked back in
+        self.pending = None               # a command that arrived while it was busy
+        self.away_until = 0
+        self.next_cmd_check = 0
         self.next_anim_at = time.time() + 20
         try:
             self.img_open = tk.PhotoImage(file=os.path.join(ASSET_DIR, IMG_OPEN))
@@ -316,8 +361,9 @@ class Mascot:
         self.menu.add_command(label='Show or hide report', command=self.toggle_bubble)
         anim_menu = tk.Menu(self.menu, tearoff=0)
         for label, name in (('Wave', 'wave'), ('Jump', 'jump'), ('Cheer', 'cheer'), ('Look around', 'look'),
-                            ('Walk off screen', 'walk')):
-            anim_menu.add_command(label=label, command=lambda n=name: self.play(n))
+                            ('Walk off screen and back', 'walk'), ('Go away for a while', 'leave'),
+                            ('Come back', 'arrive')):
+            anim_menu.add_command(label=label, command=lambda n=name: self.command(n))
         self.menu.add_cascade(label='Play animation', menu=anim_menu)
         self.menu.add_command(label='Animation on or off', command=self.toggle_animation)
         self.menu.add_separator()
@@ -356,8 +402,9 @@ class Mascot:
         fps = self.cfg['mascot_fps']
         delay = int(1000 / fps) if fps > 0 else 1000
         c = self.canvas
-        if (self.animate and not self.busy and self.cfg['mascot_random_animations'] and self.img_open is not None
-                and time.time() >= self.next_anim_at):
+        self.check_commands()
+        if (self.animate and not self.busy and not self.away and self.cfg['mascot_random_animations']
+                and self.img_open is not None and time.time() >= self.next_anim_at):
             self.next_anim_at = time.time() + random.uniform(*RANDOM_EVERY)
             self.play(pick_animation(random.random()))
         if (self.animate and fps > 0 and not self.busy
@@ -386,20 +433,67 @@ class Mascot:
     def can_play(self, name):
         if self.img_open is None:
             return False
-        need = WALK_FRAMES if name == 'walk' else [f for f, _ in ANIMATIONS.get(name, {'frames': [('?', 0)]})['frames']]
+        need = WALK_FRAMES if name in ('walk', 'leave', 'arrive') else [f for f, _ in ANIMATIONS[name]['frames']]
         return all(f in self.frames for f in need)
 
-    def play(self, name):
-        if self.busy or name not in ANIMATION_NAMES or not self.can_play(name):
+    def command(self, name):
+        """Do what was asked, or do it as soon as the current animation is over."""
+        if self.busy:
+            self.pending = name
+        elif name == 'arrive':
+            self.show_up()
+        else:
+            self.play(name)
+
+    def check_commands(self):
+        now = time.time()
+        if now >= self.next_cmd_check:
+            self.next_cmd_check = now + COMMAND_CHECK_SECONDS
+            word = read_command()
+            if word:
+                self.pending = word
+        if self.away and not self.busy and self.away_until and now >= self.away_until:
+            self.pending = 'arrive'                       # nobody called it back: it comes back by itself
+        if self.pending and not self.busy:
+            word, self.pending = self.pending, None
+            self.command(word)
+
+    def show_up(self, then=None):
+        """Walk in from the screen edge and wave, then run `then` (for example, show the check-in bubble).
+        If it is already here, just wave to get attention."""
+        if not self.away:
+            ok = self.play('wave')
+            if then:
+                then()
+            return ok
+        return self.play('arrive', then)
+
+    def play(self, name, then=None):
+        if self.busy or name not in COMMANDS or not self.can_play(name):
+            return False
+        if self.away and name != 'arrive':
             return False
         self.busy = True
         self.wake()
-        self.anim_origin = (self.root.winfo_x(), self.root.winfo_y())
         self.set_dy(0)
+        sw_ = self.root.winfo_screenwidth()
+        if name == 'arrive':
+            self.anim_origin = self.home
+            self.away, self.then, self.walked_in = False, then, True
+            self.path = walk_on_path(self.home[0], self.w, sw_, self.left_by)
+            self.root.geometry('+%d+%d' % (self.path[0][0], self.home[1]))
+            self.root.deiconify()
+            self.step_i = 0
+            self.walk_step()
+            return True
+        self.anim_origin = self.home = (self.root.winfo_x(), self.root.winfo_y())
         if name not in KEEP_BUBBLE:
             self.hide_bubble()
-        if name == 'walk':
-            self.path, self.step_i = walk_path(self.anim_origin[0], self.w, self.root.winfo_screenwidth()), 0
+        if name in ('walk', 'leave'):
+            self.path = walk_path(self.home[0], self.w, sw_) if name == 'walk' else walk_off_path(self.home[0], self.w, sw_)
+            self.left_by = self.path[0][1]
+            self.leaving = name == 'leave'
+            self.step_i = 0
             self.walk_step()
         else:
             self.seq, self.step_i = ANIMATIONS[name]['frames'], 0
@@ -434,9 +528,17 @@ class Mascot:
     def end_animation(self):
         self.canvas.itemconfigure('pic', image=self.img_open)
         self.root.geometry('+%d+%d' % self.anim_origin)
+        leaving, then, self.leaving, self.then = self.leaving, self.then, False, None
+        if leaving:
+            self.root.withdraw()                           # out of sight until it is called back
+            self.away = True
+            self.away_until = time.time() + self.cfg['mascot_away_minutes'] * 60
         self.busy = False
         self.anim_origin = None
         self.wake()
+        if self.walked_in:                                  # it has just come back in: wave, then the follow-up
+            self.walked_in = False
+            self.root.after(150, lambda: (self.play('wave'), then() if then else None))
 
     def set_dy(self, target):
         if target != self.dy:
