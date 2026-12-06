@@ -240,3 +240,14 @@ Run `python learning/perf_check.py path/to/events.jsonl` from your Symbiote fold
 | Date | Events | Diary size (MB) | Read (s) | Rebuild (s) | Total (s) | Result |
 |---|---|---|---|---|---|---|
 | 2026-12-05 | 100000 | 9.4 | 0.8 | 0.5 | 1.3 | OK (fake diary, my machine, not yours) |
+
+### R-19: Focus is a second stream beside the four options (6 Dec 2026, from your words; proposal, confirm below)
+- **You said:** Things like focus should be a stream of their own, apart from the options. If it guesses studying it should also get focus, so at the end we know: I studied 4 hours, but did I focus the whole time, or wander away, or only skim?
+- **Verdict (PROPOSED, built as a first version, FS1):**
+  1. **Two questions, two streams.** The four options (learning, doing, resting, stuck) say what you were doing. The focus stream says how: `focused`, `skimming`, `wandering`, `away`. Every 1-minute slot gets one option and one focus state. This does not change D-48 (the four options stay the one target for the guess); focus is a separate output that is joined to the option afterwards.
+  2. **Same method as the options:** clues read the time table, every measure is saved with its state (also the ones that did not fire), every number is a starting guess, and a minute with too little data has no state; it is never counted as unfocused.
+  3. **Report:** per option, minutes in each state, the longest unbroken focus, and how many times focus broke ("Learning: 3 h 15, focused 2 h 35, wandering 13 min, skimming 15 min, away 12 min").
+  4. **Learning from you:** later the check-in can ask "were you focused?" (CK1) and those answers change the focus rules the same way answers change the clue weights (LN1). Not built.
+- **Open:** (a) are the four states the right ones, (b) does skimming need its own clues for PDFs versus web pages, (c) should focus also read the guessed option (reading a PDF without touching the mouse is focus when learning, not when resting).
+- **Confirmed by you:** [ ]
+

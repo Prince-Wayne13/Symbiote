@@ -197,3 +197,10 @@ def test_command_file_is_read_once_and_bad_words_are_ignored(home):
 def test_away_minutes_setting_has_a_floor(home):
     (home / 'config.json').write_text('{"mascot_away_minutes": 0}', encoding='utf-8')
     assert m.load_settings()['mascot_away_minutes'] == 1
+
+
+def test_dpi_switch_is_a_setting_and_does_nothing_off_windows():
+    import symbiote_mascot as m
+    assert m.load_settings()['mascot_dpi_aware'] is True
+    if not m.sys.platform.startswith('win'):
+        assert m.make_dpi_aware() is False

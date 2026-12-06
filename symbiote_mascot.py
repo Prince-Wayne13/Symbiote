@@ -29,7 +29,8 @@ import os, sys, json, math, time, struct, random, webbrowser, urllib.request
 
 # Settings (design 5.13). Read from the same config.json as the daemon; these are the fallbacks.
 DEFAULTS = {'mascot_fps': 5, 'mascot_always_on_top': True, 'mascot_hello_on_start': True,
-            'mascot_poll_seconds': 30, 'mascot_random_animations': True, 'mascot_away_minutes': 10}
+            'mascot_poll_seconds': 30, 'mascot_random_animations': True, 'mascot_away_minutes': 10,
+            'mascot_dpi_aware': True}
 BUBBLE_SECONDS = 8        # how long the hello bubble stays when the mascot starts
 ACTIVE_SECONDS = 60       # after a click or drag the bob keeps going this long, then it rests
 CLICK_PIXELS = 4          # a press that moves less than this is a click, not a drag
@@ -112,6 +113,23 @@ def load_settings():
     cfg['mascot_poll_seconds'] = max(5, cfg['mascot_poll_seconds'])
     cfg['mascot_away_minutes'] = max(1, cfg['mascot_away_minutes'])
     return cfg
+
+
+def make_dpi_aware():
+    """Windows only. Without this, Windows draws the whole mascot process at 96 dpi and stretches it, which is why the
+    right-click menu looked blurry on a scaled screen. Returns True when the switch was made. Must run before the window exists."""
+    if not sys.platform.startswith('win'):
+        return False
+    import ctypes
+    try:
+        ctypes.windll.shcore.SetProcessDpiAwareness(1)     # system DPI aware (Windows 8.1 and later)
+        return True
+    except Exception:
+        pass
+    try:
+        return bool(ctypes.windll.user32.SetProcessDPIAware())
+    except Exception:
+        return False
 
 
 def read_session():
@@ -293,7 +311,12 @@ class Mascot:
         import tkinter as tk              # imported here so the logic above works where tkinter is missing
         self.tk = tk
         self.cfg = cfg
+        aware = bool(cfg.get('mascot_dpi_aware', True)) and make_dpi_aware()
         self.root = tk.Tk()
+        if aware:
+            # Keep the pictures and text the size they have always been, but drawn sharply. (Tk would otherwise
+            # grow the fonts with the screen scale while the pictures stay put.)
+            self.root.tk.call('tk', 'scaling', 96 / 72.0)
         self.root.title('Symbiote')
         self.root.overrideredirect(True)  # no title bar or border
         self.on_windows = sys.platform.startswith('win')

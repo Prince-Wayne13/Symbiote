@@ -163,3 +163,12 @@ def test_page_source_has_no_data(srv):
     assert 'cdnjs' not in html and 'http://' not in html.replace('http://www.w3.org', '') and 'https://' not in html
     for bad in ('/home/', '/Users/', 'C:\\', 'events.jsonl', 'Wayne', 'Romberg', 'localStorage.setItem(\'symb-ue\''):
         assert bad not in html, bad
+
+
+def test_folder_dialog_script_compiles_once_and_is_dpi_aware():
+    t = sw.picker_script('C:\\cache')
+    assert 'SetProcessDPIAware' in t and 'sympick-' in t and '-OutputAssembly' in t
+    assert "Pick('Choose a folder" in t                              # normal run opens the dialog
+    w = sw.picker_script('C:\\cache', warm=True)
+    assert 'Pick(\'Choose' not in w                                  # warm-up only builds the DLL
+    assert t.count("\n'@\n") == 1                                    # the here-string closes on its own line

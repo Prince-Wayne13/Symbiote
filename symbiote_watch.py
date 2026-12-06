@@ -1969,9 +1969,9 @@ def browse(path):
 
 
 
-_PS_PICKER = r"""
-$ErrorActionPreference = 'Stop'
-Add-Type -TypeDefinition @'
+_PICK_CS_VERSION = 'v2'      # change when the C# below changes, so the cached DLL is rebuilt
+
+_PICK_CS = r"""
 using System; using System.Runtime.InteropServices;
 public static class SymPick {
  [ComImport, Guid("DC1C5A9C-E88A-4dde-A5A1-60F82A20AEF7")] class FileOpenDialogRCW {}
@@ -1991,7 +1991,9 @@ public static class SymPick {
   void GetResult(out IShellItem s);
  }
  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+ [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
  public static string Pick(string title) {
+  try { SetProcessDPIAware(); } catch (Exception) {}   // draw the dialog sharply instead of stretched
   var d = (IFileOpenDialog)new FileOpenDialogRCW();
   uint o; d.GetOptions(out o); d.SetOptions(o | 0x20 | 0x40 | 0x800); // pick folders, file-system only, path must exist
   d.SetTitle(title); d.SetOkButtonLabel("Select folder");
@@ -2001,29 +2003,58 @@ public static class SymPick {
   IShellItem it; d.GetResult(out it); string path; it.GetDisplayName(0x80058000, out path); return path;
  }
 }
-'@
-[Console]::Out.Write([SymPick]::Pick('Choose a folder for Symbiote to watch'))
 """
 
-_PS_WINFORMS = r"""
-Add-Type -AssemblyName System.Windows.Forms
-$f = New-Object System.Windows.Forms.FolderBrowserDialog
-$f.Description = 'Choose a folder for Symbiote to watch'
-$o = New-Object System.Windows.Forms.Form; $o.TopMost = $true
-if ($f.ShowDialog($o) -eq 'OK') { [Console]::Out.Write($f.SelectedPath) }
-"""
 
-_TK_PICKER = (
-    "import tkinter as tk\nfrom tkinter import filedialog\n"
-    "r=tk.Tk();r.withdraw();r.attributes('-topmost',True)\n"
-    "print(filedialog.askdirectory(title='Choose a folder for Symbiote to watch',mustexist=True) or '',end='')"
-)
+def picker_script(cache_dir, warm=False):
+    """PowerShell text for the folder dialog. The C# is compiled once into a DLL in cache_dir; later runs only load it,
+    which is what made the dialog slow to appear (it compiled the C# on every click). warm=True only builds the DLL."""
+    dll = os.path.join(cache_dir, 'sympick-%s.dll' % _PICK_CS_VERSION).replace("'", "''")
+    cs = _PICK_CS.replace("'@", "' @")
+    tail = '' if warm else "\n[Console]::Out.Write([SymPick]::Pick('Choose a folder for Symbiote to watch'))\n"
+    return ("$ErrorActionPreference = 'Stop'\n$dll = '%s'\n"
+            "$src = @'\n%s\n'@\n"
+            "if (-not (Test-Path -LiteralPath $dll)) {\n"
+            "  try {\n"
+            "    $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dll)\n"
+            "    $tmp = $dll + '.' + $PID + '.tmp'\n"
+            "    Add-Type -TypeDefinition $src -OutputAssembly $tmp -OutputType Library\n"
+            "    Move-Item -LiteralPath $tmp -Destination $dll -Force -ErrorAction SilentlyContinue\n"
+            "    Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue\n"
+            "  } catch { }\n"
+            "}\n"
+            "if (-not ('SymPick' -as [type])) {\n"
+            "  $loaded = $false\n"
+            "  if (Test-Path -LiteralPath $dll) { try { Add-Type -Path $dll; $loaded = $true } catch { } }\n"
+            "  if (-not $loaded -and -not ('SymPick' -as [type])) { Add-Type -TypeDefinition $src }\n"
+            "}%s") % (dll, cs, tail)
 
 
-def _run_picker(cmd, **kw):
-    flags = 0x08000000 if os.name == 'nt' else 0  # CREATE_NO_WINDOW: no flashing console, dialog still shows
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=600, creationflags=flags, **kw)
-    return r.returncode, r.stdout.strip(), r.stderr.strip()
+def picker_cache_dir():
+    return os.path.join(home_dir(), 'cache')
+
+
+def warm_picker():
+    """Windows: build the folder-dialog DLL in the background when Symbiote starts, so the first click is fast."""
+    if os.name != 'nt':
+        return
+
+    def work():
+        try:
+            import tempfile
+            fd, ps1 = tempfile.mkstemp(suffix='.ps1')
+            with os.fdopen(fd, 'w', encoding='utf-8-sig') as f:
+                f.write(picker_script(picker_cache_dir(), warm=True))
+            try:
+                _run_picker(['powershell', '-NoProfile', '-NoLogo', '-ExecutionPolicy', 'Bypass', '-File', ps1])
+            finally:
+                try:
+                    os.remove(ps1)
+                except OSError:
+                    pass
+        except Exception:
+            symbiote_front.get_logger().exception('could not prepare the folder dialog')
+    threading.Thread(target=work, name='warm-picker', daemon=True).start()
 
 
 def pick_folder_native():
@@ -2034,8 +2065,8 @@ def pick_folder_native():
         import tempfile
         fd, ps1 = tempfile.mkstemp(suffix='.ps1')
         with os.fdopen(fd, 'w', encoding='utf-8-sig') as f:
-            f.write(_PS_PICKER)
-        attempts.append(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-STA', '-File', ps1])
+            f.write(picker_script(picker_cache_dir()))
+        attempts.append(['powershell', '-NoProfile', '-NoLogo', '-ExecutionPolicy', 'Bypass', '-STA', '-File', ps1])
         attempts.append([sys.executable.replace('pythonw.exe', 'python.exe'), '-c', _TK_PICKER])
         fd2, ps2 = tempfile.mkstemp(suffix='.ps1')
         with os.fdopen(fd2, 'w', encoding='utf-8-sig') as f:
@@ -2412,6 +2443,7 @@ def serve(foreground=True, extra_paths=()):
     srv = make_server(d, int(os.environ.get('PORT') or CFG()['port']))
     atomic_write(session_path(), json.dumps({'port': d.port, 'token': d.token, 'pid': os.getpid(), 'version': VERSION}))
     d.start_places()
+    warm_picker()
     try:
         d.front = symbiote_front.start(CFG)
     except Exception:

@@ -38,6 +38,10 @@ Legend: [x] done and checked on real data | [~] done, not yet checked on real da
 - [~] **GU1a** First guess built, saved only, nothing asked: `learning/symbiote_clues.py` (16 clues, every one recorded even when silent or without data), `learning/symbiote_combine.py` (families, thin-data pull), `learning/symbiote_guess.py` (writes `receipts.jsonl`, one per 5-minute row; `explain` prints a receipt in plain words). Not built yet and listed in `NOT_BUILT`: title words, browser tags, split layout, sound, time of day, mouse_heavy, Algos file clues (hot, loop, co-edit).
   - Checked: `tests/test_guess.py` and a synthetic run measure -> guess -> explain. Not yet run on real `time_table.jsonl`; every strength is a starting guess.
 - [ ] **GU1** Clues, combine, receipts (four options). Clues include the file side: `file_edit`, `file_open_burst`, `front_file_hot`, `front_file_loop`, `co_edit_group` (read from the time table `files` block and from Algos heat, loops and co-change). See `docs/PIPELINE_MAP.md` section 4b.
+- [~] **FS1** Focus stream (R-19, proposed): `learning/symbiote_focus.py` gives each 1-minute slot a focus state (focused, skimming, wandering, away, or none) beside the four options, writes `focus.jsonl`, and reports per option ("Learning 3 h 15: focused 2 h 35, wandering 13 min, skimming 15 min, away 12 min; focus broke 4 times"). Command: `python learning/symbiote_focus.py report`.
+  - Checked: `tests/test_focus.py` on made-up minutes. Not yet run on a real time table; every threshold is a starting guess. Not built: the option inside the rules, the check-in question "were you focused?" (CK1), learning the thresholds (LN1).
+- [~] **UI1** Sharper pictures and a faster folder dialog (Windows): the mascot process is now DPI aware (setting `mascot_dpi_aware`), so its right-click menu is drawn sharply. The Add folder dialog is DPI aware too, and the C# behind it is compiled once into a cached DLL (`~/.symbiote/cache/`) and warmed in the background when Symbiote starts, instead of on every click.
+  - Checked: the script text and the setting on Linux. **Not run on Windows.** If the mascot looks the wrong size or the dialog still lags, tell me what you see.
 - [ ] **CK1** Setup labels and the check-in bubble
 - [ ] **LN1** Counting learner
 
@@ -54,6 +58,7 @@ Legend: [x] done and checked on real data | [~] done, not yet checked on real da
 | B-4 | A front or browser line holds for at most 90 s (5.16 stage B rule 1); front idle threshold for "away" is 120 s | spec + Claude | [ ] |
 | B-5 | Lock screen counts as away; Symbiote's own page is separate from active time | Claude, from your real data | [ ] |
 | B-6 | Weekly live-data facts need at least 30 active minutes, else "not enough yet" (FR-55) | Claude | [ ] |
+| B-13 | Focus is a second stream beside the four options, not a fifth option (R-19, D-51) | Claude, from your words, 6 Dec | [ ] |
 
 ## Open items that block steps (from MASTER section 5)
 - [!] What counts as "study" (which folders): blocks GU1 `app_label` and Algos study filter
