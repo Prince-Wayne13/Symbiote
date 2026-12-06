@@ -14,6 +14,7 @@ def srv(home, monkeypatch):
     threading.Thread(target=server.serve_forever, daemon=True).start()
     yield d
     server.shutdown()
+    server.server_close()
     d.shutdown()
 
 

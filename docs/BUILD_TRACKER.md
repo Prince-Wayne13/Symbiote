@@ -5,10 +5,13 @@
 Legend: [x] done and checked on real data | [~] done, not yet checked on real data | [ ] not started | [!] needs your word
 
 ## Phase 0: housekeeping
-- [ ] 0.1 Find why 12 tests fail on Linux with `tools/windows_tests.py --pytest`
-- [ ] 0.3 Remove the `fullscreen_media` rule from `tools/live_signals_test.py` (MASTER clash 10)
+- [x] 0.1 Find why 12 tests fail on Linux with `tools/windows_tests.py --pytest`
+  - Cause: the local server refused to reuse a port in TIME_WAIT (`allow_reuse_address = False`), so repeat runs ran out of the 20-port window ("no free port"). Now reuse is on except on Windows, where it stays off on purpose (another program could share the port). The test fixtures also close their sockets. Checked: 5 pytest runs in a row and the Windows runner give 0 failures.
+- [x] 0.3 Remove the `fullscreen_media` rule from `tools/live_signals_test.py` (MASTER clash 10)
+  - Checked: `--selftest` passes.
 - [!] 0.4 Switch off the sensitive-file feature and the window reader's title filter? (R-11)
-- [ ] 0.5 Make `numpy` a declared dependency (Algos and Me need it)
+- [x] 0.5 Make `numpy` a declared dependency (Algos and Me need it)
+  - `requirements.txt`; `install.sh` and `install.bat` install it if missing.
 
 ## Phase 1: data pipeline
 - [x] **DC1** Collect: signals proved in `tools/live_signals_test.py` (earlier; front window and browser ran on your PC)
@@ -23,6 +26,8 @@ Legend: [x] done and checked on real data | [~] done, not yet checked on real da
   - Checked: `tests/test_input.py`. Not yet run on real `input.jsonl`.
 - [~] **DC2e** Measure reads file events: `learning/symbiote_measure.py` reads every folder's `events.jsonl` (under the Symbiote home, or `--events`) and adds a `files` block to each slot: your creates, edits and opens, files touched, top file, other-source events (sync, push, download), and the file in front (its name is in the window title). `files: null` when no events file was read.
   - Checked: `tests/test_input.py`. Not yet run on your real events files.
+- [~] **DC2f** Device reader: `symbiote_device.py` writes one line per clock minute to `device.jsonl` (sound seconds and programs, seconds locked, battery percent, plugged in, charger changes). Wired into `serve()`. Measure adds a `device` block and `device_n` to every 1-minute slot; `device: null` = no line, and a `null` number inside = that reader could not read (sound needs `pip install pycaw`). Settings: `device_enabled`, `device_poll_seconds`, `device_sound_enabled`.
+  - Checked: `tests/test_device.py` (Linux, fake readers). Not yet run on your PC.
 - [~] **DC3** Feed Algos: `load_time_table`, `time_table_matrix`, `time_table_facts` in `learning/symbiote_timetable.py` (separate file, not inside `symbiote_algos.py`); CLI `python learning/symbiote_timetable.py facts time_table.jsonl`.
   - Checked: runs on your real front file; says "not enough yet" (7 active minutes, needs 30). Not yet checked on a full week.
 - [ ] **DC4** Feed Me: add the time-table columns to Me's fingerprint

@@ -1002,8 +1002,6 @@ RULES = [
     _rule('passive_watch', '30+ s of sound from a program with no keyboard or mouse input', 'Watching or listening without touching the computer',
           'Do not call it idle. Label passive study if the program is on the study list, otherwise leisure.', 'medium', ['audio'],
           lambda M, D, c: f"{D['audio']['audio_with_no_input_s']}s of sound with no input, programs {D['audio']['seconds_by_program']}" if D['audio']['audio_with_no_input_s'] >= 30 else None),
-    _rule('fullscreen_media', '30+ s fullscreen as confirmed by Windows', 'Fullscreen video, game or presentation', 'No nudges. Do not read it as idle.', 'high', ['notif'],
-          lambda M, D, c: f"{D['fullscreen_confirmed_by_windows_s']}s" if D['fullscreen_confirmed_by_windows_s'] >= 30 else None),
     _rule('focus_assist', '30+ s with Focus Assist (quiet time) on', 'You silenced notifications on purpose', 'Respect it: queue every nudge until it is off.', 'high', ['notif'],
           lambda M, D, c: f"{D['notification_state']['seconds_by_state'].get('quiet_time_focus_assist')}s" if (D['notification_state']['seconds_by_state'].get('quiet_time_focus_assist') or 0) >= 30 else None),
     # ---- context

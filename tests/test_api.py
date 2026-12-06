@@ -34,6 +34,7 @@ def srv(home, monkeypatch):
     t.start()
     yield d
     server.shutdown()
+    server.server_close()
     d.shutdown()
 
 

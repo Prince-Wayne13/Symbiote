@@ -1,4 +1,4 @@
-"""Stage B, MEASURE (DC2b). Reads front.jsonl, browser_tabs.jsonl, input.jsonl and the watcher's events.jsonl (file opens and edits) and writes the time table:
+"""Stage B, MEASURE (DC2b). Reads front.jsonl, browser_tabs.jsonl, input.jsonl, device.jsonl and the watcher's events.jsonl (file opens and edits) and writes the time table:
 one row per 5 minutes, holding five 1-minute slots (R-2). Each number carries how many lines are behind it.
 
     python learning/symbiote_measure.py [data_dir] [--out time_table.jsonl] [--since EPOCH]
@@ -127,7 +127,7 @@ def slot_of(t):
     return int(t // 60) * 60
 
 
-def build(front, tabs, lg=None, inp=(), files=None):
+def build(front, tabs, lg=None, inp=(), files=None, dev=()):
     """Returns {minute_start: slot dict}."""
     slots = defaultdict(lambda: {'front_secs': Counter(), 'away_secs': 0.0, 'front_n': 0, 'switches': 0,
                                   'b_kind': Counter(), 'b_play': 0.0, 'b_split': 0.0, 'b_unknown': 0.0,
@@ -135,6 +135,7 @@ def build(front, tabs, lg=None, inp=(), files=None):
                                   'b_other_pane': Counter(), 'page_changes': 0, 'b_n': 0,
                                   'in_n': 0, 'in_secs': 0.0, 'in_keys': Counter(), 'in_shortcuts': Counter(),
                                   'in_clicks': Counter(), 'in_num': Counter(),
+                                  'dv_n': 0, 'dv_snd': None, 'dv_prog': Counter(), 'dv_lock': None, 'dv_batt': {}, 'dv_plug': 0,
                                   'f_acts': Counter(), 'f_other': 0, 'f_keys': Counter(), 'f_front': Counter()})
     fi = intervals(front)
     # front seconds, and a per-second map of "which exe is in front" so browser seconds can be checked
@@ -220,6 +221,18 @@ def build(front, tabs, lg=None, inp=(), files=None):
         sl['in_clicks'].update(r.get('clicks') or {})
         for k in INPUT_NUMS:
             sl['in_num'][k] += r.get(k) or 0
+    for r in dev:                       # device.jsonl: one line per clock minute (symbiote_device.py)
+        sl = slots[slot_of(r['t'])]
+        sl['dv_n'] += 1
+        if r.get('sound_secs') is not None:             # null = could not read sound, which is not silence
+            sl['dv_snd'] = (sl['dv_snd'] or 0.0) + r['sound_secs']
+            sl['dv_prog'].update(r.get('sound_programs') or {})
+        if r.get('locked_secs') is not None:
+            sl['dv_lock'] = (sl['dv_lock'] or 0.0) + r['locked_secs']
+        for k in ('has_battery', 'battery_percent', 'plugged_in'):
+            if r.get(k) is not None:
+                sl['dv_batt'][k] = r[k]
+        sl['dv_plug'] += r.get('plug_changes') or 0
     return slots
 
 
@@ -232,6 +245,14 @@ def input_out(sl):
     d.update(seconds=round(sl['in_secs'], 1), keys=dict(sl['in_keys']), shortcuts=dict(sl['in_shortcuts']),
              clicks=dict(sl['in_clicks']))
     return d
+
+
+def device_out(sl):
+    return {'sound_secs': None if sl['dv_snd'] is None else round(sl['dv_snd'], 1),
+            'sound_programs': {k: round(v, 1) for k, v in sl['dv_prog'].most_common(5)},
+            'locked_secs': None if sl['dv_lock'] is None else round(sl['dv_lock'], 1),
+            'has_battery': sl['dv_batt'].get('has_battery'), 'battery_percent': sl['dv_batt'].get('battery_percent'),
+            'plugged_in': sl['dv_batt'].get('plugged_in'), 'plug_changes': sl['dv_plug']}
 
 
 def files_out(sl):
@@ -254,6 +275,8 @@ def slot_out(sl, files_read=False):
         'top_site': top(sl['b_domain']), 'top_tag': top(sl['b_tag']), 'browser': top(sl['b_browser']),
         'input_n': sl['in_n'],          # 0 lines = no data (None below), which is different from zero keys
         'input': input_out(sl) if sl['in_n'] else None,
+        'device_n': sl['dv_n'],         # 0 lines = no data; a null number inside means that reader could not read
+        'device': device_out(sl) if sl['dv_n'] else None,
         'files': files_out(sl) if files_read else None,   # None = no events file was read, which is not the same as no edits
     }
 
@@ -277,17 +300,18 @@ def main(argv=None):
         front = [r for r in read_lines(os.path.join(a.data_dir, 'front.jsonl'), lg) if r['t'] >= a.since]
         tabs = [r for r in read_lines(os.path.join(a.data_dir, 'browser_tabs.jsonl'), lg) if r['t'] >= a.since]
         inp = [r for r in read_lines(os.path.join(a.data_dir, 'input.jsonl'), lg) if r['t'] >= a.since]
+        dev = [r for r in read_lines(os.path.join(a.data_dir, 'device.jsonl'), lg) if r['t'] >= a.since]
         ev_paths = a.events if a.events is not None else find_events()
         names, acts = read_events(ev_paths, lg)
         acts = [x for x in acts if x[0] >= a.since]
-        table = rows(build(front, tabs, lg, inp, (names, acts)), files_read=bool(ev_paths))
+        table = rows(build(front, tabs, lg, inp, (names, acts), dev), files_read=bool(ev_paths))
         out = a.out or os.path.join(a.data_dir, 'time_table.jsonl')
         tmp = out + '.tmp'
         with open(tmp, 'w', encoding='utf-8') as f:
             for r in table:
                 f.write(json.dumps(r, ensure_ascii=False) + '\n')
         os.replace(tmp, out)
-        msg = '%d front lines, %d browser lines, %d input lines, %d file events from %d files -> %d rows in %s' % (len(front), len(tabs), len(inp), len(acts), len(ev_paths), len(table), out)
+        msg = '%d front lines, %d browser lines, %d input lines, %d device lines, %d file events from %d files -> %d rows in %s' % (len(front), len(tabs), len(inp), len(dev), len(acts), len(ev_paths), len(table), out)
         lg.info(msg)
         print(msg)
         return 0

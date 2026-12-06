@@ -12,18 +12,21 @@ flowchart TD
         F["Front window + idle<br/>symbiote_front.py<br/>BUILT+RAN"]
         I["Keys (kind only), clicks,<br/>scroll, mouse distance<br/>symbiote_input.py<br/>BUILT, UNTESTED"]
         B["Browser tabs<br/>extension + symbiote_browser.py<br/>BUILT+RAN"]
+        DV["Sound, lock, battery<br/>symbiote_device.py<br/>BUILT, UNTESTED"]
     end
     W --> EV[("events.jsonl<br/>one per watched folder<br/>create, modify, open, rename, delete")]
     F --> FR[("front.jsonl<br/>on change + every 30 s")]
     I --> IN[("input.jsonl<br/>1 line per clock minute")]
     B --> BT[("browser_tabs.jsonl")]
+    DV --> DJ[("device.jsonl<br/>1 line per clock minute")]
 
     subgraph BS["Stage B, MEASURE"]
-        M["learning/symbiote_measure.py<br/>front + browser BUILT+RAN<br/>input + file events BUILT, UNTESTED"]
+        M["learning/symbiote_measure.py<br/>front + browser BUILT+RAN<br/>input + device + file events BUILT, UNTESTED"]
     end
     FR --> M
     BT --> M
     IN --> M
+    DJ --> M
     EV --> M
     M --> TT[("time_table.jsonl<br/>5-min rows, 1-min slots<br/>rebuilt whole each run")]
 
@@ -33,7 +36,7 @@ flowchart TD
     EV --> AL["symbiote_algos.py<br/>file side: which files are hot, linked"]
     TT --> ME["symbiote_me.py (DC4)<br/>PLANNED: add time-table columns"]
 
-    subgraph GU["Stages C to E + I, first guess (GU1) PLANNED"]
+    subgraph GU["Stages C to E + I, first guess (GU1a) BUILT, UNTESTED on real data"]
         C["symbiote_clues.py<br/>one measure leans toward an option"]
         E["symbiote_combine.py<br/>leans become chances"]
         R[("receipts.jsonl<br/>how every guess was made")]
@@ -63,6 +66,7 @@ flowchart TD
 | `events.jsonl` (one per watched folder, in `~/.symbiote/places/<id>/`) | watcher | Algos (file side) **and measure** | file created, edited, opened, renamed, deleted | Feeds two things: the file table (which files matter) and the time table (what you did with files in each minute, and which file was in front). Live signals never go into it (B-1). |
 | `front.jsonl` | `symbiote_front.py` | measure | program, window title, idle, away | Says what was in front. |
 | `input.jsonl` | `symbiote_input.py` | measure | per minute: key kinds, shortcuts, clicks, scroll notches, mouse pixels | Keys and mouse are high-volume; keeping one line per minute keeps the file small. Never holds a letter (D-41). |
+| `device.jsonl` | `symbiote_device.py` | measure | per minute: seconds of sound and by which program, seconds locked, battery percent, plugged in, charger changes. `null` = could not read (sound needs `pycaw`) | One line per minute, like input; a reader that cannot read says so instead of writing zero. |
 | `browser_tabs.jsonl` | `symbiote_browser.py` | measure | page kind, site, title, playing, layout | Only the browser knows the page. |
 | `time_table.jsonl` | measure | timetable, clues, Me | the five 1-minute slots per 5-minute row, now with file opens and edits | One place every clue reads. Rebuilt whole, so a rule change can re-score the past. |
 | `receipts.jsonl` | GU1 | you, tests | the measures, clues fired, chances, what was shown, your answer | So a wrong guess can be traced. |
@@ -87,12 +91,12 @@ flowchart LR
 | 2 | **DC2d** measure reads input | `input.jsonl` -> `time_table.jsonl` | Closes the gap: the time table finally has the group 2 columns from R-2 | BUILT, UNTESTED |
 | 3 | **DC2e** measure reads file events | `events.jsonl` -> `time_table.jsonl` | Fills the "file code" and file activity part of R-2: which file you opened or saved in that minute, and which file was in front. Without it the time table knows how you worked but not on what | BUILT, UNTESTED |
 | 4 | **Run on your PC** | whole chain A -> B | Proves the hooks and the slots on real data. This is the only thing I can't do for you | NEXT, yours |
-| 5 | DC2f sound, lock, battery readers | Windows -> `input.jsonl` fields (or one more file) | R-2 lists sound seconds; the test script already shows how | PLANNED |
-| 6 | Phase 0 fixes (12 Linux test failures, `fullscreen_media`, numpy) | none | Clean base before more code | PLANNED |
+| 5 | **DC2f** sound, lock, battery readers | Windows -> `device.jsonl` -> `time_table.jsonl` | R-2 lists sound seconds; the test script already shows how | BUILT, UNTESTED |
+| 6 | Phase 0 fixes (12 Linux test failures, `fullscreen_media`, numpy) | none | Clean base before more code | DONE (0.1, 0.3, 0.5; 0.4 needs your word) |
 | 7 | **DC3** check Algos feed on a week | `time_table.jsonl` -> `symbiote_timetable.py` | It says "not enough yet" until 30 active minutes | BUILT, needs data |
 | 8 | **DC4** Me fingerprint | `time_table.jsonl` -> `symbiote_me.py` | Me must see how you work, not only which files | PLANNED |
 | 9 | **DC5** read a real week | all files | Find wrong data before building guesses on it | PLANNED |
-| 10 | **GU1** clues (now including the five file clues in 4b), combine, receipts | `time_table.jsonl` -> `receipts.jsonl` | The first guess, saved only, nothing asked | PLANNED |
+| 10 | **GU1** clues (now including the five file clues in 4b), combine, receipts | `time_table.jsonl` -> `receipts.jsonl` | The first guess, saved only, nothing asked | GU1a BUILT, UNTESTED (the five file clues are still to do) |
 | 11 | **CK1** setup + check-in bubble | spread -> bubble -> your answer -> time table | Your answers are the only way to know if a guess is right | PLANNED |
 | 12 | **LN1** learner | answers -> clue weights | Rules start as guesses; this is where they improve | PLANNED |
 

@@ -15,6 +15,7 @@ import http.server, socketserver, urllib.parse, datetime, traceback, webbrowser,
 import symbiote_browser
 import symbiote_front
 import symbiote_input
+import symbiote_device
 
 VERSION = '0.3.0-milestone1'
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -92,6 +93,7 @@ DEFAULTS = {
     'front_enabled': True, 'front_poll_seconds': 1.0, 'front_heartbeat_seconds': 30, 'front_idle_seconds': 120,
     'input_enabled': True, 'input_keys_enabled': True, 'input_mouse_enabled': True,
     'input_move_poll_seconds': 0.1,
+    'device_enabled': True, 'device_poll_seconds': 5.0, 'device_sound_enabled': True,
     'mascot_enabled': False, 'mascot_fps': 5, 'mascot_poll_seconds': 30,
     'mascot_always_on_top': True, 'mascot_hello_on_start': True,
 }
@@ -2357,7 +2359,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
     daemon_threads = True
-    allow_reuse_address = False
+    # Windows: reuse would let another program share our port, so keep it off there.
+    # Linux/macOS: reuse only skips TIME_WAIT leftovers and is safe (fixes 'no free port' on repeat runs).
+    allow_reuse_address = (os.name != 'nt')
 
 
 def make_server(daemon, port):
@@ -2416,6 +2420,10 @@ def serve(foreground=True, extra_paths=()):
         d.input = symbiote_input.start(CFG)
     except Exception:
         symbiote_front.get_logger().exception('could not start input listener')
+    try:
+        d.device = symbiote_device.start(CFG)
+    except Exception:
+        symbiote_front.get_logger().exception('could not start device reader')
     for p in extra_paths:
         try:
             d.add_place(p)
@@ -2427,10 +2435,11 @@ def serve(foreground=True, extra_paths=()):
     except KeyboardInterrupt:
         pass
     finally:
-        try:
-            d.input.close()
-        except Exception:
-            pass
+        for part in ('input', 'device'):
+            try:
+                getattr(d, part).close()
+            except Exception:
+                pass
         d.shutdown()
         try:
             os.remove(session_path())
