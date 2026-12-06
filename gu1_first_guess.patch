@@ -1,0 +1,573 @@
+diff --git a/docs/BUILD_TRACKER.md b/docs/BUILD_TRACKER.md
+index 3ba1138..12672b0 100644
+--- a/docs/BUILD_TRACKER.md
++++ b/docs/BUILD_TRACKER.md
+@@ -19,0 +20,6 @@ Legend: [x] done and checked on real data | [~] done, not yet checked on real da
++- [~] **DC2c** Input listener: `symbiote_input.py` runs the key, mouse and wheel hooks proved in `tools/live_signals_test.py`, writes one line per wall-clock minute to `input.jsonl` (kinds of keys only, D-41). Wired into `serve()` in `symbiote_watch.py`. Settings: `input_enabled`, `input_keys_enabled`, `input_mouse_enabled`, `input_move_poll_seconds`.
++  - Checked: `tests/test_input.py` (Linux). Not yet run on your PC.
++- [~] **DC2d** Measure reads `input.jsonl`: `learning/symbiote_measure.py` adds an `input` block (key kinds, shortcuts, clicks, scroll, mouse distance) and `input_n` to every 1-minute slot. A minute with no input lines is `input: null`, not zero (Decision Register R-2).
++  - Checked: `tests/test_input.py`. Not yet run on real `input.jsonl`.
++- [~] **DC2e** Measure reads file events: `learning/symbiote_measure.py` reads every folder's `events.jsonl` (under the Symbiote home, or `--events`) and adds a `files` block to each slot: your creates, edits and opens, files touched, top file, other-source events (sync, push, download), and the file in front (its name is in the window title). `files: null` when no events file was read.
++  - Checked: `tests/test_input.py`. Not yet run on your real events files.
+@@ -26 +32,3 @@ Legend: [x] done and checked on real data | [~] done, not yet checked on real da
+-- [ ] **GU1** Clues, combine, receipts (four options)
++- [~] **GU1a** First guess built, saved only, nothing asked: `learning/symbiote_clues.py` (16 clues, every one recorded even when silent or without data), `learning/symbiote_combine.py` (families, thin-data pull), `learning/symbiote_guess.py` (writes `receipts.jsonl`, one per 5-minute row; `explain` prints a receipt in plain words). Not built yet and listed in `NOT_BUILT`: title words, browser tags, split layout, sound, time of day, mouse_heavy, Algos file clues (hot, loop, co-edit).
++  - Checked: `tests/test_guess.py` and a synthetic run measure -> guess -> explain. Not yet run on real `time_table.jsonl`; every strength is a starting guess.
++- [ ] **GU1** Clues, combine, receipts (four options). Clues include the file side: `file_edit`, `file_open_burst`, `front_file_hot`, `front_file_loop`, `co_edit_group` (read from the time table `files` block and from Algos heat, loops and co-change). See `docs/PIPELINE_MAP.md` section 4b.
+diff --git a/learning/symbiote_clues.py b/learning/symbiote_clues.py
+new file mode 100644
+index 0000000..f76bf6c
+--- /dev/null
++++ b/learning/symbiote_clues.py
+@@ -0,0 +1,246 @@
++"""Stage C, CLUE (GU1). Each clue reads ONE measure from a 1-minute slot of the time table and leans toward the four
++options (learning, doing, resting, stuck; R-13). A clue never decides anything alone.
++
++evaluate(slot, ctx) returns one record per clue, ALWAYS, also for silent clues and clues with no data (D-50), so a
++past day can be re-scored when the weights change:
++  {name, family, measure, n, full_n, fired, lean, strength, base_strength}
++  measure   the raw number the clue looked at (None = no data in that minute)
++  n         how many lines or seconds are behind the measure; strength falls when n < full_n (thin data)
++  lean      {option: -1..+1}, only when fired, else all zero
++  strength  base strength * min(1, n / full_n); 0 when there is no data (a group with no data adds zero, R-17.4)
++
++Every number below is a STARTING GUESS (Design 5.16, stage C). Your answers change them (stage H).
++"""
++import json
++
++CLUES_VERSION = 'gu1-0'
++OPTIONS = ('learning', 'doing', 'resting', 'stuck')
++BROWSERS = {'chrome.exe', 'msedge.exe', 'brave.exe', 'opera.exe', 'vivaldi.exe', 'firefox.exe', 'chromium.exe'}
++
++
++def L(learning=0.0, doing=0.0, resting=0.0, stuck=0.0):
++    return {'learning': learning, 'doing': doing, 'resting': resting, 'stuck': stuck}
++
++
++ZERO = L()
++
++
++def _inp(slot):
++    return slot.get('input')
++
++
++def _typing(slot):
++    i = _inp(slot)
++    return i['typing_keys'] if i else None
++
++
++def _in_n(slot):
++    i = _inp(slot)
++    return (i.get('seconds') or 0.0, 45.0) if i else (0, 45.0)      # seconds of input listening behind the minute
++
++
++def _front_n(slot):
++    return slot.get('front_n', 0), 3
++
++
++def _browser_n(slot):
++    return slot.get('browser_n', 0), 2
++
++
++# ───────────────────────── one function per clue: slot, ctx -> (measure, n, full_n, lean or None) ─────────────────────────
++def _page(kind, lean, need=20.0, extra=None):
++    def f(slot, ctx):
++        n, full = _browser_n(slot)
++        if n == 0:
++            return None, 0, full, None
++        secs = (slot.get('page_kind_secs') or {}).get(kind, 0.0)
++        if secs < need:
++            return secs, n, full, None
++        out = dict(lean)
++        if extra:
++            out = extra(slot, out)
++        return secs, n, full, out
++    return f
++
++
++def _pdf_extra(slot, lean):                # slow scrolling and no typing make a PDF page stronger (Design 5.16)
++    i = _inp(slot)
++    if i and i['typing_keys'] == 0 and i['scroll_events'] > 0:
++        lean['learning'] = min(1.0, lean['learning'] + 0.3)
++    return lean
++
++
++def _video(slot, ctx):
++    n, full = _browser_n(slot)
++    if n == 0:
++        return None, 0, full, None
++    secs = (slot.get('page_kind_secs') or {}).get('video', 0.0)
++    play = slot.get('playing_secs', 0.0)
++    if secs < 20.0 or play < 20.0:
++        return secs, n, full, None
++    return secs, n, full, L(learning=0.3, resting=0.3)     # a lecture and music look the same; answers decide
++
++
++def typing_share(slot, ctx):
++    k = _typing(slot)
++    n, full = _in_n(slot)
++    if k is None:
++        return None, 0, full, None
++    return k, n, full, (L(doing=1.0, resting=-0.8, learning=-0.2) if k >= 10 else None)
++
++
++def backspace_heavy(slot, ctx):
++    i = _inp(slot)
++    n, full = _in_n(slot)
++    if not i:
++        return None, 0, full, None
++    k = i['typing_keys']
++    share = round(i['backspaces'] / k, 3) if k else 0.0
++    return share, n, full, (L(doing=0.5, stuck=0.3) if k >= 10 and share >= 0.15 else None)   # NOT stuck alone
++
++
++def scroll_slow(slot, ctx):
++    i = _inp(slot)
++    n, full = _in_n(slot)
++    if not i:
++        return None, 0, full, None
++    notches = i['notches_down'] + i['notches_up']
++    ok = i['scroll_events'] >= 5 and notches <= 20 and i['typing_keys'] < 5
++    return notches, n, full, (L(learning=0.6, resting=-0.4) if ok else None)
++
++
++def scroll_back(slot, ctx):                  # proxy: scrolled both ways in the minute (low confidence)
++    i = _inp(slot)
++    n, full = _in_n(slot)
++    if not i:
++        return None, 0, full, None
++    both = min(i['notches_down'], i['notches_up'])
++    return both, n, full, (L(learning=0.4, stuck=0.4, resting=-0.3) if both >= 2 else None)
++
++
++def cursor_still(slot, ctx):
++    i = _inp(slot)
++    n, full = _in_n(slot)
++    if not i:
++        return None, 0, full, None
++    still = i['mouse_px'] < 30 and i['typing_keys'] < 3 and slot.get('away_secs', 0.0) < 30
++    return i['mouse_px'], n, full, (L(learning=0.3, stuck=0.3, doing=-0.4) if still else None)
++
++
++def switch_many(slot, ctx):
++    n, full = _front_n(slot)
++    if n == 0:
++        return None, 0, full, None
++    sw = slot.get('switches', 0)
++    return sw, n, full, (L(stuck=0.5, resting=0.4, learning=-0.6) if sw >= 4 else None)
++
++
++def idle_long(slot, ctx):
++    n, full = _front_n(slot)
++    if n == 0:
++        return None, 0, full, None
++    a = slot.get('away_secs', 0.0)
++    return a, n, full, (L(resting=1.0, learning=-0.8, doing=-0.8, stuck=-0.5) if a >= 30 else None)
++
++
++def click_burst(slot, ctx):
++    i = _inp(slot)
++    n, full = _in_n(slot)
++    if not i:
++        return None, 0, full, None
++    r = i['rage_clicks']
++    return r, n, full, (L(stuck=1.0, doing=-0.5) if r >= 1 else None)
++
++
++def file_edit(slot, ctx):
++    f = slot.get('files')
++    if f is None:
++        return None, 0, 1, None
++    k = f['acts'].get('modify', 0) + f['acts'].get('create', 0)
++    return k, 1, 1, (L(doing=1.0, resting=-0.6) if k >= 1 else None)
++
++
++def file_open_no_edit(slot, ctx):
++    f = slot.get('files')
++    if f is None:
++        return None, 0, 1, None
++    o = f['acts'].get('open', 0)
++    k = f['acts'].get('modify', 0) + f['acts'].get('create', 0)
++    return o, 1, 1, (L(learning=0.7, doing=-0.2) if o >= 1 and k == 0 else None)
++
++
++def app_label(slot, ctx):
++    """The program in front is on one of your setup lists (stage F). Without lists there is no data. A browser is
++    'both' and leans neither way."""
++    lists = (ctx or {}).get('app_lists') or {}
++    n, full = _front_n(slot)
++    secs = slot.get('front_secs') or {}
++    if not lists or not secs or n == 0:
++        return None, 0, full, None
++    exe = max(secs, key=secs.get)
++    if exe in BROWSERS:
++        return exe, n, full, None
++    for opt in ('doing', 'learning'):
++        if exe in [x.lower() for x in lists.get(opt, [])]:
++            lean = L(doing=1.0, resting=-0.3) if opt == 'doing' else L(learning=1.0, resting=-0.3)
++            return exe, n, full, lean
++    return exe, n, full, None
++
++
++# name -> (family, base strength, function). Strength is higher for obvious facts, lower for weak clues (R-17.3).
++CLUES = {
++    'app_label':         ('Program',    1.0, app_label),
++    'page_pdf':          ('Browser',    0.8, _page('pdf', L(learning=0.7, resting=-0.6), extra=_pdf_extra)),
++    'page_video_sound':  ('Browser',    0.4, _video),
++    'page_ai_chat':      ('Browser',    0.5, _page('ai_chat', L(learning=0.4, doing=0.4, resting=-0.6))),
++    'page_social':       ('Browser',    0.6, _page('social', L(resting=0.8, learning=-0.5))),
++    'page_mail':         ('Browser',    0.6, _page('mail', L(doing=0.6, learning=-0.4))),
++    'typing_share':      ('Typing',     0.8, typing_share),
++    'backspace_heavy':   ('Typing',     0.4, backspace_heavy),
++    'scroll_slow':       ('Scrolling',  0.4, scroll_slow),
++    'scroll_back':       ('Scrolling',  0.25, scroll_back),
++    'cursor_still':      ('Stillness',  0.2, cursor_still),
++    'idle_long':         ('Stillness',  1.0, idle_long),
++    'switch_many':       ('Switching',  0.3, switch_many),
++    'click_burst':       ('Clicking',   0.5, click_burst),
++    'file_edit':         ('Files',      0.6, file_edit),
++    'file_open_no_edit': ('Files',      0.4, file_open_no_edit),
++}
++
++# Designed but not built yet (and why), so nothing is silently missing:
++NOT_BUILT = {
++    'page_title_learning': 'needs the page title; title words come after scoring is built (R-16, R-18)',
++    'page_title_music': 'same',
++    'browser_tag_mine': 'needs setup tags (stage F, CK1)',
++    'layout_split': 'adds both pages\' clues; wait for the first real split-screen data',
++    'sound_on': 'no sound reader yet (DC2f)',
++    'time_of_day': 'a learned habit only; comes with the learner (LN1)',
++    'mouse_heavy': 'live signals not checked for drag or pen use (R-14)',
++    'front_file_hot / front_file_loop / co_edit_group': 'need Algos heat, loops and groups connected (after GU1)',
++}
++
++
++def load_weights(path=None):
++    """Optional {clue: strength} file; clues not in it keep their starting strength. Returns (weights, version)."""
++    w = {k: v[1] for k, v in CLUES.items()}
++    version = 'start'
++    if path:
++        with open(path, encoding='utf-8') as f:
++            d = json.load(f)
++        w.update({k: float(v) for k, v in (d.get('weights') or d).items() if k in CLUES})
++        version = str(d.get('version', 'custom')) if 'weights' in d else 'custom'
++    return w, version
++
++
++def evaluate(slot, ctx=None, weights=None):
++    out = []
++    for name, (family, base, fn) in CLUES.items():
++        b = (weights or {}).get(name, base)
++        measure, n, full, lean = fn(slot, ctx or {})
++        fired = lean is not None
++        thin = min(1.0, n / full) if full else 0.0
++        out.append({'name': name, 'family': family, 'measure': measure,
++                    'n': round(n, 1) if isinstance(n, float) else n, 'full_n': full, 'fired': fired,
++                    'lean': {o: round(lean.get(o, 0.0), 3) for o in OPTIONS} if fired else dict(ZERO),
++                    'base_strength': b, 'strength': round(b * thin, 3) if measure is not None else 0.0})
++    return out
+diff --git a/learning/symbiote_combine.py b/learning/symbiote_combine.py
+new file mode 100644
+index 0000000..5aa3aed
+--- /dev/null
++++ b/learning/symbiote_combine.py
+@@ -0,0 +1,58 @@
++"""Stage E, COMBINE (GU1). Turns the clue records of one minute into a spread of chances over the four options.
++
++1. Every option starts at its base chance (your past rate; equal at first).
++2. Each fired clue adds its lean times its strength. Inside a FAMILY only the strongest clue counts in full and the
++   others count half (one event seen several ways must not be counted twice).
++3. The scores become chances that add to 100% (softmax over ln(base) + GAIN * evidence).
++4. Thin data pulls the answer toward the base chances. A clue with no data adds nothing.
++Everything it used is returned so the receipt can show it (Design 5.16, stage I).
++"""
++import math
++from collections import defaultdict
++
++import symbiote_clues as sc
++
++COMBINE_VERSION = 'gu1-0'
++GAIN = 1.5            # starting guess: how hard evidence moves the chances
++FAMILY_REST = 0.5     # starting guess: weight of the non-strongest clues in a family
++FULL_DATA = 2.0       # starting guess: summed data-fullness of the clues that had data, for no pull to the base
++
++
++def equal_base():
++    return {o: 1.0 / len(sc.OPTIONS) for o in sc.OPTIONS}
++
++
++def softmax(logits):
++    m = max(logits.values())
++    e = {k: math.exp(v - m) for k, v in logits.items()}
++    z = sum(e.values())
++    return {k: v / z for k, v in e.items()}
++
++
++def combine(records, base=None):
++    base = dict(base or equal_base())
++    z = sum(base.values())
++    base = {o: max(base.get(o, 0.0), 1e-6) / z for o in sc.OPTIONS}
++    fam = defaultdict(list)
++    for r in records:
++        if r['fired'] and r['strength'] > 0:
++            fam[r['family']].append(r)
++    evidence = {o: 0.0 for o in sc.OPTIONS}
++    used, winners = [], {}
++    for f, rs in sorted(fam.items()):
++        rs = sorted(rs, key=lambda r: -r['strength'])
++        winners[f] = rs[0]['name']
++        for i, r in enumerate(rs):
++            w = 1.0 if i == 0 else FAMILY_REST
++            used.append({'name': r['name'], 'family': f, 'weight': w})
++            for o in sc.OPTIONS:
++                evidence[o] += w * r['strength'] * r['lean'][o]
++    before = softmax({o: math.log(base[o]) + GAIN * evidence[o] for o in sc.OPTIONS})
++    fullness = sum(min(1.0, r['n'] / r['full_n']) for r in records if r['measure'] is not None and r['full_n'])
++    pull = min(1.0, fullness / FULL_DATA)
++    after = {o: pull * before[o] + (1 - pull) * base[o] for o in sc.OPTIONS}
++    has_data = any(r['measure'] is not None for r in records)
++    return {'base': {o: round(v, 4) for o, v in base.items()}, 'evidence': {o: round(v, 4) for o, v in evidence.items()},
++            'before_pull': {o: round(v, 4) for o, v in before.items()}, 'pull': round(pull, 3),
++            'chances': {o: round(v, 4) for o, v in after.items()}, 'used': used, 'family_winner': winners,
++            'has_data': has_data, 'top': max(after, key=after.get) if has_data else None}
+diff --git a/learning/symbiote_guess.py b/learning/symbiote_guess.py
+new file mode 100644
+index 0000000..a3f16f8
+--- /dev/null
++++ b/learning/symbiote_guess.py
+@@ -0,0 +1,136 @@
++"""First guess and receipts (GU1, stages C to E and I). Reads time_table.jsonl, runs the clues and the combiner on every
++1-minute slot, and writes one receipt per 5-minute row to receipts.jsonl. Nothing is asked and nothing is learned yet:
++`shown` and `answer` stay null until the check-in bubble exists (CK1).
++
++    python learning/symbiote_guess.py run [data_dir] [--out receipts.jsonl] [--weights w.json] [--app-lists lists.json]
++    python learning/symbiote_guess.py explain receipts.jsonl [N]     # plain words for receipt N (default: the last)
++
++Data movement: time_table.jsonl -> clues (per slot) -> combine (per slot) -> mean of the slots with data = the row's
++spread -> receipts.jsonl. Averaging slots is averaging Symbiote's own guesses, which R-17.6 allows.
++The receipt keeps the raw measure of EVERY clue (silent ones and no-data ones too) so a past row can be re-scored.
++"""
++import os, sys, json, argparse
++
++HERE = os.path.dirname(os.path.abspath(__file__))
++sys.path.insert(0, HERE)
++import symbiote_clues as sc
++import symbiote_combine as sb
++
++RECEIPT_VERSION = 'gu1-0'
++
++
++def read_rows(path):
++    rows = []
++    with open(path, encoding='utf-8') as f:
++        for ln in f:
++            try:
++                r = json.loads(ln)
++            except ValueError:
++                continue
++            if isinstance(r, dict) and 'slots' in r and isinstance(r.get('t'), (int, float)):
++                rows.append(r)
++    return sorted(rows, key=lambda r: r['t'])
++
++
++def guess_row(row, ctx=None, weights=None, weights_version='start', base=None):
++    """One receipt for one 5-minute row."""
++    slots, chances_by_slot = {}, []
++    for m in sorted(row['slots'], key=int):
++        slot = row['slots'][m]
++        recs = sc.evaluate(slot, ctx, weights)
++        res = sb.combine(recs, base)
++        slots[m] = {'clues': recs, 'combine': res}
++        if res['has_data']:
++            chances_by_slot.append(res['chances'])
++    if chances_by_slot:
++        row_ch = {o: round(sum(c[o] for c in chances_by_slot) / len(chances_by_slot), 4) for o in sc.OPTIONS}
++        order = sorted(row_ch, key=row_ch.get, reverse=True)
++        top = order[0]
++    else:
++        row_ch, order, top = None, [], None
++    prog = {}
++    for s in row['slots'].values():
++        for k, v in (s.get('front_secs') or {}).items():
++            prog[k] = prog.get(k, 0.0) + v
++    return {'t': row['t'], 'type': 'receipt', 'version': RECEIPT_VERSION, 'clues_version': sc.CLUES_VERSION,
++            'combine_version': sb.COMBINE_VERSION, 'weights_version': weights_version,
++            'program': max(prog, key=prog.get) if prog else None,
++            'file': next((s['files']['front_file'] for s in row['slots'].values()
++                          if s.get('files') and s['files'].get('front_file')), None),
++            'slots_with_data': len(chances_by_slot), 'chances': row_ch, 'order': order, 'guess': top,
++            'slots': slots, 'shown': None, 'answer': None}
++
++
++def run(data_dir, out=None, weights_path=None, lists_path=None, base=None):
++    rows = read_rows(os.path.join(data_dir, 'time_table.jsonl'))
++    weights, wv = sc.load_weights(weights_path)
++    ctx = {}
++    if lists_path:
++        with open(lists_path, encoding='utf-8') as f:
++            ctx['app_lists'] = json.load(f)
++    receipts = [guess_row(r, ctx, weights, wv, base) for r in rows]
++    out = out or os.path.join(data_dir, 'receipts.jsonl')
++    tmp = out + '.tmp'
++    with open(tmp, 'w', encoding='utf-8') as f:
++        for r in receipts:
++            f.write(json.dumps(r, ensure_ascii=False) + '\n')
++    os.replace(tmp, out)
++    return receipts, out
++
++
++def explain(rc):
++    """Plain words, bottom up (the error ladder): data -> measures -> clues -> families -> chances."""
++    L = ['Receipt for the 5 minutes starting at t=%s (program %s, file %s)' % (rc['t'], rc['program'], rc['file']),
++         'Versions: clues %s, combine %s, weights %s' % (rc['clues_version'], rc['combine_version'], rc['weights_version'])]
++    if not rc['guess']:
++        return '\n'.join(L + ['No guess: none of the clues had data in these minutes.'])
++    for m, s in sorted(rc['slots'].items(), key=lambda kv: int(kv[0])):
++        res = s['combine']
++        if not res['has_data']:
++            L.append('Minute %s: no data from any clue.' % m)
++            continue
++        L.append('Minute %s: top %s, chances %s' % (m, res['top'], ', '.join('%s %d%%' % (o, round(100 * v)) for o, v in res['chances'].items())))
++        for r in s['clues']:
++            if r['fired']:
++                lean = ', '.join('%s %+g' % (o, v) for o, v in r['lean'].items() if v)
++                L.append('   on:  %s (family %s) measure=%s, n=%s/%s, strength %s, leans %s' % (
++                    r['name'], r['family'], r['measure'], r['n'], r['full_n'], r['strength'], lean))
++        quiet = [r['name'] for r in s['clues'] if not r['fired'] and r['measure'] is not None]
++        nodata = [r['name'] for r in s['clues'] if r['measure'] is None]
++        L.append('   quiet (had data, did not fire): %s' % (', '.join(quiet) or 'none'))
++        L.append('   no data: %s' % (', '.join(nodata) or 'none'))
++        L.append('   family winners: %s; pulled toward base by %d%% (thin data)' % (res['family_winner'], round(100 * (1 - res['pull']))))
++    L.append('Row guess: %s. Order: %s. Chances: %s' % (rc['guess'], ' > '.join(rc['order']), rc['chances']))
++    L.append('Shown to you: %s. Your answer: %s.' % (rc['shown'], rc['answer']))
++    return '\n'.join(L)
++
++
++def main(argv=None):
++    ap = argparse.ArgumentParser()
++    sub = ap.add_subparsers(dest='cmd', required=True)
++    r = sub.add_parser('run')
++    r.add_argument('data_dir', nargs='?', default=os.path.dirname(HERE))
++    r.add_argument('--out')
++    r.add_argument('--weights')
++    r.add_argument('--app-lists')
++    e = sub.add_parser('explain')
++    e.add_argument('path')
++    e.add_argument('n', nargs='?', type=int, default=-1)
++    a = ap.parse_args(argv)
++    if a.cmd == 'run':
++        receipts, out = run(a.data_dir, a.out, a.weights, a.app_lists)
++        g = {}
++        for rc in receipts:
++            g[rc['guess']] = g.get(rc['guess'], 0) + 1
++        print('%d rows -> %s; guesses: %s' % (len(receipts), out, g))
++        return 0
++    rcs = [json.loads(x) for x in open(a.path, encoding='utf-8') if x.strip()]
++    if not rcs:
++        print('no receipts')
++        return 1
++    print(explain(rcs[a.n]))
++    return 0
++
++
++if __name__ == '__main__':
++    sys.exit(main())
+diff --git a/tests/test_guess.py b/tests/test_guess.py
+new file mode 100644
+index 0000000..8bc99eb
+--- /dev/null
++++ b/tests/test_guess.py
+@@ -0,0 +1,93 @@
++import os, sys, json
++sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'learning'))
++import symbiote_clues as sc
++import symbiote_combine as sb
++import symbiote_guess as sg
++
++
++def slot(**kw):
++    s = {'front_n': 3, 'front_top': 'code.exe', 'front_secs': {'code.exe': 60.0}, 'away_secs': 0.0, 'switches': 0,
++         'browser_n': 0, 'page_changes': 0, 'page_kind_secs': {}, 'playing_secs': 0.0, 'split_secs': 0.0,
++         'input_n': 0, 'input': None, 'files': None}
++    s.update(kw)
++    return s
++
++
++def inp(**kw):
++    d = {'seconds': 60.0, 'typing_keys': 0, 'backspaces': 0, 'mouse_px': 500, 'scroll_events': 0, 'notches_down': 0.0,
++         'notches_up': 0.0, 'rage_clicks': 0, 'keys': {}, 'shortcuts': {}, 'clicks': {}}
++    d.update(kw)
++    return d
++
++
++def by(recs):
++    return {r['name']: r for r in recs}
++
++
++def test_every_clue_is_recorded_even_when_silent_or_without_data():
++    recs = sc.evaluate(slot())
++    assert {r['name'] for r in recs} == set(sc.CLUES)
++    r = by(recs)
++    assert r['typing_share']['measure'] is None and r['typing_share']['strength'] == 0.0     # no input = no data
++    assert r['idle_long']['measure'] == 0.0 and not r['idle_long']['fired']                  # data, but silent
++    assert all(set(x['lean']) == set(sc.OPTIONS) for x in recs)
++
++
++def test_no_data_adds_zero_and_gives_no_guess():
++    res = sb.combine(sc.evaluate(slot(front_n=0, front_secs={})))
++    assert res['has_data'] is False and res['top'] is None
++    assert res['chances'] == res['base']
++
++
++def test_typing_and_file_edit_lean_doing():
++    s = slot(input_n=1, input=inp(typing_keys=40, backspaces=2), files={'acts': {'modify': 1}})
++    res = sb.combine(sc.evaluate(s))
++    assert res['top'] == 'doing' and res['chances']['doing'] > 0.6
++    assert abs(sum(res['chances'].values()) - 1) < 1e-3
++
++
++def test_pdf_with_slow_scroll_and_no_typing_leans_learning():
++    s = slot(browser_n=2, page_kind_secs={'pdf': 55.0}, input_n=1, input=inp(scroll_events=12, notches_down=6.0))
++    assert sb.combine(sc.evaluate(s))['top'] == 'learning'
++
++
++def test_idle_leans_resting_strongly():
++    res = sb.combine(sc.evaluate(slot(away_secs=50.0)))
++    assert res['top'] == 'resting' and res['chances']['resting'] > 0.5
++
++
++def test_family_counts_strongest_full_and_others_half():
++    s = slot(input_n=1, input=inp(typing_keys=30, backspaces=10))      # typing_share + backspace_heavy: one family
++    recs = sc.evaluate(s)
++    res = sb.combine(recs)
++    w = {u['name']: u['weight'] for u in res['used'] if u['family'] == 'Typing'}
++    assert w == {'typing_share': 1.0, 'backspace_heavy': 0.5} and res['family_winner']['Typing'] == 'typing_share'
++
++
++def test_thin_data_lowers_strength_and_pulls_to_base():
++    full = by(sc.evaluate(slot(input_n=1, input=inp(typing_keys=40, seconds=60.0))))['typing_share']['strength']
++    thin = by(sc.evaluate(slot(input_n=1, input=inp(typing_keys=40, seconds=9.0))))['typing_share']['strength']
++    assert thin < full / 3
++    only_front = sb.combine(sc.evaluate(slot(front_n=1, away_secs=50.0)))
++    assert only_front['pull'] < 1.0 and only_front['chances']['resting'] < only_front['before_pull']['resting']
++
++
++def test_app_label_needs_lists_and_browser_is_neutral():
++    assert by(sc.evaluate(slot()))['app_label']['measure'] is None
++    ctx = {'app_lists': {'doing': ['Code.exe'], 'learning': ['sumatrapdf.exe']}}
++    assert by(sc.evaluate(slot(), ctx))['app_label']['lean']['doing'] == 1.0
++    b = by(sc.evaluate(slot(front_secs={'chrome.exe': 60.0}), ctx))['app_label']
++    assert b['measure'] == 'chrome.exe' and not b['fired']
++
++
++def test_run_writes_one_receipt_per_row_and_explains(tmp_path):
++    row = {'t': 600.0, 'slots': {'0': slot(input_n=1, input=inp(typing_keys=40), files={'acts': {'modify': 2}, 'front_file': 'p1:a.md'}),
++                                 '1': slot(front_n=0, front_secs={})}}
++    (tmp_path / 'time_table.jsonl').write_text(json.dumps(row) + '\n')
++    receipts, out = sg.run(str(tmp_path))
++    rc = json.loads(open(out, encoding='utf-8').read().splitlines()[0])
++    assert len(receipts) == 1 and rc['guess'] == 'doing' and rc['slots_with_data'] == 1 and rc['file'] == 'p1:a.md'
++    assert rc['shown'] is None and rc['answer'] is None
++    assert len(rc['slots']['0']['clues']) == len(sc.CLUES)                  # silent and no-data clues are saved too
++    text = sg.explain(rc)
++    assert 'typing_share' in text and 'Minute 1: no data' in text and 'Row guess: doing' in text

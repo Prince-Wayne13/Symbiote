@@ -17,13 +17,19 @@ Legend: [x] done and checked on real data | [~] done, not yet checked on real da
 - [x] **DC2b** Measure: `learning/symbiote_measure.py` writes `time_table.jsonl` (5-minute rows, 1-minute slots). Browser rules from 5.16 stage B.
   - Checked: your real run gave 34 rows from 330 front and 46 browser lines; PDF stretch gave PDF seconds; Symbiote's own page ignored.
   - Fixed after the real run: lock screen (`lockapp.exe`) counts as away; Symbiote's own page and folder dialog are labelled `(symbiote)` and kept out of active time.
+- [~] **DC2c** Input listener: `symbiote_input.py` runs the key, mouse and wheel hooks proved in `tools/live_signals_test.py`, writes one line per wall-clock minute to `input.jsonl` (kinds of keys only, D-41). Wired into `serve()` in `symbiote_watch.py`. Settings: `input_enabled`, `input_keys_enabled`, `input_mouse_enabled`, `input_move_poll_seconds`.
+  - Checked: `tests/test_input.py` (Linux). Not yet run on your PC.
+- [~] **DC2d** Measure reads `input.jsonl`: `learning/symbiote_measure.py` adds an `input` block (key kinds, shortcuts, clicks, scroll, mouse distance) and `input_n` to every 1-minute slot. A minute with no input lines is `input: null`, not zero (Decision Register R-2).
+  - Checked: `tests/test_input.py`. Not yet run on real `input.jsonl`.
+- [~] **DC2e** Measure reads file events: `learning/symbiote_measure.py` reads every folder's `events.jsonl` (under the Symbiote home, or `--events`) and adds a `files` block to each slot: your creates, edits and opens, files touched, top file, other-source events (sync, push, download), and the file in front (its name is in the window title). `files: null` when no events file was read.
+  - Checked: `tests/test_input.py`. Not yet run on your real events files.
 - [~] **DC3** Feed Algos: `load_time_table`, `time_table_matrix`, `time_table_facts` in `learning/symbiote_timetable.py` (separate file, not inside `symbiote_algos.py`); CLI `python learning/symbiote_timetable.py facts time_table.jsonl`.
   - Checked: runs on your real front file; says "not enough yet" (7 active minutes, needs 30). Not yet checked on a full week.
 - [ ] **DC4** Feed Me: add the time-table columns to Me's fingerprint
 - [ ] **DC5** Read the results for a real week, list what is wrong, fix data first
 
 ## Phase 2: guess, ask, learn
-- [ ] **GU1** Clues, combine, receipts (four options)
+- [ ] **GU1** Clues, combine, receipts (four options). Clues include the file side: `file_edit`, `file_open_burst`, `front_file_hot`, `front_file_loop`, `co_edit_group` (read from the time table `files` block and from Algos heat, loops and co-change). See `docs/PIPELINE_MAP.md` section 4b.
 - [ ] **CK1** Setup labels and the check-in bubble
 - [ ] **LN1** Counting learner
 

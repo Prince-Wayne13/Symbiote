@@ -1,0 +1,52 @@
+diff --git a/docs/BUILD_TRACKER.md b/docs/BUILD_TRACKER.md
+index ef77f0a..bf66378 100644
+--- a/docs/BUILD_TRACKER.md
++++ b/docs/BUILD_TRACKER.md
+@@ -29,7 +29,7 @@ Legend: [x] done and checked on real data | [~] done, not yet checked on real da
+ - [ ] **DC5** Read the results for a real week, list what is wrong, fix data first
+ 
+ ## Phase 2: guess, ask, learn
+-- [ ] **GU1** Clues, combine, receipts (four options)
++- [ ] **GU1** Clues, combine, receipts (four options). Clues include the file side: `file_edit`, `file_open_burst`, `front_file_hot`, `front_file_loop`, `co_edit_group` (read from the time table `files` block and from Algos heat, loops and co-change). See `docs/PIPELINE_MAP.md` section 4b.
+ - [ ] **CK1** Setup labels and the check-in bubble
+ - [ ] **LN1** Counting learner
+ 
+diff --git a/docs/PIPELINE_MAP.md b/docs/PIPELINE_MAP.md
+index dde9ea3..5df762b 100644
+--- a/docs/PIPELINE_MAP.md
++++ b/docs/PIPELINE_MAP.md
+@@ -27,6 +27,8 @@ flowchart TD
+     EV --> M
+     M --> TT[("time_table.jsonl<br/>5-min rows, 1-min slots<br/>rebuilt whole each run")]
+ 
++    TT -->|"what you were doing when a file was hot"| AL
++    AL -->|"hot files, open loops, co-edited groups"| C
+     TT --> TL["learning/symbiote_timetable.py<br/>facts for Algos (DC3)<br/>BUILT, needs a full week"]
+     EV --> AL["symbiote_algos.py<br/>file side: which files are hot, linked"]
+     TT --> ME["symbiote_me.py (DC4)<br/>PLANNED: add time-table columns"]
+@@ -90,10 +92,24 @@ flowchart LR
+ | 7 | **DC3** check Algos feed on a week | `time_table.jsonl` -> `symbiote_timetable.py` | It says "not enough yet" until 30 active minutes | BUILT, needs data |
+ | 8 | **DC4** Me fingerprint | `time_table.jsonl` -> `symbiote_me.py` | Me must see how you work, not only which files | PLANNED |
+ | 9 | **DC5** read a real week | all files | Find wrong data before building guesses on it | PLANNED |
+-| 10 | **GU1** clues, combine, receipts | `time_table.jsonl` -> `receipts.jsonl` | The first guess, saved only, nothing asked | PLANNED |
++| 10 | **GU1** clues (now including the five file clues in 4b), combine, receipts | `time_table.jsonl` -> `receipts.jsonl` | The first guess, saved only, nothing asked | PLANNED |
+ | 11 | **CK1** setup + check-in bubble | spread -> bubble -> your answer -> time table | Your answers are the only way to know if a guess is right | PLANNED |
+ | 12 | **LN1** learner | answers -> clue weights | Rules start as guesses; this is where they improve | PLANNED |
+ 
++## 4b. Where the file side joins the guess (this closes the Algos dead end)
++
++Algos turns `events.jsonl` into facts about your files: which are hot, which are open loops, which are edited together. Until now nothing in the guess stages read those facts. They go in as extra clues next to the existing ones (Design 5.16, stage C table). These are guesses, like every clue there, and your answers change their strength.
++
++| Clue (proposed) | Reads | Comes from | Points toward | Why |
++|---|---|---|---|---|
++| `file_edit` | edits or creates of your files in the minute | time table `files.acts` (events.jsonl) | Doing | Saving a file is the plainest sign of making something |
++| `file_open_burst` | 3 or more opens in the minute | time table `files.acts` | Learning (gathering sources) or Stuck | Hunting for the right file; answers decide |
++| `front_file_hot` | the file in front is one of your hottest | Algos heat + time table `files.front_file` | the label of that file's folder | Ties the minute to a thing you care about |
++| `front_file_loop` | the file in front is an open loop | Algos loops + time table `files.front_file` | Doing | You are working through something unfinished |
++| `co_edit_group` | the file in front belongs to a group edited together | Algos co-change + `files.front_file` | the label of that group | Answers "which of your things is this for?" (CK1) |
++
++Data movement: `events.jsonl` -> Algos (heat, loops, groups) -> clues, and `events.jsonl` -> measure -> `time_table.jsonl` -> clues (the per-minute file activity). Both routes end in the clue stage, so file data is used twice: once as "what you did to files this minute" and once as "how much that file matters".
++
+ ## 5. Defaults I used so nothing blocks (change any time, none needed to proceed)
+ 
+ | # | Default | Where it is set |

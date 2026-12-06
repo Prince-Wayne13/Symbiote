@@ -1,0 +1,966 @@
+{
+  "meta": {
+    "tool": "symbiote live_signals_test",
+    "os": "Windows-11-10.0.26100-SP0",
+    "python": "3.14.3",
+    "config": {
+      "study_programs": [
+        "code.exe",
+        "cursor.exe",
+        "obsidian.exe",
+        "notepad.exe",
+        "winword.exe",
+        "powerpnt.exe",
+        "excel.exe",
+        "acrord32.exe",
+        "sumatrapdf.exe",
+        "windowsterminal.exe",
+        "pycharm64.exe",
+        "idea64.exe",
+        "devenv.exe",
+        "onenote.exe"
+      ],
+      "distraction_programs": [
+        "discord.exe",
+        "steam.exe",
+        "whatsapp.exe",
+        "telegram.exe",
+        "epicgameslauncher.exe",
+        "netflix.exe"
+      ],
+      "session_gap_s": 300.0
+    },
+    "mode": "live",
+    "sound_reader": "unavailable: pip install pycaw"
+  },
+  "summary": {
+    "signals_checked": 58,
+    "seen": 31,
+    "not_seen": 27,
+    "not_seen_ids": [
+      "tiny_shaking",
+      "right_click",
+      "rage_click",
+      "selecting",
+      "horizontal_scroll",
+      "scrollbar_drag",
+      "back_forward",
+      "zoom",
+      "page_in_title",
+      "ctrl_f",
+      "copy_paste",
+      "copy_paste_cross_app",
+      "typing_speed",
+      "backspace_share",
+      "tab_switch_shortcuts",
+      "arrow_keys",
+      "home_end",
+      "ctrl_tab",
+      "screenshot",
+      "sleep_wake",
+      "lock_unlock",
+      "reading_vs_writing",
+      "reference_to_write",
+      "study_vs_distraction",
+      "battery_events",
+      "audio_programs",
+      "keyboard_layout"
+    ],
+    "rules_fired": 4
+  },
+  "checklist": [
+    {
+      "section": "1 Mouse",
+      "id": "mouse_motion",
+      "signal": "Cursor speed, smoothness, path wandering",
+      "seen": true,
+      "verdict": "YES - seen",
+      "evidence": "15422px moved, median speed 360.4 px/s, p95 5991.5, wandering ratio 1.3"
+    },
+    {
+      "section": "1 Mouse",
+      "id": "tiny_shaking",
+      "signal": "Tiny shaking of the cursor",
+      "seen": false,
+      "verdict": "NOT SEEN - hold the mouse and let your hand tremble slightly (may not happen naturally)",
+      "evidence": ""
+    },
+    {
+      "section": "1 Mouse",
+      "id": "cursor_zones",
+      "signal": "Cursor parked on the document or at the edge",
+      "seen": true,
+      "verdict": "YES - seen",
+      "evidence": "on document 90.6s, window edge 8.8s"
+    },
+    {
+      "section": "1 Mouse",
+      "id": "drift_to_taskbar_tabs_close",
+      "signal": "Cursor drifting toward taskbar, tabs or close button",
+      "seen": true,
+      "verdict": "YES - seen",
+      "evidence": "{'tab_or_title_bar': 3}"
+    },
+    {
+      "section": "1 Mouse",
+      "id": "hover_still",
+      "signal": "Hovering still over the page",
+      "seen": true,
+      "verdict": "YES - seen",
+      "evidence": "9 episodes, 61.8s total"
+    },
+    {
+      "section": "1 Mouse",
+      "id": "following_text",
+      "signal": "Following text with the cursor (rough)",
+      "seen": true,
+      "verdict": "YES - seen",
+      "evidence": "4 seconds that looked like it"
+    },
+    {
+      "section": "1 Mouse",
+      "id": "clicks",
+      "signal": "Clicks",
+      "seen": true,
+      "verdict": "YES - seen",
+      "evidence": "{'left': 14}"
+    },
+    {
+      "section": "1 Mouse",
+      "id": "right_click",
+      "signal": "Right-clicks",
+      "seen": false,
+      "verdict": "NOT SEEN - right-click something",
+      "evidence": ""
+    },
+    {
+      "section": "1 Mouse",
+      "id": "double_click",
+      "signal": "Double-clicks",
+      "seen": true,
+      "verdict": "YES - seen",
+      "evidence": "4"
+    },
+    {
+      "section": "1 Mouse",
+      "id": "rage_click",
+      "signal": "Rage clicks",
+      "seen": false,
+      "verdict": "NOT SEEN - click the same spot 4+ times within 1.5 s",
+      "evidence": ""
+    },
+    {
+      "section": "1 Mouse",
+      "id": "selecting",
+      "signal": "Selecting text (drag)",
+      "seen": false,
+      "verdict": "NOT SEEN - click-and-drag across some text",
+      "evidence": ""
+    },
+    {
+      "section": "2 Scrolling",
+      "id": "scroll_wheel",
+      "signal": "Scroll speed, direction, bursts",
+      "seen": true,
+      "verdict": "YES - seen",
+      "evidence": "561 events, down 33.8 / up 12.9 notches, 8 bursts, median 3.6 notches/s, looks like touchpad"
+    },
+    {
+      "section": "2 Scrolling",
+      "id": "scroll_back",
+      "signal": "Scroll-backs (down then up)",
+      "seen": true,
+      "verdict": "YES - seen",
+      "evidence": "3 scroll-backs, median 3.0 notches"
+    },
+    {
+      "section": "2 Scrolling",
+      "id": "wheel_vs_touchpad",
+      "signal": "Wheel versus touchpad",
+      "seen": true,
+      "verdict": "YES - seen",
+      "evidence": "wheel-style events 0, touchpad-style events 561"
+    },
+    {
+      "section": "2 Scrolling",
+      "id": "horizontal_scroll",
+      "signal": "Side-to-side scrolling",
+      "seen": false,
+      "verdict": "NOT SEEN - scroll sideways (Shift+wheel does NOT count; use a tilt wheel or two-finger sideways swipe)",
+      "evidence": ""
+    },
+    {
+      "section": "2 Scrolling",
+      "id": "scrollbar_drag",
+      "signal": "Dragging the scrollbar",
+      "seen": false,
+      "verdict": "NOT SEEN - drag the scrollbar at the right edge of a window",
+      "evidence": ""
+    },
+    {
+      "section": "2 Scrolling",
+      "id": "scroll_keys",
+      "signal": "Arrow / PageUp / PageDown / Space / Home / End",
+      "seen": true,
+      "verdict": "YES - seen",
+      "evidence": "{'pagedown': 4, 'pageup': 8} (arrows and space are also used while editing, so treat as rough)"
+    },
+    {
+      "section": "2 Scrolling",
+      "id": "back_forward",
+      "signal": "Back and forward (mouse side buttons, Alt+arrows)",
+      "seen": false,
+      "verdict": "NOT SEEN - press a mouse side button or Alt+Left / Alt+Right",
+      "evidence": ""
+    },
+    {
+      "section": "2 Scrolling",
+      "id": "scroll_unfocused",
+      "signal": "Scrolling a window that is not focused (split screen)",
+      "seen": true,
+      "verdict": "YES - seen",
+      "evidence": "17 events; scroll by program under cursor {'chrome.exe': 544, 'explorer.exe': 17}"
+    },
+    {
+      "section": "3 Screen",
+      "id": "resize",
+      "signal": "Window resize / move",
+      "seen": true,
+      "verdict": "YES - seen",
+      "evidence": "2 resizes/maximises, 0 moves"
+    },
+    {
+      "section": "3 Screen",
+      "id": "fullscreen",
+      "signal": "Fullscreen",
+      "seen": true,
+      "verdict": "YES - seen",
+      "evidence": "3 entries, 101.1s"
+    },
+    {
+      "section": "3 Screen",
+      "id": "split_screen",
+      "signal": "Split screen (window about half the monitor width)",
+      "seen": true,
+      "verdict": "YES - seen",
+      "evidence": "4.8s"
+    },
+    {
+      "section": "3 Screen",
+      "id": "monitor",
+      "signal": "Which monitor",
+      "seen": true,
+      "verdict": "YES - seen",
+      "evidence": "monitors seen: [0]"
+    },
+    {
+      "section": "3 Screen",
+      "id": "zoom",
+      "signal": "Zoom changes (Ctrl+wheel, Ctrl+plus/minus)",
+      "seen": false,
+      "verdict": "NOT SEEN - zoom a page with Ctrl+wheel or Ctrl+plus",
+      "evidence": ""
+    },
+    {
+      "section": "3 Screen",
+      "id": "dark_mode",
+      "signal": "Dark mode setting",
+      "seen": true,
+      "verdict": "YES - seen",
+      "evidence": "dark mode: True"
+    },
+    {
+      "section": "3 Screen",
+      "id": "fullscreen_windows",
+      "signal": "Fullscreen confirmed by Windows itself",
+      "seen": true,
+      "verdict": "YES - seen",
+      "evidence": "19.7s per Windows; my own detection saw 3 entries"
+    },
+    {
+      "section": "4 Content",
+      "id": "page_in_title",
+      "signal": "Page number visible in a window title",
+      "seen": false,
+      "verdict": "NOT SEEN - open a PDF or slides whose title shows \"Page 3 of 10\" / \"Slide 4\" and move between pages",
+      "evidence": ""
+    },
+    {
+      "section": "4 Content",
+      "id": "ctrl_f",
+      "signal": "Ctrl+F used",
+      "seen": false,
+      "verdict": "NOT SEEN - press Ctrl+F",
+      "evidence": ""
+    },
+    {
+      "section": "4 Content",
+      "id": "copy_paste",
+      "signal": "Copy and where you paste",
+      "seen": false,
+      "verdict": "NOT SEEN - copy something (Ctrl+C) in one app and paste (Ctrl+V) in another",
+      "evidence": ""
+    },
+    {
+      "section": "4 Content",
+      "id": "copy_paste_cross_app",
+      "signal": "Copy in one program, paste in a DIFFERENT one",
+      "seen": false,
+      "verdict": "NOT SEEN - copy in VS Code (Ctrl+C), paste in Chrome (Ctrl+V), and the reverse",
+      "evidence": ""
+    },
+    {
+      "section": "5 Keyboard",
+      "id": "typing_speed",
+      "signal": "Typing speed, bursts, pauses",
+      "seen": false,
+      "verdict": "NOT SEEN - type at least a few sentences",
+      "evidence": ""
+    },
+    {
+      "section": "5 Keyboard",
+      "id": "backspace_share",
+      "signal": "Backspace share",
+      "seen": false,
+      "verdict": "NOT SEEN - make a typo and fix it",
+      "evidence": ""
+    },
+    {
+      "section": "5 Keyboard",
+      "id": "tab_switch_shortcuts",
+      "signal": "Alt+Tab / Ctrl+Tab",
+      "seen": false,
+      "verdict": "NOT SEEN - press Alt+Tab or Ctrl+Tab",
+      "evidence": ""
+    },
+    {
+      "section": "5 Keyboard",
+      "id": "arrow_keys",
+      "signal": "Arrow keys",
+      "seen": false,
+      "verdict": "NOT SEEN - press an arrow key",
+      "evidence": ""
+    },
+    {
+      "section": "5 Keyboard",
+      "id": "home_end",
+      "signal": "Home / End",
+      "seen": false,
+      "verdict": "NOT SEEN - press Home or End",
+      "evidence": ""
+    },
+    {
+      "section": "5 Keyboard",
+      "id": "ctrl_tab",
+      "signal": "Ctrl+Tab",
+      "seen": false,
+      "verdict": "NOT SEEN - press Ctrl+Tab in a browser or VS Code",
+      "evidence": ""
+    },
+    {
+      "section": "5 Keyboard",
+      "id": "screenshot",
+      "signal": "Screenshot shortcut (Win+Shift+S or PrintScreen)",
+      "seen": false,
+      "verdict": "NOT SEEN - press Win+Shift+S (Esc to cancel)",
+      "evidence": ""
+    },
+    {
+      "section": "6 Apps",
+      "id": "time_per_program",
+      "signal": "Time in each program",
+      "seen": true,
+      "verdict": "YES - seen",
+      "evidence": "{'chrome.exe': 59.8, 'explorer.exe': 38.5, 'code.exe': 7.6, 'searchhost.exe': 0.9}"
+    },
+    {
+      "section": "6 Apps",
+      "id": "switches",
+      "signal": "Switches and which program to which",
+      "seen": true,
+      "verdict": "YES - seen",
+      "evidence": "6 switches, e.g. {'explorer.exe -> chrome.exe': 2, 'code.exe -> chrome.exe': 1, 'chrome.exe -> searchhost.exe': 1}"
+    },
+    {
+      "section": "6 Apps",
+      "id": "windows_open",
+      "signal": "Number of windows open",
+      "seen": true,
+      "verdict": "YES - seen",
+      "evidence": "min/max/last [7, 7, 7]"
+    },
+    {
+      "section": "7 Idle",
+      "id": "idle_bands",
+      "signal": "Idle time in bands",
+      "seen": true,
+      "verdict": "YES - seen",
+      "evidence": "{'under_10s': 102.6, '10_to_60s': 4.3}"
+    },
+    {
+      "section": "7 Idle",
+      "id": "sleep_wake",
+      "signal": "Sleep / lid / lock shows as a pause, and time to first action after waking",
+      "seen": false,
+      "verdict": "NOT SEEN - close the lid or sleep the laptop for 20+ s, then wake it and start using it (the script keeps running)",
+      "evidence": ""
+    },
+    {
+      "section": "7 Idle",
+      "id": "lock_unlock",
+      "signal": "Lock and unlock (Win+L or timeout), manual versus timeout",
+      "seen": false,
+      "verdict": "NOT SEEN - press Win+L, wait 10 s, sign back in",
+      "evidence": ""
+    },
+    {
+      "section": "8 Time",
+      "id": "clock",
+      "signal": "Time of day / weekday",
+      "seen": true,
+      "verdict": "YES - seen",
+      "evidence": "Sunday hour 12"
+    },
+    {
+      "section": "8 Time",
+      "id": "internet",
+      "signal": "Internet up/down (checked every 15 s)",
+      "seen": true,
+      "verdict": "YES - seen",
+      "evidence": "up 100.0% of 8 checks, outages 0, longest 0.0s"
+    },
+    {
+      "section": "9 Session",
+      "id": "sessions",
+      "signal": "Session structure: start, length, warm-up, breaks",
+      "seen": true,
+      "verdict": "YES - seen",
+      "evidence": "1 sessions: [{'start_at_s': 0.0, 'minutes': 1.8, 'warmup_s': 8.3, 'ended_in': 'chrome.exe'}], breaks []"
+    },
+    {
+      "section": "9 Session",
+      "id": "reading_vs_writing",
+      "signal": "Reading versus writing time",
+      "seen": false,
+      "verdict": "NOT SEEN - both scroll a page and type for at least 5 s each",
+      "evidence": ""
+    },
+    {
+      "section": "9 Session",
+      "id": "reference_to_write",
+      "signal": "Read in one program, then type in another",
+      "seen": false,
+      "verdict": "NOT SEEN - scroll the Claude half, then type in VS Code within 30 s",
+      "evidence": ""
+    },
+    {
+      "section": "9 Session",
+      "id": "resume_cost",
+      "signal": "Time to act again after switching programs",
+      "seen": true,
+      "verdict": "YES - seen",
+      "evidence": "{'count': 6, 'median': 1.4, 'max': 17.9}"
+    },
+    {
+      "section": "9 Session",
+      "id": "study_vs_distraction",
+      "signal": "Study versus distraction programs",
+      "seen": false,
+      "verdict": "NOT SEEN - pass --distract discord.exe (or your own) and bring one of those programs to the front",
+      "evidence": ""
+    },
+    {
+      "section": "12 Device",
+      "id": "battery",
+      "signal": "Battery / charging / laptop-or-desktop",
+      "seen": true,
+      "verdict": "YES - seen",
+      "evidence": "has_battery True, 88%, plugged in False"
+    },
+    {
+      "section": "12 Device",
+      "id": "monitors",
+      "signal": "Number of monitors",
+      "seen": true,
+      "verdict": "YES - seen",
+      "evidence": "1 monitors"
+    },
+    {
+      "section": "12 Device",
+      "id": "load",
+      "signal": "Computer load (memory, CPU)",
+      "seen": true,
+      "verdict": "YES - seen",
+      "evidence": "memory 59%, cpu 61%"
+    },
+    {
+      "section": "12 Device",
+      "id": "battery_events",
+      "signal": "Battery plug/unplug events and drain rate",
+      "seen": false,
+      "verdict": "NOT SEEN - plug or unplug the charger during the run, or run 5+ minutes on battery",
+      "evidence": ""
+    },
+    {
+      "section": "13 Extras",
+      "id": "audio_programs",
+      "signal": "Which program is making sound",
+      "seen": false,
+      "verdict": "NOT SEEN - play a video or music for 10 s. Needs: pip install pycaw (otherwise this stays unavailable)",
+      "evidence": ""
+    },
+    {
+      "section": "13 Extras",
+      "id": "keyboard_layout",
+      "signal": "Keyboard language switch",
+      "seen": false,
+      "verdict": "NOT SEEN - switch layout with Win+Space (only if you have 2 installed)",
+      "evidence": ""
+    },
+    {
+      "section": "13 Extras",
+      "id": "focus_assist",
+      "signal": "Notification state readable (Focus Assist, fullscreen, presenting)",
+      "seen": true,
+      "verdict": "YES - seen",
+      "evidence": "{'busy_or_fullscreen': 19.7, 'accepts_notifications': 81.7, 'app_in_front': 5.5}"
+    },
+    {
+      "section": "13 Extras",
+      "id": "virtual_desktops",
+      "signal": "Virtual desktops: count and switching",
+      "seen": true,
+      "verdict": "YES - seen",
+      "evidence": "{'available': True, 'count': 1, 'switches': 0}"
+    }
+  ],
+  "meanings": {
+    "fired": [
+      {
+        "id": "unfocused_scrolling",
+        "pattern": "Scrolling a window that is not the focused one",
+        "evidence": "17 scroll events on an unfocused window",
+        "meaning": "Reading the other half of a split screen while typing in this one",
+        "action": "Credit the reading to the window under the cursor, not the focused one.",
+        "confidence": "high",
+        "validated_with_self_reports": false
+      },
+      {
+        "id": "stuck",
+        "pattern": "A minute with heavy backspacing, repeated scroll-backs, or a long still cursor with no typing",
+        "evidence": "1 minute(s): [{'minute': 1, 'why': ['repeated scroll-backs']}]",
+        "meaning": "Possibly stuck",
+        "action": "Show the quick tap \"got it / still lost?\". If \"still lost\": offer a hint (AI when online, your saved notes when offline).",
+        "confidence": "low",
+        "validated_with_self_reports": false
+      },
+      {
+        "id": "rereading",
+        "pattern": "3+ scroll-backs (down then up)",
+        "evidence": "3 scroll-backs",
+        "meaning": "Re-reading a hard part",
+        "action": "Remember the position. Offer an explanation or a flashcard for it when you finish.",
+        "confidence": "low",
+        "validated_with_self_reports": false
+      },
+      {
+        "id": "hover_thinking",
+        "pattern": "30+ s of the cursor resting on the page while typing very little",
+        "evidence": "61.8s still, 1 keys",
+        "meaning": "Reading closely or thinking (or half-away)",
+        "action": "Count as reading only if there was scrolling or sound nearby. Otherwise leave it neutral.",
+        "confidence": "low",
+        "validated_with_self_reports": false
+      }
+    ],
+    "evaluated_but_not_triggered": [
+      "writing_mode",
+      "reading_mode",
+      "ref_write",
+      "copy_loop",
+      "split_work",
+      "deep_focus",
+      "fragmented",
+      "distraction",
+      "slow_resume",
+      "slow_start",
+      "skimming",
+      "rage",
+      "fatigue",
+      "long_session",
+      "zoom_in",
+      "break_taken",
+      "manual_lock",
+      "timeout_lock",
+      "wake_cost",
+      "fullscreen_media",
+      "focus_assist",
+      "late_night",
+      "low_battery",
+      "internet_outage",
+      "screenshots",
+      "layout_switch",
+      "virtual_desktops",
+      "page_titles"
+    ],
+    "cannot_evaluate_yet": [
+      {
+        "id": "passive_watch",
+        "needs": [
+          "audio"
+        ]
+      },
+      {
+        "id": "site_category",
+        "needs": [
+          "browser_extension"
+        ]
+      },
+      {
+        "id": "error_loop",
+        "needs": [
+          "vscode_extension"
+        ]
+      },
+      {
+        "id": "self_report_calibration",
+        "needs": [
+          "self_report"
+        ]
+      },
+      {
+        "id": "quiz_trend",
+        "needs": [
+          "quiz_site"
+        ]
+      }
+    ],
+    "note": "Every rule is a starting hypothesis. None is validated until you answer the quick self-report taps (focused / tired / stuck) so we can compare."
+  },
+  "derived": {
+    "modes_seconds": {
+      "pointing": 42,
+      "still_but_present": 31,
+      "reading_or_scrolling": 31,
+      "idle": 3
+    },
+    "modes_pct_of_present": {
+      "writing": 0.0,
+      "reading_or_scrolling": 29.8,
+      "pointing": 40.4,
+      "still_but_present": 29.8
+    },
+    "skim": {
+      "label": "careful",
+      "bursts_used": 8,
+      "fast_bursts_pct": 0.0,
+      "median_notches_per_s": 3.6,
+      "note": "starting thresholds (fast = 20+ notches/s); to be calibrated with your own self-reports"
+    },
+    "stuck_minutes": [
+      {
+        "minute": 1,
+        "why": [
+          "repeated scroll-backs"
+        ]
+      }
+    ],
+    "fatigue": {
+      "status": "not enough typing (needs 6+ minutes with 10+ keys each)"
+    },
+    "focus": {
+      "longest_stretch_without_switch_s": 28.8,
+      "stretches_5min_plus": 0,
+      "active_minutes": 1.7,
+      "switches_per_active_min": 3.5,
+      "study_s": 7.6,
+      "distraction_s": 0,
+      "neutral_s": 99.2,
+      "distraction_pct": 0.0,
+      "first_study_at_s": 0.0,
+      "first_distraction_at_s": null,
+      "distraction_episodes_s": [],
+      "study_programs": [
+        "acrord32.exe",
+        "code.exe",
+        "cursor.exe",
+        "devenv.exe",
+        "excel.exe",
+        "idea64.exe",
+        "notepad.exe",
+        "obsidian.exe",
+        "onenote.exe",
+        "powerpnt.exe",
+        "pycharm64.exe",
+        "sumatrapdf.exe",
+        "windowsterminal.exe",
+        "winword.exe"
+      ],
+      "distraction_programs": [
+        "discord.exe",
+        "epicgameslauncher.exe",
+        "netflix.exe",
+        "steam.exe",
+        "telegram.exe",
+        "whatsapp.exe"
+      ],
+      "note": "programs in neither list (for example chrome.exe) count as neutral, because a browser can be Claude or YouTube. A browser extension fixes that."
+    },
+    "resume_cost_s": {
+      "count": 6,
+      "median": 1.4,
+      "max": 17.9
+    },
+    "reference_to_write": {
+      "cycles": 0,
+      "median_read_to_type_gap_s": null,
+      "pairs": {}
+    },
+    "attribution": {
+      "typed_keys_by_focused_program": {
+        "chrome.exe": 1
+      },
+      "scroll_events_by_program_under_cursor": {
+        "chrome.exe": 544,
+        "explorer.exe": 17
+      },
+      "wheel_events_on_unfocused_window": 17
+    },
+    "sessions": {
+      "gap_minutes_that_ends_a_session": 5.0,
+      "count": 1,
+      "list": [
+        {
+          "start_at_s": 0.0,
+          "minutes": 1.8,
+          "warmup_s": 8.3,
+          "ended_in": "chrome.exe"
+        }
+      ],
+      "breaks_between_s": []
+    },
+    "locks": [],
+    "audio": {
+      "available": false,
+      "seconds_by_program": {},
+      "audio_with_no_input_s": 0.0
+    },
+    "notification_state": {
+      "available": true,
+      "seconds_by_state": {
+        "busy_or_fullscreen": 19.7,
+        "accepts_notifications": 81.7,
+        "app_in_front": 5.5
+      }
+    },
+    "fullscreen_confirmed_by_windows_s": 19.7,
+    "keyboard_layouts": {
+      "seen": [
+        "0x409"
+      ],
+      "switches_inside_one_window": 0
+    },
+    "virtual_desktops": {
+      "available": true,
+      "count": 1,
+      "switches": 0
+    },
+    "battery": {
+      "plug_changes": 0,
+      "drain_pct_per_hour": null,
+      "percent_end": 88,
+      "plugged_end": false
+    },
+    "internet": {
+      "available": true,
+      "checks": 8,
+      "up_pct": 100.0,
+      "outages": 0,
+      "longest_s": 0.0,
+      "total_down_s": 0,
+      "ongoing_at_end": false
+    }
+  },
+  "metrics": {
+    "run": {
+      "seconds": 107.0
+    },
+    "keyboard": {
+      "key_counts": {
+        "fkey": 2,
+        "char": 1,
+        "pagedown": 4,
+        "pageup": 8
+      },
+      "typing_keys": 1,
+      "backspace_share_pct": 0.0,
+      "typing_speed_chars_per_min": 120.0,
+      "typing_speed_words_per_min": 24.0,
+      "typing_bursts": 1,
+      "longest_burst_keys": 1,
+      "pauses_between_bursts": {
+        "count": 0,
+        "median_s": null,
+        "longest_s": null
+      },
+      "gap_between_keys_ms_median": null,
+      "key_hold_ms_median": 1,
+      "shortcuts": {},
+      "auto_repeat_counts": {}
+    },
+    "scroll": {
+      "vertical_events": 561,
+      "notches_down": 33.8,
+      "notches_up": 12.9,
+      "input_type_events": {
+        "touchpad": 561
+      },
+      "looks_like": "touchpad",
+      "bursts": 8,
+      "burst_speed_notches_per_s_median": 3.6,
+      "burst_speed_notches_per_s_max": 10.8,
+      "scroll_backs": 3,
+      "scroll_back_notches_median": 3.0,
+      "horizontal_events": 0,
+      "scrollbar_drags": 0,
+      "scroll_keys": {
+        "pagedown": 4,
+        "pageup": 8
+      },
+      "mouse_back_forward": {},
+      "zoom_actions": 0
+    },
+    "mouse": {
+      "path_px": 15422,
+      "speed_px_per_s_median": 360.4,
+      "speed_px_per_s_p95": 5991.5,
+      "speed_px_per_s_max": 10134.2,
+      "jerkiness_(stdev/mean_speed)": 1.7,
+      "path_wandering_ratio_mean": 1.3,
+      "tiny_shaking_seconds": 0,
+      "following_text_like_seconds": 4,
+      "hover_still_episodes_3s_plus": 9,
+      "hover_still_seconds": 61.8,
+      "seconds_by_zone": {
+        "on_document": 90.6,
+        "window_edge": 8.8,
+        "other": 2.9,
+        "tab_or_title_bar": 4.5
+      },
+      "zone_entries": {
+        "tab_or_title_bar": 3
+      },
+      "clicks": {
+        "left": 14
+      },
+      "double_clicks": 4,
+      "rage_clicks": 0,
+      "drag_or_select": 0
+    },
+    "screen": {
+      "resize_or_maximise_events": 2,
+      "window_move_events": 0,
+      "fullscreen_entries": 3,
+      "fullscreen_seconds": 101.1,
+      "half_screen_width_seconds": 4.8,
+      "monitors_seen": [
+        0
+      ],
+      "window_width_pct_of_monitor_median_per_program": {
+        "code.exe": 50.9,
+        "chrome.exe": 101.1,
+        "searchhost.exe": 62.5,
+        "explorer.exe": 100.0
+      },
+      "dark_mode": true
+    },
+    "content": {
+      "page_number_in_title_for_programs": [],
+      "ctrl_f": 0,
+      "copies": 0,
+      "pastes": 0,
+      "copy_to_paste_programs": {}
+    },
+    "apps": {
+      "seconds_per_program": {
+        "chrome.exe": 59.8,
+        "explorer.exe": 38.5,
+        "code.exe": 7.6,
+        "searchhost.exe": 0.9
+      },
+      "away_seconds": 0.0,
+      "switches": 6,
+      "switch_pairs": {
+        "explorer.exe -> chrome.exe": 2,
+        "code.exe -> chrome.exe": 1,
+        "chrome.exe -> searchhost.exe": 1,
+        "searchhost.exe -> explorer.exe": 1,
+        "chrome.exe -> explorer.exe": 1
+      },
+      "title_changes_per_program": {
+        "chrome.exe": 7,
+        "explorer.exe": 5,
+        "searchhost.exe": 1
+      },
+      "windows_open_min_max_last": [
+        7,
+        7,
+        7
+      ]
+    },
+    "idle_and_sleep": {
+      "seconds_by_idle_band": {
+        "under_10s": 102.6,
+        "10_to_60s": 4.3
+      },
+      "sleep_or_pause_gaps_s": [],
+      "seconds_from_waking_to_first_input": []
+    },
+    "time_context": {
+      "started": "2026-12-06T12:55:25",
+      "weekday": "Sunday",
+      "hour_of_day": 12
+    },
+    "device": {
+      "first": {
+        "has_battery": true,
+        "battery_percent": 88,
+        "plugged_in": false,
+        "memory_load_pct": 57,
+        "monitors": 1,
+        "dark_mode": true
+      },
+      "last": {
+        "has_battery": true,
+        "battery_percent": 88,
+        "plugged_in": false,
+        "memory_load_pct": 59,
+        "cpu_pct": 61,
+        "monitors": 1,
+        "dark_mode": true
+      }
+    }
+  },
+  "timeline_per_minute": [
+    {
+      "minute": 0,
+      "typed": 1,
+      "backspace": 0,
+      "wheel_events": 173,
+      "clicks": 10,
+      "mouse_px": 9124,
+      "app_switches": 4,
+      "active_seconds": 59.9
+    },
+    {
+      "minute": 1,
+      "typed": 0,
+      "backspace": 0,
+      "wheel_events": 388,
+      "clicks": 4,
+      "mouse_px": 6297,
+      "app_switches": 2,
+      "active_seconds": 42.7
+    }
+  ]
+}

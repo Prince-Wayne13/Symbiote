@@ -1,4 +1,4 @@
-"""Stage B, MEASURE (DC2b). Reads front.jsonl and browser_tabs.jsonl and writes the time table:
+"""Stage B, MEASURE (DC2b). Reads front.jsonl, browser_tabs.jsonl, input.jsonl and the watcher's events.jsonl (file opens and edits) and writes the time table:
 one row per 5 minutes, holding five 1-minute slots (R-2). Each number carries how many lines are behind it.
 
     python learning/symbiote_measure.py [data_dir] [--out time_table.jsonl] [--since EPOCH]
@@ -18,6 +18,11 @@ BROWSERS = {'chrome.exe', 'msedge.exe', 'brave.exe', 'opera.exe', 'vivaldi.exe',
 OWN = ('127.0.0.1', 'localhost')
 OWN_TITLES = ('Symbiote \u00b7 living memory', 'Choose a folder for Symbiote')   # Symbiote's own page and its folder dialog
 LOCKED = {'lockapp.exe'}                                                       # the lock screen counts as away
+INPUT_NUMS = ('typing_keys', 'backspaces', 'auto_repeat', 'mouse_px', 'moves', 'double_clicks', 'rage_clicks', 'drags',
+              'scroll_events', 'notches_down', 'notches_up', 'hscroll_events', 'ctrl_wheel')
+FILE_ACTS = ('create', 'modify', 'delete', 'rename', 'open')   # file events from the watcher (events.jsonl)
+BASELINE_SRC = ('scan', 'index')                               # the first scan and indexing are not you doing something
+USER_SRC = (None, 'edit')                                      # sync, push and download bursts are counted apart
 KINDS = ('pdf', 'video', 'ai_chat', 'docs', 'mail', 'social', 'code', 'search', 'other')
 
 
@@ -75,20 +80,69 @@ def stretch_key(r):
     return (r.get('url') or r.get('domain') or '', clean_title(r.get('title')), r.get('playing'), r.get('layout'))
 
 
+def home_dir():
+    return os.environ.get('SYMBIOTE_HOME') or os.path.join(os.path.expanduser('~'), '.symbiote')
+
+
+def find_events():
+    """Every watched folder keeps its own events.jsonl under <home>/places/<id>/."""
+    base = os.path.join(home_dir(), 'places')
+    try:
+        return sorted(os.path.join(base, d, 'events.jsonl') for d in os.listdir(base)
+                      if os.path.exists(os.path.join(base, d, 'events.jsonl')))
+    except OSError:
+        return []
+
+
+def read_events(paths, lg=None):
+    """Returns (names, acts). names: lower-case file name -> (key, t) of its latest event (all events, the baseline
+    scan included, so a title can be matched to a file). acts: your file events [(t, key, type, src)].
+    key = '<place id>:<path inside the folder>'."""
+    names, acts = {}, []
+    for path in paths:
+        pid = os.path.basename(os.path.dirname(path))
+        for r in read_lines(path, lg or logging.getLogger('symbiote_measure')):
+            if r.get('type') not in FILE_ACTS or not r.get('path') or r.get('k', 'f') != 'f':
+                continue
+            key = '%s:%s' % (pid, r['path'])
+            nm = os.path.basename(r['path']).lower()
+            if len(nm) >= 5 and (nm not in names or r['t'] >= names[nm][1]):
+                names[nm] = (key, r['t'])
+            if r.get('src') not in BASELINE_SRC and not r.get('base'):
+                acts.append((r['t'], key, r['type'], r.get('src')))
+    return names, acts
+
+
+def file_in_front(title, names):
+    """The file whose name appears in the window title (the longest name wins), else None."""
+    t = (title or '').lower()
+    best = None
+    for nm, (key, _) in names.items():
+        if nm in t and (best is None or len(nm) > len(best[0])):
+            best = (nm, key)
+    return best[1] if best else None
+
+
 def slot_of(t):
     return int(t // 60) * 60
 
 
-def build(front, tabs, lg=None):
+def build(front, tabs, lg=None, inp=(), files=None):
     """Returns {minute_start: slot dict}."""
     slots = defaultdict(lambda: {'front_secs': Counter(), 'away_secs': 0.0, 'front_n': 0, 'switches': 0,
                                   'b_kind': Counter(), 'b_play': 0.0, 'b_split': 0.0, 'b_unknown': 0.0,
                                   'b_domain': Counter(), 'b_tag': Counter(), 'b_browser': Counter(),
-                                  'b_other_pane': Counter(), 'page_changes': 0, 'b_n': 0})
+                                  'b_other_pane': Counter(), 'page_changes': 0, 'b_n': 0,
+                                  'in_n': 0, 'in_secs': 0.0, 'in_keys': Counter(), 'in_shortcuts': Counter(),
+                                  'in_clicks': Counter(), 'in_num': Counter(),
+                                  'f_acts': Counter(), 'f_other': 0, 'f_keys': Counter(), 'f_front': Counter()})
     fi = intervals(front)
     # front seconds, and a per-second map of "which exe is in front" so browser seconds can be checked
     exe_at = {}
+    names, acts = files if files else ({}, [])
     for a, b, r in fi:
+        fk = None if (r.get('away') or r.get('exe') in LOCKED or (r.get('title') or '').startswith(OWN_TITLES)) \
+            else file_in_front(r.get('title'), names)
         s = int(a)
         while s < b:
             lo, hi = max(a, s), min(b, s + 1)
@@ -101,6 +155,8 @@ def build(front, tabs, lg=None):
                     sl['front_secs']['(symbiote)'] += w
                 else:
                     sl['front_secs'][r.get('exe') or '(none)'] += w
+                    if fk:
+                        sl['f_front'][fk] += w
                 exe_at[s] = r.get('exe') or ''
             s += 1
     prev = None
@@ -148,6 +204,22 @@ def build(front, tabs, lg=None):
                     sl['b_tag'][r['tag']] += w
                 sl['b_browser'][r.get('browser', 'other')] += w
             s += 1
+    for t, key, ty, src in acts:        # events.jsonl: your file opens and edits
+        sl = slots[slot_of(t)]
+        if src in USER_SRC:
+            sl['f_acts'][ty] += 1
+            sl['f_keys'][key] += 1
+        else:
+            sl['f_other'] += 1
+    for r in inp:                       # input.jsonl: one line per clock minute (symbiote_input.py)
+        sl = slots[slot_of(r['t'])]
+        sl['in_n'] += 1
+        sl['in_secs'] += float(r.get('seconds') or 0)
+        sl['in_keys'].update(r.get('keys') or {})
+        sl['in_shortcuts'].update(r.get('shortcuts') or {})
+        sl['in_clicks'].update(r.get('clicks') or {})
+        for k in INPUT_NUMS:
+            sl['in_num'][k] += r.get(k) or 0
     return slots
 
 
@@ -155,7 +227,21 @@ def top(c):
     return c.most_common(1)[0][0] if c else None
 
 
-def slot_out(sl):
+def input_out(sl):
+    d = {k: round(sl['in_num'][k], 1) for k in INPUT_NUMS}
+    d.update(seconds=round(sl['in_secs'], 1), keys=dict(sl['in_keys']), shortcuts=dict(sl['in_shortcuts']),
+             clicks=dict(sl['in_clicks']))
+    return d
+
+
+def files_out(sl):
+    return {'acts': dict(sl['f_acts']), 'files_touched': len(sl['f_keys']), 'top_file': top(sl['f_keys']),
+            'other_source_events': sl['f_other'],            # sync, push and download bursts, kept apart from your edits
+            'front_file_secs': {k: round(v, 1) for k, v in sl['f_front'].items()},
+            'front_file': top(sl['f_front'])}                # the file whose name was in the window title
+
+
+def slot_out(sl, files_read=False):
     return {
         'front_n': sl['front_n'], 'front_top': top(sl['front_secs']),
         'front_secs': {k: round(v, 1) for k, v in sl['front_secs'].items()},
@@ -166,13 +252,16 @@ def slot_out(sl):
         'layout_unknown_secs': round(sl['b_unknown'], 1),
         'other_pane_secs': {k: round(v, 1) for k, v in sl['b_other_pane'].items()},
         'top_site': top(sl['b_domain']), 'top_tag': top(sl['b_tag']), 'browser': top(sl['b_browser']),
+        'input_n': sl['in_n'],          # 0 lines = no data (None below), which is different from zero keys
+        'input': input_out(sl) if sl['in_n'] else None,
+        'files': files_out(sl) if files_read else None,   # None = no events file was read, which is not the same as no edits
     }
 
 
-def rows(slots):
+def rows(slots, files_read=False):
     by5 = defaultdict(dict)
     for m, sl in slots.items():
-        by5[int(m // 300) * 300][str(int((m % 300) // 60))] = slot_out(sl)
+        by5[int(m // 300) * 300][str(int((m % 300) // 60))] = slot_out(sl, files_read)
     return [{'t': t, 'slots': by5[t]} for t in sorted(by5)]
 
 
@@ -181,19 +270,24 @@ def main(argv=None):
     ap.add_argument('data_dir', nargs='?', default=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     ap.add_argument('--out', default=None)
     ap.add_argument('--since', type=float, default=0)
+    ap.add_argument('--events', action='append', default=None, help='an events.jsonl (repeat for several); default: every watched folder under the Symbiote home')
     a = ap.parse_args(argv)
     lg = log_for(a.data_dir)
     try:
         front = [r for r in read_lines(os.path.join(a.data_dir, 'front.jsonl'), lg) if r['t'] >= a.since]
         tabs = [r for r in read_lines(os.path.join(a.data_dir, 'browser_tabs.jsonl'), lg) if r['t'] >= a.since]
-        table = rows(build(front, tabs, lg))
+        inp = [r for r in read_lines(os.path.join(a.data_dir, 'input.jsonl'), lg) if r['t'] >= a.since]
+        ev_paths = a.events if a.events is not None else find_events()
+        names, acts = read_events(ev_paths, lg)
+        acts = [x for x in acts if x[0] >= a.since]
+        table = rows(build(front, tabs, lg, inp, (names, acts)), files_read=bool(ev_paths))
         out = a.out or os.path.join(a.data_dir, 'time_table.jsonl')
         tmp = out + '.tmp'
         with open(tmp, 'w', encoding='utf-8') as f:
             for r in table:
                 f.write(json.dumps(r, ensure_ascii=False) + '\n')
         os.replace(tmp, out)
-        msg = '%d front lines, %d browser lines -> %d rows in %s' % (len(front), len(tabs), len(table), out)
+        msg = '%d front lines, %d browser lines, %d input lines, %d file events from %d files -> %d rows in %s' % (len(front), len(tabs), len(inp), len(acts), len(ev_paths), len(table), out)
         lg.info(msg)
         print(msg)
         return 0
