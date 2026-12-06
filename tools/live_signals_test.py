@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """live_signals_test: watch what you actually do on your Windows laptop and report which Symbiote signals were SEEN.
 
-    python live_signals_test.py                  watch for 10 minutes (default), live feed + final report
-    python live_signals_test.py --minutes 30     longer
-    python live_signals_test.py --out my.json    where to write the JSON (default: live_signals_results.json)
-    python live_signals_test.py --quiet          no live feed, only the final report
-    python live_signals_test.py --simulate       fake session (any computer): shows the report format
-    python live_signals_test.py --selftest       check the analysis logic on fake data (any computer)
+    python tools/live_signals_test.py                  watch for 10 minutes (default), live feed + final report
+    python tools/live_signals_test.py --minutes 30     longer
+    python tools/live_signals_test.py --out my.json    where to write the JSON (default: live_signals_results.json)
+    python tools/live_signals_test.py --quiet          no live feed, only the final report
+    python tools/live_signals_test.py --simulate       fake session (any computer): shows the report format
+    python tools/live_signals_test.py --selftest       check the analysis logic on fake data (any computer)
 
 Just use your laptop normally. Press Ctrl+C in this window (or wait) to stop. The JSON is also saved every 30 s.
 

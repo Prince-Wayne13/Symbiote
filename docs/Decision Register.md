@@ -17,7 +17,7 @@
 
 | When | What to recheck | Item |
 |---|---|---|
-| Every month | Run `perf_check.py` on the real diary and add a line to the speed log below | R-4 |
+| Every month | Run `learning/perf_check.py` on the real diary and add a line to the speed log below | R-4 |
 | After DC5 (real week of data) | Do the "links" box and the "what comes after what" box both help? | R-3 |
 | After DC1 (first real live signals run) | Which signals really showed up, and does each meaning match what you did? Run the tests in `Live Signals Test Cases.md`. | R-7 |
 | After DC1 (first real live signals run) | Is 5 minutes the right length for one row? (test B3) | R-2 |
@@ -170,7 +170,7 @@ Remember these before building R-5.
 
 ## Monthly speed log
 
-Run `python perf_check.py path/to/events.jsonl` from your Symbiote folder and paste the line it prints here. The limit is 120 s for read plus rebuild.
+Run `python learning/perf_check.py path/to/events.jsonl` from your Symbiote folder and paste the line it prints here. The limit is 120 s for read plus rebuild.
 
 | Date | Events | Diary size (MB) | Read (s) | Rebuild (s) | Total (s) | Result |
 |---|---|---|---|---|---|---|

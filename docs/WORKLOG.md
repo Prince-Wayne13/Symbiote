@@ -5,7 +5,20 @@
 
 Newest first. One entry per change set: what changed, why, how it was checked.
 !!!!!!!!
-python s0_measure.py --no-pull --model qwen3:4b-instruct-2507-q4_K_M --words 600 this is the script of the model that worked
+python tools/s0_measure.py --no-pull --model qwen3:4b-instruct-2507-q4_K_M --words 600 this is the script of the model that worked
+
+## 2026-12-06: repo tidied; scripts moved into folders; master file and pipeline specification added
+
+**Why:** the repo root was crowded (patches, result files, test programs, prototypes, documents with "(1)" in their names).
+
+**Changed:**
+- Root now holds only the running program, launchers and the extension. New folders: `tools/` (`window_probe.py`, `windows_tests.py`, `live_signals_test.py`, `s0_measure.py`), `learning/` (`symbiote_algos.py`, `symbiote_me.py`, `perf_check.py`), `results/`, `patches/` (all already applied), `docs/archive/`. Moves were done with `git mv`, so history follows the files.
+- `tools/windows_tests.py` now runs the repo tests from the repo root (one line changed). Commands in the documents and script headers use the new paths.
+- Documents renamed without "(1)". New `README.md` and `docs/MASTER.md` (13 clashes recorded; most recent decision wins). Design Document 5.16 (how each stage is built), D-42 to D-46, build steps DC2b, GU1, CK1, LN1.
+
+**Checked:** 87 Python tests and both extension test files pass; `tools/windows_tests.py` runs (55 passed, 5 skipped off Windows); `learning/perf_check.py` prints its usage. With `--pytest` it reports 12 failed on Linux, the same as before the move.
+
+**Not checked:** running the moved scripts on your Windows PC.
 
 ## 2026-12-05 (evening): browser PDFs and split view fixed; options, clues and setup written down
 

@@ -1548,7 +1548,7 @@ symbiote/
   docs/          SPEC.md (written at S7)
 ```
 
-**As built, 4 December 2026:** the repository is flat, not the layout above. The files at the top level are `symbiote_watch.py` (watcher, API and page server), `symbiote-brain.html`, `symbiote_mascot.py`, `symbiote_algos.py`, `symbiote_me.py`, `window_probe.py`, `s0_measure.py`, `tests/`, `docs/`, `assets/`, `vendor/` and `legacy/`. The layout above is the target. The split into `src/symbiote/` happens when the code is reorganised; no step for that is scheduled.
+**As built, 6 December 2026:** the repository is small and flat, not the layout above. The program that runs sits at the top level: `symbiote_watch.py` (watcher, API and page server), `symbiote_browser.py` (browser receiver), `symbiote_mascot.py`, `symbiote-brain.html`, the launchers (`symbiote`, `symbiote.bat`, `install.bat`, `install.sh`) and the extension folder `symbiote-browser/`. Beside them: `learning/` (`symbiote_algos.py`, `symbiote_me.py`, `perf_check.py`; the planned measure, clue, combine and learn files of 5.16 go here too), `tools/` (the test programs for Windows data and the model: `window_probe.py`, `windows_tests.py`, `live_signals_test.py`, `s0_measure.py`), `tests/`, `docs/`, `results/`, `patches/`, `assets/`, `vendor/` and `legacy/`. The layout above is the target. The split into `src/symbiote/` happens when the code is reorganised; no step for that is scheduled.
 
 ---
 

@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """windows_tests: one script that runs every Windows-window test for Symbiote and prints ONE JSON document.
 
-    python windows_tests.py                       all offline checks (+ real Windows API checks when on Windows)
-    python windows_tests.py --out results.json    also write the JSON to a file
-    python windows_tests.py --live 60             on Windows: also watch your real front window for 60 s
-    python windows_tests.py --live 120 --root C:\\path\\to\\project
+    python tools/windows_tests.py                       all offline checks (+ real Windows API checks when on Windows)
+    python tools/windows_tests.py --out results.json    also write the JSON to a file
+    python tools/windows_tests.py --live 60             on Windows: also watch your real front window for 60 s
+    python tools/windows_tests.py --live 120 --root C:\\path\\to\\project
                                                   live test that matches VS Code files to a project folder
-    python windows_tests.py --pytest              also run the repo's pytest suite (needs pytest installed)
-    python windows_tests.py --pretty              indent the JSON
+    python tools/windows_tests.py --pytest              also run the repo's pytest suite (needs pytest installed)
+    python tools/windows_tests.py --pretty              indent the JSON
 
 Only the JSON goes to stdout. Progress lines go to stderr. Exit code: 0 all passed (skips are fine), 1 any failure.
 Privacy: live mode never records window titles of other apps; for editor windows it records file paths only
@@ -293,7 +293,7 @@ def t_pytest():
     log('  running repo pytest suite...')
     rep = os.path.join(tempfile.mkdtemp(prefix='symwin_'), 'report.xml')
     p = subprocess.run([sys.executable, '-m', 'pytest', '-q', '--junitxml', rep, '-p', 'no:cacheprovider'],
-                       cwd=HERE, capture_output=True, text=True)
+                       cwd=os.path.dirname(HERE), capture_output=True, text=True)
     try:
         import xml.etree.ElementTree as ET
         root = ET.parse(rep).getroot()

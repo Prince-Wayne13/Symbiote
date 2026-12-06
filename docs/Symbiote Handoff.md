@@ -20,7 +20,7 @@
 0. **MASTER.md**: read this first. It says what is decided today and which document wins.
 1. **Decision Register.md** (the latest copy; it replaces older ones). It holds every serious decision, who argued what, the verdict, and what to recheck.
 2. **Live Signals Test Cases.md**. The tests to run after the first build.
-3. **perf_check.py**. The monthly speed check.
+3. **learning/perf_check.py**. The monthly speed check.
 4. The check-in prompt mock-up: https://claude.ai/artifact/KkWEjw3bDiTefX275jU7sK
 
 ## Where we are

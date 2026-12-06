@@ -188,8 +188,8 @@ Focus score per minute; confusion detector; exit predictor; peak-window finder; 
 
 | Step | What you do | Done when |
 |---|---|---|
-| B1 | Plug in, set Windows to **Best performance**, close other apps. Re-run `python s0_measure.py`. | New `s0_results.json` saved. |
-| B2 | Pull and test the non-thinking build: `ollama pull qwen3:4b-instruct-2507-q4_K_M`, then `python s0_measure.py --no-pull --model qwen3:4b-instruct-2507-q4_K_M --words 600`. If the pull fails, try the `q8_0` tag. | No thinking text in the reply. Real-question time recorded. |
+| B1 | Plug in, set Windows to **Best performance**, close other apps. Re-run `python tools/s0_measure.py`. | New `s0_results.json` saved. |
+| B2 | Pull and test the non-thinking build: `ollama pull qwen3:4b-instruct-2507-q4_K_M`, then `python tools/s0_measure.py --no-pull --model qwen3:4b-instruct-2507-q4_K_M --words 600`. If the pull fails, try the `q8_0` tag. | No thinking text in the reply. Real-question time recorded. |
 | B3 | Same test on `qwen3:1.7b`. | Time and quality noted next to B2. |
 | B4 | **Quality test by reading.** Write 3 small fact blocks by hand (for example "studied 4 days; Romberg notes cold for 12 days; 3 open tasks"). Ask each model to word them as a weekly note. Check: does it invent any number? | You know which model you trust to word facts. |
 | B5 | **Decide** the default model and the waiting limits (see decisions below). Add to `WORKLOG.md`. | One model named as default. |

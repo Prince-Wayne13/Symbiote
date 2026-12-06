@@ -5,13 +5,13 @@ Run it on your Windows laptop, in a normal terminal (not inside VS Code).
 
 EASIEST TEST (no folder needed): see what window is in front of you, live, for 60 seconds.
 
-    python window_probe.py
+    python tools/window_probe.py
 
 Switch between apps and VS Code files and watch the lines it prints. Add --hide-titles to show program names only.
 
 FULL TEST (matches VS Code files to a project folder, needs the folder so it can find the file):
 
-    python window_probe.py --root C:\\path\\to\\your\\project --seconds 120
+    python tools/window_probe.py --root C:\\path\\to\\your\\project --seconds 120
 
 While it runs (2 minutes), do these four things, about 20 seconds each:
   1. click between two or three files in VS Code
@@ -25,7 +25,7 @@ Privacy: it only looks at windows of the editors in --apps. For every other wind
 away at once and counts only "seconds elsewhere". Nothing is written to disk unless you pass --save.
 Add --show-titles only to debug; it prints the raw VS Code title.
 
-    python window_probe.py --simulate        # demo with a fake window, works on any computer
+    python tools/window_probe.py --simulate        # demo with a fake window, works on any computer
 """
 import os, re, sys, time, json, argparse
 

@@ -3,11 +3,11 @@
 
 Put this file in the Symbiote folder and run:
 
-    python s0_measure.py              check Ollama, pull qwen3:4b + nomic-embed-text, measure, write s0_results.json
-    python s0_measure.py --no-pull    skip pulling (models already there)
-    python s0_measure.py --8b         also try qwen3:8b once (S0 asks for this)
-    python s0_measure.py --model NAME test another model instead of qwen3:4b
-    python s0_measure.py --words N    notes length for the real test (default 1200)
+    python tools/s0_measure.py              check Ollama, pull qwen3:4b + nomic-embed-text, measure, write s0_results.json
+    python tools/s0_measure.py --no-pull    skip pulling (models already there)
+    python tools/s0_measure.py --8b         also try qwen3:8b once (S0 asks for this)
+    python tools/s0_measure.py --model NAME test another model instead of qwen3:4b
+    python tools/s0_measure.py --words N    notes length for the real test (default 1200)
 
 Pass line (design N-2, N-3): answer under 30 s and model memory under 10 GB.
 """

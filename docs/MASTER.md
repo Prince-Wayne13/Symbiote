@@ -56,7 +56,7 @@ A free, offline helper that lives on your computer. It watches your folders and 
 | Code and model | Code computes facts, the model only words them, every number is checked | D-6 |
 | Memory and speed | Rebuild from the whole diary each run; run the speed check monthly; the compact memory is parked | R-4, R-5 |
 | Mascot | The new C-BOT drawing. A viewer only: it shows what the daemon computes | R-9, D-33 |
-| Repo layout | Code in the root, docs in `docs/`, saved results in `results/`, old patches in `patches/` (all applied, safe to delete) | `README.md` |
+| Repo layout | The running program in the root (watcher, browser receiver, mascot, page, launchers, extension). `learning/` for the learning layer, `tools/` for test programs, `docs/`, `results/` for saved test results, `patches/` (all applied, safe to delete) | `README.md` |
 
 ---
 
@@ -100,6 +100,7 @@ A free, offline helper that lives on your computer. It watches your folders and 
 - Getting the installed-apps list on your PC (untested)
 - Mouse-heavy clues for graphic work (drag and pen are not checked in the live signals)
 - Run Algos and Me on your real history (so far only a made-up student)
+- `python tools/windows_tests.py --pytest` reports 12 failed tests when run on Linux. They failed the same way before the folders were reorganised (5 Dec layout), so they are not from the move; not yet looked into
 - Check-in mock-up needs the four new words
 - The native folder dialog on a real Windows, Mac and Linux desktop (never run there)
 
@@ -119,8 +120,8 @@ A free, offline helper that lives on your computer. It watches your folders and 
 | Brain page, folder picker, installers | Built; the folder dialog not run on a real desktop | `symbiote-brain.html`, `install.bat`, `install.sh` |
 | Mascot shell (C-BOT, bubble with placeholder text) | Built | `symbiote_mascot.py`, `assets/` |
 | Browser extension 0.2.0 and receiver | Built; run on your PC 5 Dec 2026: PDF, split view and Edge all logged | `symbiote-browser/`, `symbiote_browser.py` |
-| Front window reading, 58 live signals | Test programs; not connected to the watcher | `window_probe.py`, `live_signals_test.py`, `windows_tests.py` |
-| Algos (habit facts), Me (learns you) | Prototypes; not connected; not run on real history | `symbiote_algos.py`, `symbiote_me.py` |
+| Front window reading, 58 live signals | Test programs; not connected to the watcher | `tools/window_probe.py`, `tools/live_signals_test.py`, `tools/windows_tests.py` |
+| Algos (habit facts), Me (learns you) | Prototypes; not connected; not run on real history | `learning/symbiote_algos.py`, `learning/symbiote_me.py` |
 | Measure, clues, combine, setup, check-in, learner, receipts | **Planned** | Design 5.16 |
 | Model wording, weekly note, search, chat | Later (after the data works) | Emergent Pipeline |
 

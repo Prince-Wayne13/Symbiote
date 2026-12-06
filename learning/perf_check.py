@@ -2,7 +2,7 @@
 
 Put this file in your Symbiote folder (next to symbiote_algos.py) and run:
 
-    python perf_check.py path/to/events.jsonl
+    python learning/perf_check.py path/to/events.jsonl
 
 It times two things: reading the diary, and rebuilding the memory from it.
 It prints one line you can paste into the "Monthly speed log" table in
@@ -20,7 +20,7 @@ LIMIT_SECONDS = 120
 
 def main():
     if len(sys.argv) < 2:
-        print("Usage: python perf_check.py path/to/events.jsonl")
+        print("Usage: python learning/perf_check.py path/to/events.jsonl")
         return
     path = sys.argv[1]
     size_mb = os.path.getsize(path) / 1e6

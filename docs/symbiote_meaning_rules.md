@@ -73,9 +73,9 @@ Every rule is a hypothesis until the user's own self-report taps (focused / tire
 - quiz_trend (high, needs quiz site): scores falling while study time rises -> not retaining -> suggest active recall or spacing.
 
 ## Test script
-- `python live_signals_test.py --guide`: ~6 min guided run of everything still untested
-- `python live_signals_test.py --minutes 10`: normal use
-- `python live_signals_test.py --rules`: prints the rules table
+- `python tools/live_signals_test.py --guide`: ~6 min guided run of everything still untested
+- `python tools/live_signals_test.py --minutes 10`: normal use
+- `python tools/live_signals_test.py --rules`: prints the rules table
 - Sound check needs `pip install pycaw`
 - Sleep/wake (close lid) and second monitor still need their own runs
 - New Windows readers (lock, Focus Assist, desktops, keyboard layout, window under cursor) are untested on the user's machine; failures show as "not seen" / "unavailable"

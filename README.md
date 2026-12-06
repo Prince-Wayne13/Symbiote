@@ -12,13 +12,12 @@ A free, offline helper that watches how you work on your own computer, learns yo
 | `symbiote-brain.html` | The page you see (the "living memory"). |
 | `symbiote_mascot.py`, `assets/` | The floating C-BOT mascot. |
 | `symbiote_browser.py`, `symbiote-browser/` | Receiver and the Chrome/Edge extension. Install steps are in `symbiote-browser/README.md`. |
-| `symbiote_algos.py`, `symbiote_me.py` | Learning layer prototypes (habit facts, learns you). Run by hand; not connected yet. |
-| `window_probe.py`, `windows_tests.py`, `live_signals_test.py` | Test programs for the data Windows gives us. |
-| `s0_measure.py`, `perf_check.py` | Model speed test and the monthly diary speed check. |
+| `learning/` | Learning layer prototypes (`symbiote_algos.py` habit facts, `symbiote_me.py` learns you) and `perf_check.py`, the monthly diary speed check. Run by hand; not connected yet. The new measure, clue, combine and learn files go here. |
+| `tools/` | Test programs for the data Windows gives us and for the model: `window_probe.py`, `windows_tests.py`, `live_signals_test.py`, `s0_measure.py`. Run them from this folder, for example `python tools/windows_tests.py`. |
 | `tests/` | Automated tests: `python -m pytest tests`. Extension tests: `node symbiote-browser/classify.test.js` and `node symbiote-browser/background.test.js`. |
 | `docs/` | All design documents. Start with `docs/MASTER.md`. |
 | `results/` | Saved results from test runs on your PC. |
 | `patches/` | Old patch files, all already applied. Safe to delete. |
 | `legacy/`, `vendor/` | Old first versions, and the bundled three.js. |
 
-Two files next to each other in `results/` and the repo root may share a name: the test scripts write their newest result into the folder you run them in (ignored by git).
+The test scripts write their newest result into the folder you run them in (ignored by git); the saved snapshots are in `results/`.
