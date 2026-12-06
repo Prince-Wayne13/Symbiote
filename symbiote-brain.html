@@ -213,7 +213,7 @@ const EKEY=new Map();let ready=false;
 async function loadGraph(){if(!PID)return;const id=PID;try{const g=await api(`/api/p/${id}/graph?skip_days=${SKIP}`);if(id!==PID)return;const seen=new Set(),first=!LIST.length;for(const d of g.nodes){seen.add(d.id);upsert(d,false)}for(const n of [...LIST])if(n.k!=='v'&&!seen.has(n.id))removeNode(n.id);DIRTY=true;if(first&&VIEW==='brain')reshape();if(first&&VIEW==='stars')STARINIT=true;if(first)WARM=performance.now()+4000;
  for(const n of LIST){if(n.c!=null&&!n.initDone){n.initDone=1}}setEdges(g.edges);COUNTS=g.counts;SEQ=g.seq;renderMemory();refreshGoto();if(first&&VIEW!=='clusters'){relayout();settleNow(230,700)}if(!ES)openStream();ready=true;DIRTY=true;
  if(!window.__fit){window.__fit=1;}}catch(e){}}
-setInterval(()=>{if(PID&&!replaying)loadGraph()},60000);
+setInterval(()=>{if(!document.hidden&&PID&&!replaying)loadGraph()},60000);
 function openStream(){if(ES)ES.close();const id=PID;ES=new EventSource(`/api/p/${id}/stream?since=${SEQ}&t=${encodeURIComponent(TOKEN)}`);
  ES.addEventListener('batch',m=>{if(id!==PID)return;const d=JSON.parse(m.data);for(const u of d.upsert)upsert(u,true);for(const r of d.remove)removeNode(r);setEdges(d.edges);COUNTS=d.counts;(d.feed||[]).forEach(addFeed);renderMemory();refreshGoto();for(const e of EDGES)if(e.born&&performance.now()-e.born<50&&e.t!=='wiki'){}});
  ES.addEventListener('feed',m=>{(JSON.parse(m.data).lines||[]).filter(l=>!/^Detecting changes/.test(l.head||'')).forEach(addFeed)});ES.addEventListener('status',m=>{setStatus(JSON.parse(m.data))});
@@ -440,8 +440,12 @@ function phys(){const L=LIST,N=L.length;if(!N)return;const F=new Float32Array(N*
 /* draw list, picking, labels */
 let ITEMS=[];const lbs=[];for(let i=0;i<48;i++){const d=document.createElement('div');d.className='lb';$('lb').appendChild(d);lbs.push(d)}
 let idle=0,lastT=performance.now(),SHOWN='';
+/* CPU saver: ~30fps, ~15fps once idle, fully paused while the tab is hidden */
+let LAST_DRAW=0,RAF_ON=false;
+function kick(){if(RAF_ON||document.hidden)return;RAF_ON=true;lastT=performance.now();requestAnimationFrame(frame)}
+document.addEventListener('visibilitychange',kick);
 function worldOf(p,out){return out.set(p[0],p[1],p[2]).applyMatrix4(piv.matrixWorld)}
-function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-lastT)/1000);lastT=now;U.time.value=now/1000;
+function frame(now){if(document.hidden){RAF_ON=false;return}requestAnimationFrame(frame);if(now-LAST_DRAW<(idle>6?64:30))return;LAST_DRAW=now;const dt=Math.min(.05,(now-lastT)/1000);lastT=now;U.time.value=now/1000;
  if(DIRTY&&now-LAST_LAYOUT>400){relayout();LAST_LAYOUT=now}
  if(ISO&&(now-ISO.at>1500||ISO.len!==LIST.length))isoRefresh(false);
  if(!ISO&&RESTORE){const kk=Math.min(1,dt*6);for(const [n,h] of HOME)for(let q=0;q<3;q++)n.pos[q]+=(h[q]-n.pos[q])*kk;if(now>RESTORE){RESTORE=0;HOME.clear()}}
@@ -492,7 +496,7 @@ function labels(){const o={},arr=[];piv.updateMatrixWorld();for(const it of ITEM
 /* ───────── boot ───────── */
 function applyPalette(){const p=CFG.palette||{};const r=document.documentElement.style;for(const [k,v] of Object.entries({void:p.void,ice:p.ice,text:p.text,'text2':p.text2,heat:p.heat,new:p.new,written:p.written,together:p.together,seen:p.seen,needs:p.needs}))if(v)r.setProperty('--'+k,v);
  U.cHeat.value.set(...hex(p.heat));U.cNew.value.set(...hex(p.new));U.cIce.value.set(...hex(p.ice));U.cUn.value.set(...hex(p.unscored||'#2f4278'));U.scored.value=CFG.scored_score;U.hot.value=CFG.hot_score;COL.wiki=hex(p.written);COL.co=hex(p.together);COL.seen=hex(p.seen)}
-async function boot(){try{TOKEN=(await (await fetch('/api/session')).json()).token;CFG=await api('/api/config');applyPalette();hideDown();alloc(1024);allocE(2048);await pollPlaces();setInterval(pollPlaces,2000);requestAnimationFrame(frame);renderMemory();WINS.agent.body.querySelector('#status').textContent='Connected'}catch(e){showDown();setTimeout(boot,3000)}}
+async function boot(){try{TOKEN=(await (await fetch('/api/session')).json()).token;CFG=await api('/api/config');applyPalette();hideDown();alloc(1024);allocE(2048);await pollPlaces();setInterval(()=>{if(!document.hidden)pollPlaces()},3000);kick();renderMemory();WINS.agent.body.querySelector('#status').textContent='Connected'}catch(e){showDown();setTimeout(boot,3000)}}
 $('dock').insertAdjacentHTML('beforeend','<button id="dkReset" style="display:none"></button>');
 const rl=document.createElement('button');rl.className='sm';rl.textContent='Reset layout';rl.onclick=resetLayout;WINS.tools.body.appendChild(rl);
 boot();
