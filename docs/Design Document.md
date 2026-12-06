@@ -274,7 +274,7 @@ Priority: **M** must, **S** should, **L** later.
 | D-48 | The four options are the one target. Groups of signals (two, four or more that move together) each give evidence toward them. Clues have different strengths. A group with no data adds zero. Folder and file data is a group too. Your answer is never rejected and never averaged with the guess: it wins for that stretch and adds weight to the clues that were on. Learning runs at the end of each day. (R-17.) | Some data is obvious and means more than other data; averaging would dilute the groups that know something. |
 | D-49 | Me is not only about files. It also gives a second opinion on the four outputs and turns answered days into habits. The brain page has two sides with a flip: Files (as today) and Habits (links, heat, the whys, times, summaries). (R-17.) | Files are the main data but not the only data. Algos and Me are unconnected, so they may be redesigned. |
 | D-50 | The title-word list exists now as `learning/title_words.json`, unscored. Every receipt and time table slot saves the raw measure of every clue (also silent ones), the matched words with tier and side, why a match was silenced, and the list version, so a past day can be re-scored with new weights. Video pages that matched nothing are saved for review. Scores stay `null` until scoring is built. (R-18.) | Scoring comes later; it only works if the data it needs was saved. |
-| D-51 | Focus is a second stream beside the four options, not a fifth option. Each minute gets an option (what) and a focus state (how: focused, skimming, wandering, away). First version built as `learning/symbiote_focus.py` (FS1); every rule is a starting guess. PROPOSED, see R-19 | Claude, from your words, 6 Dec 2026 |
+| D-51 | Focus is a second stream beside the four options, not a fifth option. Each minute gets an option (what) and a focus state (how: focused or not focused). First version built as `learning/symbiote_focus.py` (FS1); every rule is a starting guess. PROPOSED, see R-19 | Claude, from your words, 6 Dec 2026 |
 
 # 5. Architecture
 
@@ -798,17 +798,17 @@ Families (one event seen several ways, so only the strongest counts in full): Ty
 
 ### Stage C2: the focus stream (D-51, R-19, built as FS1)
 
-The four options say what you were doing; this stream says how. It reads the same time table and writes `focus.jsonl`, one line per 5-minute row, each 1-minute slot holding its state, the rule that decided it, and every measure it looked at (also the ones that did not fire). Command: `python learning/symbiote_focus.py report` (plain words, per option, using `receipts.jsonl`).
+The four options say what you were doing; this stream says how, in two states: `focused` or `not_focused` (the simple version, chosen 6 Dec). It reads the same time table and writes `focus.jsonl`, one line per 5-minute row, each 1-minute slot holding its state, the rule that decided it, and every measure it looked at (also the ones that did not fire). Command: `python learning/symbiote_focus.py report` (plain words, per option, using `receipts.jsonl`).
 
-| State | Starting rule (a guess) | Reads |
+| Minute is... | Starting rule (a guess) | Reads |
 | --- | --- | --- |
-| `away` | 30 s or more of the minute away or locked | front `away_secs`, device `locked_secs` |
-| `wandering` | 15 s or more away; or 3 or more program switches; or 20 s or more on a social page; or the top program holds under 60% of the minute | front switches and seconds, browser page kinds |
-| `skimming` | 20 or more wheel notches with no typing; or 3 or more page changes | input, browser |
-| `focused` | none of the above | |
-| none | under 30 s of front-window data: no state, counted apart, never counted as unfocused | |
+| not focused, kind `away` | 30 s or more of the minute away or locked | front `away_secs`, device `locked_secs` |
+| not focused, kind `wandering` | 15 s or more away; or 3 or more program switches; or 20 s or more on a social page; or the top program holds under 60% of the minute | front switches and seconds, browser page kinds |
+| not focused, kind `skimming` | 20 or more wheel notches with no typing; or 3 or more page changes | input, browser |
+| focused | none of the above | |
+| no state | under 30 s of front-window data: counted apart, never counted as not focused | |
 
-The order is away, wandering, skimming, focused. The report gives, per option: minutes in each state, the share of time at the computer that was focused, the longest unbroken focus, and how many times focus broke. **Not built:** reading the guessed option inside the rules (reading a PDF without touching the mouse is focus when learning but not when resting); a per-PDF-page skim measure (needs the page number); asking you "were you focused?" (CK1); learning the thresholds from your answers (LN1).
+The report gives, per option: minutes focused and not focused, the focused share, the longest unbroken focus, and how many times focus broke. The `kind` is saved but not reported, so splitting "not focused" into away, wandering and skimming later needs no new data. **Not built:** reading the guessed option inside the rules (reading a PDF without touching the mouse is focus when learning but not when resting); a per-PDF-page skim measure (needs the page number); asking you "were you focused?" (CK1); learning the thresholds from your answers (LN1).
 
 # 6. Schema
 

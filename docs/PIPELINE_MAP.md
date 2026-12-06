@@ -69,7 +69,7 @@ flowchart TD
 | `device.jsonl` | `symbiote_device.py` | measure | per minute: seconds of sound and by which program, seconds locked, battery percent, plugged in, charger changes. `null` = could not read (sound needs `pycaw`) | One line per minute, like input; a reader that cannot read says so instead of writing zero. |
 | `browser_tabs.jsonl` | `symbiote_browser.py` | measure | page kind, site, title, playing, layout | Only the browser knows the page. |
 | `time_table.jsonl` | measure | timetable, clues, Me | the five 1-minute slots per 5-minute row, now with file opens and edits | One place every clue reads. Rebuilt whole, so a rule change can re-score the past. |
-| `focus.jsonl` | `learning/symbiote_focus.py` | the report, tests | per minute: focus state (focused, skimming, wandering, away or none), the rule that decided it, every measure it read | A second stream beside the four options (R-19). Rebuilt whole from the time table, so a rule change can re-score the past. |
+| `focus.jsonl` | `learning/symbiote_focus.py` | the report, tests | per minute: focus state (focused, not focused or none), the kind and rule behind it, every measure it read | A second stream beside the four options (R-19). Rebuilt whole from the time table, so a rule change can re-score the past. |
 | `receipts.jsonl` | GU1 | you, tests | the measures, clues fired, chances, what was shown, your answer | So a wrong guess can be traced. |
 
 ## 3. What a minute slot in the time table looks like after this patch
@@ -98,7 +98,7 @@ flowchart LR
 | 8 | **DC4** Me fingerprint | `time_table.jsonl` -> `symbiote_me.py` | Me must see how you work, not only which files | PLANNED |
 | 9 | **DC5** read a real week | all files | Find wrong data before building guesses on it | PLANNED |
 | 10 | **GU1** clues (now including the five file clues in 4b), combine, receipts | `time_table.jsonl` -> `receipts.jsonl` | The first guess, saved only, nothing asked | GU1a BUILT, UNTESTED (the five file clues are still to do) |
-| 10b | **FS1** focus stream | `time_table.jsonl` -> `focus.jsonl` | Says how you worked (focused, skimming, wandering, away) beside what you did; the report joins it to the guessed option | BUILT, UNTESTED on real data |
+| 10b | **FS1** focus stream | `time_table.jsonl` -> `focus.jsonl` | Says how you worked (focused or not focused) beside what you did; the report joins it to the guessed option | BUILT, UNTESTED on real data |
 | 11 | **CK1** setup + check-in bubble | spread -> bubble -> your answer -> time table | Your answers are the only way to know if a guess is right | PLANNED |
 | 12 | **LN1** learner | answers -> clue weights | Rules start as guesses; this is where they improve | PLANNED |
 

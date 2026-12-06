@@ -246,7 +246,7 @@ python tools/s0_measure.py --no-pull --model qwen3:4b-instruct-2507-q4_K_M --wor
 **Changed**
 - `symbiote_mascot.py`: the process is DPI aware on Windows (setting `mascot_dpi_aware`, default true); Tk text is kept at its old pixel size so the layout does not change.
 - `symbiote_watch.py`: the folder dialog is DPI aware; its C# is compiled once into `~/.symbiote/cache/sympick-v2.dll` and warmed in the background at start-up (it compiled on every click before, which was the delay). The WinForms and Tk fallbacks are DPI aware too.
-- `learning/symbiote_focus.py` (FS1): focus state per minute, `focus.jsonl`, plain-words report per option. R-19 and D-51 (proposed).
+- `learning/symbiote_focus.py` (FS1): focus state per minute (two states, focused or not focused, with the reason saved), `focus.jsonl`, plain-words report per option. R-19 and D-51 (proposed).
 - Docs: Design Document (D-51, stage C2, settings), Decision Register R-19, PIPELINE_MAP, BUILD_TRACKER.
 
 **Checked:** 146 automated tests pass on Linux (focus rules, report, the dialog script text, the mascot setting).
