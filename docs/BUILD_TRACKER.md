@@ -30,6 +30,7 @@ Legend: [x] done and checked on real data | [~] done, not yet checked on real da
   - Checked: `tests/test_device.py` (Linux, fake readers). Not yet run on your PC.
 - [~] **DC3** Feed Algos: `load_time_table`, `time_table_matrix`, `time_table_facts` in `learning/symbiote_timetable.py` (separate file, not inside `symbiote_algos.py`); CLI `python learning/symbiote_timetable.py facts time_table.jsonl`.
   - Checked: runs on your real front file; says "not enough yet" (7 active minutes, needs 30). Not yet checked on a full week.
+- [ ] **DC3b** Connect Algos to something that runs. Checked in the code on 6 Dec: nothing reads Algos output. The watcher does not import it, the clues and combine step do not read it, and `symbiote_timetable.py` is standalone (its facts only print from the command line). Only `symbiote_me.py` imports Algos. Planned destinations: the five file clues in GU1 (`PIPELINE_MAP.md` 4b), the weekly habit facts, and Me (DC4). Until then the guess sees files only through the time table's per-minute `files` block.
 - [ ] **DC4** Feed Me: add the time-table columns to Me's fingerprint
 - [ ] **DC5** Read the results for a real week, list what is wrong, fix data first
 

@@ -224,3 +224,18 @@ python tools/s0_measure.py --no-pull --model qwen3:4b-instruct-2507-q4_K_M --wor
 **Not checked:** the native folder dialog on a real Windows, Mac or Linux desktop (no display in the build environment). Needs a manual test.
 
 **Still open:** line-by-line check of the page against `docs/What I want to see now.md` (zoom, clusters, phone layout).
+
+## 2026-12-06: Phase 0, DC2f, GU1a, status brought up to date
+
+**Why:** bring the build and the design document in line with the code before the first full run on your PC.
+
+**Changed**
+- Phase 0: local server reuses ports off Windows (fixes the 12 "no free port" test failures); test fixtures close sockets; `fullscreen_media` rule removed from `live_signals_test.py`; `requirements.txt` with numpy and installer steps.
+- DC2f: `symbiote_device.py` (sound, lock, battery to `device.jsonl`), joined into measure as a `device` block, with `tests/test_device.py`.
+- GU1a: `symbiote_clues.py`, `symbiote_combine.py`, `symbiote_guess.py`, `tests/test_guess.py`.
+- Docs: `PIPELINE_MAP.md`, `BUILD_TRACKER.md`, `Design Document.md` (version 1.8: header status, 5.14, 5.16 states, 12.1 state note).
+
+**Checked:** 131 automated tests pass on Linux; the Windows runner shows 0 failures; `live_signals_test.py --selftest` passes. Read in the code that nothing consumes Algos output (5.14, DC3b).
+
+**Not checked:** input listener, device reader and the new measure joins on your PC; the guess on a real time table.
+
