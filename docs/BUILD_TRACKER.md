@@ -29,6 +29,8 @@ Legend: [x] done and checked on real data | [~] done, not yet checked on real da
 - [ ] **DC5** Read the results for a real week, list what is wrong, fix data first
 
 ## Phase 2: guess, ask, learn
+- [~] **GU1a** First guess built, saved only, nothing asked: `learning/symbiote_clues.py` (16 clues, every one recorded even when silent or without data), `learning/symbiote_combine.py` (families, thin-data pull), `learning/symbiote_guess.py` (writes `receipts.jsonl`, one per 5-minute row; `explain` prints a receipt in plain words). Not built yet and listed in `NOT_BUILT`: title words, browser tags, split layout, sound, time of day, mouse_heavy, Algos file clues (hot, loop, co-edit).
+  - Checked: `tests/test_guess.py` and a synthetic run measure -> guess -> explain. Not yet run on real `time_table.jsonl`; every strength is a starting guess.
 - [ ] **GU1** Clues, combine, receipts (four options). Clues include the file side: `file_edit`, `file_open_burst`, `front_file_hot`, `front_file_loop`, `co_edit_group` (read from the time table `files` block and from Algos heat, loops and co-change). See `docs/PIPELINE_MAP.md` section 4b.
 - [ ] **CK1** Setup labels and the check-in bubble
 - [ ] **LN1** Counting learner
