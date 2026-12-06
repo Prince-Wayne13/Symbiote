@@ -10,7 +10,7 @@ A free, offline helper that watches how you work on your own computer, learns yo
 |---|---|
 | `symbiote_watch.py` | The watcher and local API. Writes the diary (`events.jsonl`). Start it with `symbiote.bat` (Windows) or `symbiote`. |
 | `symbiote-brain.html` | The page you see (the "living memory"). |
-| `symbiote_mascot.py`, `assets/` | The floating C-BOT mascot. |
+| `symbiote_mascot.py`, `assets/` | The floating C-BOT mascot (with hands) and the Symbiote icon (`symbiote-icon*.png`, `symbiote.ico`), also used by the brain page, the browser extension and the shortcuts. |
 | `symbiote_browser.py`, `symbiote-browser/` | Receiver and the Chrome/Edge extension. Install steps are in `symbiote-browser/README.md`. |
 | `learning/` | Learning layer prototypes (`symbiote_algos.py` habit facts, `symbiote_me.py` learns you) and `perf_check.py`, the monthly diary speed check. Run by hand; not connected yet. The new measure, clue, combine and learn files go here. |
 | `tools/` | Test programs for the data Windows gives us and for the model: `window_probe.py`, `windows_tests.py`, `live_signals_test.py`, `s0_measure.py`. Run them from this folder, for example `python tools/windows_tests.py`. |

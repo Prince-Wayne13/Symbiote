@@ -29,6 +29,7 @@ KEY = '#010203'           # colour made transparent on Windows
 BLINK_EVERY = 25          # frames between blinks (about 5 s at the default 5 fps)
 ASSET_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'assets')
 IMG_OPEN, IMG_BLINK = 'c-bot.png', 'c-bot-blink.png'     # PNG with see-through background, eyes open and closed
+ICON_FILE = 'symbiote-icon-128.png'      # the Symbiote icon, shown as the window and taskbar icon
 IMG_PAD = 3               # blank rows above and below the picture so the bob never clips it
 
 # Colours from the brain page
@@ -211,6 +212,11 @@ class Mascot:
                 self.root.attributes('-transparentcolor', KEY)
             except tk.TclError:
                 self.bg = C['void']
+        try:
+            self.icon = tk.PhotoImage(file=os.path.join(ASSET_DIR, ICON_FILE))
+            self.root.iconphoto(True, self.icon)
+        except tk.TclError:
+            self.icon = None
         self.set_topmost(cfg['mascot_always_on_top'])
         self.img_open = self.img_blink = None
         try:

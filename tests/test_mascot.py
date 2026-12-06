@@ -134,3 +134,9 @@ def test_png_size_rejects_other_files(tmp_path):
     f = tmp_path / 'x.png'
     f.write_bytes(b'not a png at all, just text')
     assert m.png_size(str(f)) is None and m.png_size(str(tmp_path / 'missing.png')) is None
+
+
+def test_symbiote_icon_files_are_there():
+    for n in ('symbiote-icon.png', 'symbiote-icon-128.png', 'symbiote-icon-32.png', 'symbiote.ico'):
+        assert os.path.getsize(os.path.join(m.ASSET_DIR, n)) > 0
+    assert m.png_size(os.path.join(m.ASSET_DIR, m.ICON_FILE))[:2] == (128, 128)
