@@ -1,0 +1,48 @@
+# Symbiote: BUILD TRACKER (tick as we go)
+
+**Rule:** this file is updated in the same change set as the code, before anything else. Each step has: state, what was done, how it was checked, and the decisions made. Order of work is from `MASTER.md` section 3 (data first). Newest decisions win (D-46).
+
+Legend: [x] done and checked on real data | [~] done, not yet checked on real data | [ ] not started | [!] needs your word
+
+## Phase 0: housekeeping
+- [ ] 0.1 Find why 12 tests fail on Linux with `tools/windows_tests.py --pytest`
+- [ ] 0.3 Remove the `fullscreen_media` rule from `tools/live_signals_test.py` (MASTER clash 10)
+- [!] 0.4 Switch off the sensitive-file feature and the window reader's title filter? (R-11)
+- [ ] 0.5 Make `numpy` a declared dependency (Algos and Me need it)
+
+## Phase 1: data pipeline
+- [x] **DC1** Collect: signals proved in `tools/live_signals_test.py` (earlier; front window and browser ran on your PC)
+- [x] **DC2** Connect: `symbiote_front.py` samples the front window every second, writes `front.jsonl` on change and every 30 s. Wired into `serve()` in `symbiote_watch.py`. Settings: `front_enabled`, `front_poll_seconds`, `front_heartbeat_seconds`, `front_idle_seconds`. Errors go to `symbiote_data.log`.
+  - Checked: ran on your PC 6 Dec; 330 lines, no errors in the log.
+- [x] **DC2b** Measure: `learning/symbiote_measure.py` writes `time_table.jsonl` (5-minute rows, 1-minute slots). Browser rules from 5.16 stage B.
+  - Checked: your real run gave 34 rows from 330 front and 46 browser lines; PDF stretch gave PDF seconds; Symbiote's own page ignored.
+  - Fixed after the real run: lock screen (`lockapp.exe`) counts as away; Symbiote's own page and folder dialog are labelled `(symbiote)` and kept out of active time.
+- [~] **DC3** Feed Algos: `load_time_table`, `time_table_matrix`, `time_table_facts` in `learning/symbiote_timetable.py` (separate file, not inside `symbiote_algos.py`); CLI `python learning/symbiote_timetable.py facts time_table.jsonl`.
+  - Checked: runs on your real front file; says "not enough yet" (7 active minutes, needs 30). Not yet checked on a full week.
+- [ ] **DC4** Feed Me: add the time-table columns to Me's fingerprint
+- [ ] **DC5** Read the results for a real week, list what is wrong, fix data first
+
+## Phase 2: guess, ask, learn
+- [ ] **GU1** Clues, combine, receipts (four options)
+- [ ] **CK1** Setup labels and the check-in bubble
+- [ ] **LN1** Counting learner
+
+## Phase 3 and later
+- [ ] MC2 mascot connected, weekly note
+- [ ] P0, PB1, D0, L1, PL, S2a to S2c, S3, S5, N1, SC, H1, S7, S8, training
+
+## Decisions made while building (tick when you confirm)
+| # | Decision | Made by | Confirmed by you |
+|---|---|---|---|
+| B-1 | Live front-window data goes to its own file `front.jsonl` (beside `browser_tabs.jsonl`), not into `events.jsonl`, so the watcher's memory never sees an unknown line type | Claude, 6 Dec | [ ] |
+| B-2 | The time table is its own file `time_table.jsonl`, rebuilt whole each run (closes the open question in Emergent decision 6) | Claude, 6 Dec | [ ] |
+| B-3 | Front titles are saved for every program (privacy rules dropped, R-11) | follows R-11 | [x] |
+| B-4 | A front or browser line holds for at most 90 s (5.16 stage B rule 1); front idle threshold for "away" is 120 s | spec + Claude | [ ] |
+| B-5 | Lock screen counts as away; Symbiote's own page is separate from active time | Claude, from your real data | [ ] |
+| B-6 | Weekly live-data facts need at least 30 active minutes, else "not enough yet" (FR-55) | Claude | [ ] |
+
+## Open items that block steps (from MASTER section 5)
+- [!] What counts as "study" (which folders): blocks GU1 `app_label` and Algos study filter
+- [!] Which program you read PDFs in (looks like Chrome from the data)
+- [!] How much your answers count versus rule guesses (blocks LN1)
+- [!] Does "which of your things is this for?" live in the check-in bubble (blocks CK1)

@@ -13,6 +13,7 @@ watched folder, never moves or deletes anything, and never opens a sensitive-nam
 import os, sys, re, json, time, math, hashlib, threading, secrets, subprocess, fnmatch
 import http.server, socketserver, urllib.parse, datetime, traceback, webbrowser, urllib.request
 import symbiote_browser
+import symbiote_front
 
 VERSION = '0.3.0-milestone1'
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -86,6 +87,8 @@ DEFAULTS = {
     # discovery
     'discovery_depth': 3, 'discovery_seconds': 5, 'port': 8765,
     # mascot (design 5.13). The mascot is its own process and reads these from this same file.
+    # data flow (DC2): front window sampler, one off switch per group
+    'front_enabled': True, 'front_poll_seconds': 1.0, 'front_heartbeat_seconds': 30, 'front_idle_seconds': 120,
     'mascot_enabled': False, 'mascot_fps': 5, 'mascot_poll_seconds': 30,
     'mascot_always_on_top': True, 'mascot_hello_on_start': True,
 }
@@ -2402,6 +2405,10 @@ def serve(foreground=True, extra_paths=()):
     srv = make_server(d, int(os.environ.get('PORT') or CFG()['port']))
     atomic_write(session_path(), json.dumps({'port': d.port, 'token': d.token, 'pid': os.getpid(), 'version': VERSION}))
     d.start_places()
+    try:
+        d.front = symbiote_front.start(CFG)
+    except Exception:
+        symbiote_front.get_logger().exception('could not start front sampler')
     for p in extra_paths:
         try:
             d.add_place(p)

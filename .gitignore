@@ -8,3 +8,8 @@ browser_tabs.jsonl
 /results.json
 /s0_results.json
 /live_signals_results.json
+
+front.jsonl
+browser_tabs.jsonl
+time_table.jsonl
+symbiote_data.log
