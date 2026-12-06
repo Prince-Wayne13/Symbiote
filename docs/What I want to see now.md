@@ -256,3 +256,15 @@ The mascot, any change to how the brain looks, summaries and answers (S2), the g
 1. Is the Dell on Windows? (Not needed for this milestone; needed at nagging.)
 2. Which duplicate course folders are real? (Not needed until hygiene and School.)
 3. Is 10 minutes the right time for a new file to stay red? (It is a setting; change it any time.)
+
+
+---
+
+# Added 6 December 2026: the brain has two sides (R-17, D-49)
+
+**What you said:** the brain should not be only about files. Its main side is files, but a tab or flip should switch to habits, so you can see how habits are being learned from the data: links, heat, the whys, times and summaries.
+
+- **Files side:** as today (files, heat, links, the glass windows).
+- **Habits side:** each habit shows what it is, the **why** (which clues and which of your answers support it), the **times** it happens, and a **summary**. Each habit says how many answers are behind it, and whether it comes from your answers or from a guess.
+- **Flip:** one control switches between the two sides. Not drawn or built yet. How it looks (tab or turning card) is OPEN.
+- **Check:** from the Habits side you can reach the receipt of any guess (R-12) and see why it was made.

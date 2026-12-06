@@ -30,6 +30,22 @@
 
 Put all browser clues in one **Browser family** so one page is not counted as many. A mouse-heavy version of the typing clues is still needed for graphic work (R-14, open).
 
+**Update 6 December 2026 (R-16, R-17).**
+
+- **Title-word clues** (own family or a pair, OPEN):
+
+| Clue | Reads | Leans toward | Note |
+|---|---|---|---|
+| browser_title_words (learning) | seconds on a page whose title has lecture, tutorial, chapter, revision or lesson | Learning | Weak. No match leans zero, never against. |
+| browser_title_words (music) | seconds with official music video, lyrics, official audio, mix, playlist, or a `list=RD...&start_radio=1` address | Resting | Weak alone. Matters most together with a video page. |
+
+- **Not equal chances.** Clues have different strengths: an obvious fact can outweigh several weak clues. A group with no data adds zero to every option. It does not vote for equal chances.
+- **Groups, not pairs.** What L3 calls a pair is a **group**: two, four or more measures that move together. The pair test still decides whether a group is kept.
+- **Folder and file data is a group** that speaks in the same four options (for example `file_edited_recently` leans Doing; `file_opened_not_edited` leans Learning). Proposed.
+- **Your answer is never rejected and never averaged with the guess.** It wins for that stretch, and the clues that were on get more weight toward it. Average only between Symbiote's own guesses.
+- **Learning runs at the end of each day** (predict first, then learn; keep the old weights for a week).
+- **Me** is no longer only about files: a second opinion on the four options, and habits from answered days (R-17).
+
 ---
 
 ## 1. The one picture
@@ -135,7 +151,7 @@ Not every pair. A pair must **earn its place**.
 
 ### Simple version (start here)
 
-- Every activity starts with a base chance (how often you picked it in the past, equal at first).
+- Every activity starts with a base chance (how often you picked it in the past, equal at first). **Update 6 Dec (R-17):** the base is only a starting point. Evidence moves it by different amounts, and a group with no data adds nothing. Whether the start should stay equal is OPEN.
 - Each clue and pair adds or subtracts from its activity's score, **multiplied by its strength**.
 - At the end, scores turn into chances that add up to 100%.
 
@@ -182,8 +198,8 @@ Every guess saves a **receipt**. One small record, written at the moment of the 
 
 ```
 time, file code, program
-L1 measures        : the numbers used (and how many events behind each)
-L2 clues that fired: name, value, lean, strength
+L1 measures        : the numbers used (and how many events behind each), for ALL clues, also silent ones (R-18)
+L2 clues that fired: name, value, lean, strength (lean is null until scoring is built). Title words: matched phrases, tier, side, silenced reason, list version (R-18)
 L3 pairs that fired: name, lean, strength
 L4 families        : which clue won in each, which were reduced
 L4 result          : the chances before and after the thin-data pull

@@ -7,6 +7,31 @@ Newest first. One entry per change set: what changed, why, how it was checked.
 !!!!!!!!
 python tools/s0_measure.py --no-pull --model qwen3:4b-instruct-2507-q4_K_M --words 600 this is the script of the model that worked
 
+## 2026-12-06 (evening): title-word list and what to save for scoring later
+
+**Why:** you wanted tight keywords, including videos like highlights, and the data kept so scoring can be checked later.
+
+**Changed:** new `learning/title_words.json` (strong and weak tiers, address pieces, study-music cancel list, known traps), `learning/title_words.py` (matcher plus a review command), `tests/test_title_words.py` (11 tests). Decision Register R-18, Design D-50, receipt fields in Algorithm Structure and Design 5.16 stage I, MASTER.
+
+**Checked:** the 11 new tests pass; the review command runs on your 5 Dec YouTube line (resting) and a no-match title. The full suite was not rerun.
+
+**Not checked:** the list on your real week of titles. No scores exist yet, on purpose.
+
+## 2026-12-06 (later): chat decisions written into the documents (documents only, no code)
+
+**Why:** you asked for the decisions from the last chat to be in the repo, so the next chat can continue from there.
+
+**Changed:**
+- `Decision Register.md`: new R-16 (title words, Brave, WPS, what browser data changes at each stage) and R-17 (clues are not equal, groups, no-data adds zero, your answer is never rejected, learning at end of day, Me's two jobs, two-sided brain). New recheck rows.
+- `Design Document.md`: version 1.7, D-47 to D-49, stage B rule 6 (title words), two new rows in the stage C table, the Files and folders group, a note in 5.14, the end-of-day rule in stage H.
+- `Algorithm Structure.md`: update block (title-word clues, strengths, groups, folder group, answers, end-of-day learning).
+- `MASTER.md`: three rows in section 3, clashes 14 to 17, new open items, register range R-17.
+- `What I want to see now.md`: the Files and Habits sides. `Symbiote Handoff.md`: update block and next questions.
+
+**Checked:** the edited files were re-read for broken tables. No code was changed and no tests were run.
+
+**Not in the repo:** the stage B patch (`symbiote_measure.py`) and the earlier docs-only patch from the previous chat. Only the decisions were rewritten here. The stage B code is still to be built.
+
 ## 2026-12-06: repo tidied; scripts moved into folders; master file and pipeline specification added
 
 **Why:** the repo root was crowded (patches, result files, test programs, prototypes, documents with "(1)" in their names).

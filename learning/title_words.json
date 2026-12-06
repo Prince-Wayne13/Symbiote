@@ -1,0 +1,46 @@
+{
+  "version": "title_words_v1",
+  "status": "STARTING GUESS. Not scored. Every phrase is a guess until the review (print_matches) and your answers say otherwise.",
+  "rules": [
+    "Whole words only: 'mix' never matches 'mixture'.",
+    "A title that matches both sides says nothing (silenced).",
+    "If a study-music phrase is present, music matches are dropped (silenced), because you may be studying.",
+    "A strong phrase may fire alone (still a weak clue overall). A weak word only counts when the clue stage sees a second clue agree (for example video page plus sound).",
+    "One match counts once per page stretch, not once per 30-second line.",
+    "No match means no lean at all. It is never evidence against."
+  ],
+  "resting": {
+    "strong": [
+      "official music video", "official video", "official audio", "lyric video", "lyrics", "full album",
+      "match highlights", "game highlights", "extended highlights", "highlights", "full match", "full game",
+      "official trailer", "teaser", "gameplay", "let's play", "lets play", "funny moments", "compilation",
+      "try not to laugh", "prank", "full episode", "full movie"
+    ],
+    "weak": ["mix", "vlog", "reacts to", "reaction", "podcast", "interview"],
+    "patterns": ["season_episode"],
+    "address_pieces": ["/shorts/", "/reels/", "list=RD"]
+  },
+  "learning": {
+    "strong": [
+      "lecture", "lesson", "revision", "past paper", "past papers", "mark scheme", "syllabus", "lecture notes",
+      "study guide", "crash course", "full course", "introduction to", "intro to"
+    ],
+    "weak": ["tutorial", "chapter", "explained", "how to"],
+    "patterns": [],
+    "address_pieces": []
+  },
+  "study_music_cancel": [
+    "to study to", "study music", "lofi study", "focus music", "beats to study", "beats to relax",
+    "music for studying", "music to study", "music for focus", "music to focus"
+  ],
+  "known_traps": {
+    "tutorial": "also a game tutorial",
+    "chapter": "also an audiobook",
+    "mix": "also a chemistry mixture or a DJ set for study",
+    "explained": "also entertainment",
+    "podcast": "can be a lecture or free time",
+    "highlights": "could be a sports course; answers decide",
+    "gameplay": "could be game-design study",
+    "how to": "also a hobby video"
+  }
+}

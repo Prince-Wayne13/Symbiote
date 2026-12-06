@@ -25,6 +25,14 @@
 | Before any saving of notes is built | Read the safety list in R-6 | R-6 |
 | After the first week of real answers | Are clues-not-verdicts working? Check for clues that are really one event, and for "stuck" having too few answers | R-12 |
 | After the first week of real answers | Do Learning / Doing / Resting / Stuck fit you? Is "Doing" too flat? Does Doing vs Resting separate? | R-13 |
+| After the first week of real answers | Does the browser data help at all? For each page kind, count how you answered. PDF mostly Learning and AI chat mostly Doing means it earns its place. Spread evenly means do not build more on it | R-16 |
+| After the first week of real answers | Do the title words help or confuse? Do common site words ("youtube", "claude") get learned as habits and cause trouble? | R-16 |
+| Before building the title-word table (version 2) | Enough answers to teach words without one odd title teaching nonsense? | R-16 |
+| Before any scoring is built | Can the saved data re-score a past day with new weights? Pick one day, score it twice with different weights, and check the receipt holds everything needed | R-18 |
+| After the first week of real answers | Run `python learning/title_words.py browser_tabs.jsonl`. Read every match and every video that matched nothing. Strong phrases must have almost no false matches on your own titles | R-18 |
+| After the first week of real answers | Are the clue strengths right? Is any "obvious" clue too weak, or any weak clue too loud? | R-17 |
+| After the first week of real answers | Does the second opinion from Me beat the counting version on your recent answers? | R-17 |
+| When you first try Brave | Does the extension load, report split view and detect PDFs? | R-16 |
 | After you run the new extension (0.2.0) | Does a PDF in Chrome show as `pdf`, and does split view show `layout: split`? (tests F1 to F4 in `Live Signals Test Cases.md`) | R-15 |
 
 ## The register
@@ -167,6 +175,63 @@ Remember these before building R-5.
 - **Still open:** reading page text or PDF text (a separate decision, a separate build); whether the learner uses the tags yet (it does not: DC2 will use them as clues); a Windows-side check of the watcher's own window reader for PDFs opened in non-browser programs.
 - **Security kept:** the watcher accepts exactly one outside caller, this extension by its fixed ID, for the session token and the tab route only.
 - **Touches:** `symbiote-browser/*`, `symbiote_browser.py`, `symbiote_watch.py`, `tests/test_browser.py`.
+
+### R-16: Page kind is a fact, title words are a clue, and what browser data means for the pipeline (6 Dec 2026)
+- **You said:** Browser data should help, but will it? Key words in titles could give some probability to lectures and some to music. A PDF is a PDF, an AI chat is an AI chat, and your app switches add to the meaning. Can the extension work on Brave? Other people study in other apps (WPS), so setup should tell it which apps are for documents. These only add to the probability score and never say "you are studying".
+- **Verdict (DECIDED):**
+  1. **The page kind is a fact. What it leans toward is a guess.** A PDF is a PDF. It leans toward Learning, not with certainty. Your app switches and your answers push it up or down.
+  2. **Title words are a cheap clue.** Learning words (lecture, tutorial, chapter, revision, lesson) lean Learning. Music words (official music video, lyrics, official audio, mix, playlist) and a radio-mix address (`list=RD...&start_radio=1`, taken from your own sample) lean Resting. No artist-name lists, because they never end. A title with no matching word leans **zero**, not "against". Most titles match nothing.
+  3. **Brave** is probably fine, because it is built on the same base as Chrome. **Untested** (load unpacked in developer mode; split view and PDF detection are not promised). It is already in the same browser group as Chrome and Edge (R-14).
+  4. **Other apps like WPS** come in through the setup lists (R-14) as the `app_label` clue. They add to the score and never decide it. An app used for both starts with equal weight on both labels.
+  5. **Does the browser data help at all?** Test after a week of answers (recheck list). Until then, keep what exists and do **not** build more on it (page text, PDF text).
+- **What it changes, stage by stage (traced 6 Dec 2026):**
+
+| Stage | Changes? | What changes |
+|---|---|---|
+| A Read (extension, receiver) | No | The title and address already arrive. |
+| B Measure | Yes | Each layer reads only the layer below, so a clue cannot read raw titles. B turns titles into numbers per minute: seconds on a page with learning words, seconds with music words, a flag for a radio-mix address. The word lists live in a file outside the code. |
+| Time table | Yes | Three new columns. Old rows have none, so "no data" must be marked differently from zero. |
+| C Clue | Yes | New clues `page_title_learning` and `page_title_music` read those columns. |
+| E Combine | One fix | See the family question below. |
+| H Learn | Yes, the big one | **Version 1:** the two fixed word lists are ordinary clues and only their weights are learned. **Version 2:** a table of words with counts per option, taught by your answers, switched on only after enough answers. With few answers, one odd title would teach nonsense. |
+| I Receipt | Yes | The receipt saves which words matched, so a wrong guess can be traced to a bad word. |
+| Algos, Me | Almost none | Algos works on files. Me reads time table columns, so a saved net must be retrained when columns are added (R-6). |
+
+- **OPEN, needs your word: where the title words sit in the families.** I first put them in the Browser family, where only the strongest clue counts in full and the rest count half. That is wrong for them: the page kind says "video" and the title says "music", and they need each other, so the title words would be halved exactly when they matter. Two fixes: **(a)** give title words their own small family so they count in full (my suggestion), or **(b)** make "video page plus music words" a pair, which the pair test already guards.
+- **Risk to watch:** common site words ("claude", "youtube") can be learned as habits. Useful, but it can confuse.
+- **Touches:** Design Document 5.16 (stage B rules and stage C table), Algorithm Structure (new clues), `symbiote_measure.py` (not in the repo yet), MASTER.
+
+### R-17: Clues are not equal, groups add evidence, your answer is never rejected, and the brain has two sides (6 Dec 2026)
+- **You said:** The four outputs must be clearly defined, so that groups of signals (two, four, or more, as long as they move together) each give a probability over those outputs. The live data includes the browser data. Folder and file data feed the same four outputs if they have anything to say. Then your own input adds weight. Do not give equal chances: some data is obvious and means more than other data. Me must not be only about files. The brain page needs a habits side as well as a files side. Learning must happen at the end of the day.
+- **Verdict (DECIDED, direction):**
+  1. **The four outputs are the one target** (Learning, Doing, Resting, Stuck; R-13). Every group of signals speaks in those four words and nothing else.
+  2. **Groups, not pairs.** A group is a set of measures that move together: two, four or more. This is the same idea as the "family" in Algorithm Structure; the pair layer (L3) becomes a special case of a group. The pair test still applies: a group is kept only if it says something its parts added separately do not.
+  3. **Clues have different strengths.** An obvious fact (the screen was locked right after your last key, a PDF page in front) can carry far more than a weak clue (cursor still). Strength also falls when little data is behind a measure. The starting strengths are my guess. They are the first thing your answers should change.
+  4. **A group with no data says nothing.** It adds zero. It does not vote "equal chances", which would dilute the groups that do know something. Add the evidence; do not average it.
+  5. **Folder and file data is a group too.** For example "you edited a file in the last minute" leans Doing, and "you opened a document and did not edit it" leans Learning. These two are my examples, not yours; they are proposed until you confirm them.
+  6. **Your answer is never rejected and never averaged with the guess.** It wins for that stretch (those minutes are marked with what you said). The guess is kept beside it only to measure how well it did. Every clue that was on in those minutes gets more weight toward your answer. The minutes nearest the question count most, because one answer covers 10 to 15 minutes. If your answer strongly disagrees with the data, it is flagged for later and never overruled. Averaging belongs only between Symbiote's own guesses.
+  7. **Predict first, then learn.** Each answer first tests the guess, and only then teaches it. Otherwise the accuracy score is flattering.
+  8. **Learning runs at the end of each day.** It replays the day's answers, updates the weights, saves a receipt, and keeps the previous weights for a week so we can go back if accuracy drops.
+  9. **Me is not only about files.** The design may be changed freely, because Algos and Me are not connected and have not run on real history. Me gets two jobs: **(a)** a second opinion on the four outputs, reading the same measures, used only if it does better than counting on your recent answers (as in Algorithm Structure 6); **(b)** turning answered days into habits and recommendations (when you focus best, which file next, when to take a break). Habits and recommendations must come from your answers, not from guesses, and the card must say which is which.
+  10. **The brain page gets two sides with a flip between them.** The **Files side** is what it is today (files, heat, links). The **Habits side** shows how habits are being learned from the data: links, heat, the whys (which clues and answers support a habit), the times, and the summaries.
+- **OPEN:** exactly what the Habits side draws and how it flips (a tab, or a card that turns over); what counts as "obvious" and how much more it weighs; whether the Algos "equal at first" starting chance should stay equal (my reading: the base chance is only the starting point and the evidence moves it; you may mean it should start unequal); the exact folder clues.
+- **Costs, said plainly:** a clue marked "obvious" that is wrong will be too sure, so every clue strength is a guess to check after a week; habits shown from few answers can look like facts, so each habit must say how many answers are behind it; a second learner next to counting is more to build and watch.
+- **Touches:** `Algorithm Structure.md` (L3, L4, L5), Design Document 5.14, 5.16, 8.13, 8.17 and the viewer contract (5.8), `symbiote_me.py`, `symbiote_algos.py`, `symbiote-brain.html`, `What I want to see now.md`.
+
+### R-18: Keep the word list now, score it later, and save what is needed to score it (6 Dec 2026)
+- **You said:** The keywords must be tight, because a mistake is costly. Think of videos like highlights too. Make the list now and score it later, as long as we collect the data on what each clue scored, so performance can be checked.
+- **Verdict (DECIDED):**
+  1. **The list exists now, unscored:** `learning/title_words.json` (version `title_words_v1`) with a strong tier, a weak tier, address pieces and a study-music cancel list. Matcher: `learning/title_words.py`; tests: `tests/test_title_words.py`. The matcher only says which phrases matched. It gives no scores.
+  2. **Tightness rules:** whole words only; a title that matches both sides says nothing; a study-music phrase silences music matches; a weak word counts only when a second clue agrees; one match counts once per page stretch; no match leans zero, never against; the list is a versioned file you can edit (changing it is a rule change, see R-6).
+  3. **Save the measures, not only the scores.** If only the final score is saved, we cannot re-score the past once the weights change. So every receipt and every time table slot must hold what is needed to recompute: the raw measure of every clue (including clues that were silent or did not fire), the clue's name and list version, the matched words with their tier and side, and why a match was silenced (`both_sides`, `study_music`) or held back (`needs_second_clue`).
+  4. **Save the misses.** A video page that matched nothing is saved with its title, so the misses can be read later. Without it we never find the words we are missing.
+  5. **Scores are saved as `null` until scoring is built.** Later, scoring runs on saved data, so a past week can be re-scored with new weights and compared with your answers.
+  6. **For every answer, save beside it:** the guess and its spread, each clue's lean and strength, the weights version, and the list version. Then for each clue we can count how often it was on when you said each option, and whether it helped.
+  7. **Performance questions the saved data must answer:** per clue, how often it fired; how often it was on when you said each option; how often it was on and the guess was right or wrong; per phrase, the same; and how many answers each number rests on.
+- **Not decided here:** the weights, and which family the title words sit in (R-16, still OPEN).
+- **Risk:** saving titles for the misses is more data on disk; it is a review log, separate from the time table, and you said privacy rules are dropped for now (R-11).
+- **Not checked:** the list has not been run on your real week of titles. The 11 tests use titles I wrote, plus your 5 Dec YouTube sample.
+- **Touches:** `learning/title_words.json`, `learning/title_words.py`, `tests/test_title_words.py`, Algorithm Structure section 7 (receipt), Design 5.16 stage I.
 
 ## Monthly speed log
 

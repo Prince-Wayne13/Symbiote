@@ -15,6 +15,12 @@
 - Push back kindly when you disagree, and say what it costs.
 - **Do not limit yourself on privacy.** Privacy rules are dropped for now and will be written later in the agreements (Decision Register R-11).
 
+## Update 6 December 2026
+
+Read **R-16 and R-17** in the Decision Register first. Short version: browser page kind is a fact and title words are a weak clue; the four options are the one target; groups of signals (any size) each add evidence with their own strength; a group with no data adds zero; folder and file data is a group; your answer is never rejected or averaged with the guess; learning runs at the end of each day; Me is not only about files; the brain has Files and Habits sides.
+
+**Next questions, in order:** (1) title words: own family or a pair? (2) what counts as an obvious clue and how much more it weighs; does the starting chance stay equal? (3) the folder and file clues; (4) what the Habits side draws and how it flips; (5) Me's second job: what it reads and how it is judged against counting.
+
 ## Files to bring
 
 0. **MASTER.md**: read this first. It says what is decided today and which document wins.

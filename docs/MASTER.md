@@ -7,7 +7,7 @@
 **The rule (D-46):** if two documents disagree, **the most recent decision wins**. This file records each clash and which side won. If you decide something new, write it in the Decision Register first, then change the matching row here.
 
 **How recent is a source? (newest first)**
-1. Decision Register entries R-11 to R-15 (5 Dec 2026) and this file
+1. Decision Register entries R-11 to R-18 (R-16 to R-18 on 6 Dec 2026) and this file
 2. `Algorithm Structure.md` (5 Dec, draft; the idea is decided as R-12, the numbers are guesses)
 3. Design Document decisions D-39 to D-41 and `Emergent Pipeline.md` v0.3 (4 Dec)
 4. Everything else, by the date written in it. The Handoff note is a summary of one day, so it is older than the Register.
@@ -23,7 +23,7 @@ A free, offline helper that lives on your computer. It watches your folders and 
 | Document | What it holds | Open it when |
 |---|---|---|
 | **MASTER.md** (this) | What is true today, clashes, open items | First, always |
-| `Decision Register.md` | Every serious decision: what was argued, the verdict, what to recheck (R-1 to R-15) | You wonder why something is the way it is |
+| `Decision Register.md` | Every serious decision: what was argued, the verdict, what to recheck (R-1 to R-18) | You wonder why something is the way it is |
 | `Design Document.md` | The full plan: requirements, decisions D-1 to D-46, architecture, the data catalog (5.15), **how each pipeline stage is built (5.16)**, schema, algorithms, build order (12.1) | You are about to build something |
 | `Algorithm Structure.md` | The six layers (read, measure, clue, pair, combine, learn), the double-counting guard, receipts and the error ladder | A guess is wrong and you want to find why |
 | `Emergent Pipeline.md` | Order of work (data first, DC1 to DC5), the data catalog, the model track, join points | You plan the next step |
@@ -46,6 +46,10 @@ A free, offline helper that lives on your computer. It watches your folders and 
 | Options in the check-in | **Learning, Doing, Resting, Stuck**, then "Something else" and "Skip". Your own words (coding, logo design) are labels from setup, not buttons | R-13, D-43 |
 | Setup | You write what you use the PC for, then tick apps from a list (Windows' installed apps plus programs the watcher has seen). Never free-typed search. A browser starts as "both" | R-14, D-44, Design 5.16 stage F |
 | Browser data | A Chrome/Edge extension sends page kind, site, title, address, sound and layout (split, single, unknown) to `browser_tabs.jsonl`. PDFs are recognised by address, Chrome's PDF viewer page, `blob:` addresses and the server's `application/pdf`. Split view needs Chrome 155 or newer. Page text is **not** read | R-15, D-45 |
+| Browser title words | Page kind is a fact; its lean is a guess. Title words are a weak clue (learning words lean Learning, music words and radio-mix addresses lean Resting, no match leans zero). Brave untested. WPS and other apps come from the setup lists. Test after a week whether browser data helps at all before building more on it | R-16, D-47 |
+| How signals decide | The four options are the one target. Groups of signals (any size) each give evidence. Clues have different strengths; a group with no data adds zero. Folder and file data is a group. Your answer is never rejected or averaged with the guess; it wins for its stretch and adds weight to the clues that were on. Learning runs at the end of each day | R-17, D-48 |
+| Me and the brain page | Me is not only about files: a second opinion on the four options, and habits learned from answered days. The brain page has two sides with a flip: Files and Habits (links, heat, the whys, times, summaries) | R-17, D-49 |
+| Title-word list and what to save | The list is a file now (`learning/title_words.json`), unscored. Tight rules: whole words, both sides silent, study music silenced, weak words need a second clue. Save the raw measures of every clue, the matched words and the list version, so a past day can be re-scored; save videos that matched nothing | R-18, D-50 |
 | Where live data goes | A separate **time table** beside the file table. One row = 5 minutes, holding five 1-minute slots. A row points to a file only when one was in front | R-2 |
 | Check-in: when | About every 10 to 15 minutes, at a program switch when you are not typing or scrolling, sooner when the guess is unsure. If ignored, it asks at a different moment and less often. No quiet check for full-screen or Focus Assist | R-10 |
 | Check-in: what it shows | The whole list at once, the guess first then the rest in order, no percentages, every option looks the same, the first two swapped now and then, always ending with "Something else" and "Skip". It saves the list, the order, the swap and your pick | R-2 |
@@ -56,7 +60,7 @@ A free, offline helper that lives on your computer. It watches your folders and 
 | Code and model | Code computes facts, the model only words them, every number is checked | D-6 |
 | Memory and speed | Rebuild from the whole diary each run; run the speed check monthly; the compact memory is parked | R-4, R-5 |
 | Mascot | The new C-BOT drawing. A viewer only: it shows what the daemon computes | R-9, D-33 |
-| Repo layout | The running program in the root (watcher, browser receiver, mascot, page, launchers, extension). `learning/` for the learning layer, `tools/` for test programs, `docs/`, `results/` for saved test results, `patches/` (all applied, safe to delete) | `README.md` |
+| Repo layout | The running program in the root (watcher, browser receiver, mascot, page, launchers, extension). `learning/` for the learning layer (now also `title_words.json` and `title_words.py`), `tools/` for test programs, `docs/`, `results/` for saved test results, `patches/` (all applied, safe to delete) | `README.md` |
 
 ---
 
@@ -77,12 +81,21 @@ A free, offline helper that lives on your computer. It watches your folders and 
 | 11 | Nudges held in deep focus | Meaning rules: nudges held during deep focus, Focus Assist, full-screen | R-10: the check-in is not a nudge, so it is allowed through | **The check-in is allowed through** | Say so once in the rules file (done in its 5 Dec note) |
 | 12 | Test counts | Handoff: 42 tests; later notes: 70 | Now: 87 Python tests, plus `classify.test.js` and `background.test.js` for the extension | **The current counts** | Re-count after each change |
 | 13 | Algorithm Structure | Draft said "8 options" and "program names, never window titles" | R-13, R-15 | **Four options; titles kept for the browser** | Updated 5 Dec |
+| 14 | Pair layer | Algorithm Structure L3: pairs, at most 5 | R-17 (6 Dec): groups of any size | **Groups** | Rewrite the layer text in Algorithm Structure |
+| 15 | Me and Algos are about files | Design 5.14: Algos and Me work on files | R-17, D-49 (6 Dec): Me also reads the four outputs and builds habits | **Both jobs** | Note added to 5.14; the code is not changed |
+| 16 | Equal starting chances | Algorithm Structure section 5: base chance equal at first | R-17: clues have different strengths, no-data groups say nothing | **Strength differs**; whether the start stays equal is OPEN | Decide the starting chance |
+| 17 | Browser family and title words | Stage C family list: all `page_*` in Browser (half weight) | R-16: title words need their own family or a pair | **Not in Browser**; which fix is OPEN | Your word |
 
 ---
 
 ## 5. Still open (one list)
 
 **Needs your word**
+- Title words: their own family (my suggestion) or a pair with the video page kind (R-16)
+- What counts as an "obvious" clue and how much more it weighs; whether the starting chance stays equal (R-17)
+- What the brain's Habits side draws, and how it flips (R-17)
+- The exact folder and file clues (R-17)
+- Try the extension on Brave (R-16); wait for the first-week check before reading page text
 - Heat and links: is the watcher's or Algos' version the master? (R-8; D-17 says the server computes them)
 - Where the time table is saved (its own small file, inside `memory.db`, or not saved) (Emergent decision 6)
 - What counts as "study" (which folders), what counts as one session, which switches are on, which program you read PDFs in (Emergent decisions 1, 8, 9, 10)
