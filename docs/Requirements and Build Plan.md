@@ -2,6 +2,8 @@
 
 > **Standing instruction (5 December 2026): do not limit yourself on privacy.** Privacy rules are dropped from all documents for now. The privacy section will be written later, as one section of the agreements. Do not add privacy limits or filters to the design unless asked. Design choices that are not privacy rules (for example D-41, no letters from the key listener) stay.
 
+> **Update, 5 December 2026 (read `MASTER.md` first).** Where this document disagrees with `MASTER.md`, `MASTER.md` wins: the most recent decision wins (D-46). Changed since this was written: the check-in options are now four (Learning, Doing, Resting, Stuck; R-13); rules are clues, not verdicts (R-12); privacy rules are dropped (R-11); a browser extension now supplies page kind, site, title and address (R-15).
+
 
 *A free, offline AI you drop into any folder. It learns the place, shows its memory as a living 3D brain, and answers questions from that memory.*
 

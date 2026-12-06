@@ -2,6 +2,8 @@
 
 > **Standing instruction (5 December 2026): do not limit yourself on privacy.** Privacy rules are dropped from all documents for now. The privacy section will be written later, as one section of the agreements. Do not add privacy limits or filters to the design unless asked. Design choices that are not privacy rules (for example D-41, no letters from the key listener) stay.
 
+> **Update, 5 December 2026 (read `MASTER.md` first).** Where this document disagrees with `MASTER.md`, `MASTER.md` wins: the most recent decision wins (D-46). Changed since this was written: the check-in options are now four (Learning, Doing, Resting, Stuck; R-13); rules are clues, not verdicts (R-12); privacy rules are dropped (R-11); a browser extension now supplies page kind, site, title and address (R-15).
+
 
 **What this is:** the order of work after S0, split into two tracks that run at the same time. Track A is code (no model needed). Track B is the model (you, in parallel). They meet at marked join points.
 
@@ -9,7 +11,7 @@
 
 > **Update, 2026-12-04 (v0.2).** Three prototypes now exist beside the watcher: `symbiote_algos.py` (memory: the activity record turned into a multidimensional table and the weekly facts list), `symbiote_me.py` (learns you: small learning programs on your own history) and `window_probe.py` (which allowed editor file is in front, and for how long). They meet the rest only through the activity record (`events.jsonl`). The watcher does not call them yet, they have not been run on your real history, and nothing in this pipeline was removed. Stage 3 below is what Algos is meant to cover; stage 3b is new. Steps LP1 and FW1 were added to Track A, then folded into DC1 to DC5 (see the v0.3 note). See Design Document 5.14.
 
-> **Update, 2026-12-04 (v0.3): data first.** Your focus is the data. The order from here is: **(1) collect all the data** in the catalog below (DC1); **(2) connect it to the watcher** (DC2); **(3) feed it to Algos** (DC3); **(4) feed it to Me** (DC4); **(5) check that the results are meaningful** (DC5). Everything else (the model's wording, the weekly note, summaries, flashcards, search, the mascot's words) is built after that. The privacy check is postponed until after DC5 (Design Document D-40); the old rule stays written down and must be reviewed then. Steps LP1 and FW1 below are folded into DC1 to DC5.
+> **Update, 2026-12-04 (v0.3): data first.** Your focus is the data. The order from here is: **(1) collect all the data** in the catalog below (DC1); **(2) connect it to the watcher** (DC2); **(3) feed it to Algos** (DC3); **(4) feed it to Me** (DC4); **(5) check that the results are meaningful** (DC5). Everything else (the model's wording, the weekly note, summaries, flashcards, search, the mascot's words) is built after that. Privacy rules were first postponed until after DC5, then dropped entirely on 5 December 2026 (D-40, R-11); the privacy section will be written later in the agreements. Steps LP1 and FW1 below are folded into DC1 to DC5.
 
 ## The one rule
 
@@ -39,9 +41,13 @@ The model does not judge you, diagnose anything, or give health, finance or care
 | A3 | **H2: facts block.** One fixed, small block of facts per week, with sources. This is what the model is given. | Same data gives the same block every time. | A2 |
 | DC1 | **Collect all the data.** One test script on your PC reading the signals in the catalog (groups 1 to 8 and 12), printing counts and timings. You run it and send what it printed. Includes finding which page you are on with your PDF program. | Every signal marked works, rough, or not possible. | none |
 | DC2 | **Connect the data to the watcher.** Working signals are written to the activity record (the window reading, as `front` lines, first). An off switch per group. | The record holds the new data lines beside the file lines. | DC1 |
+| DC2b | **Measure.** `symbiote_measure.py` turns the activity record and `browser_tabs.jsonl` into per-minute numbers and 5-minute rows with browser columns (seconds per page kind, seconds playing, seconds in split view, page changes, top site, your tag). Ignores Symbiote's own page. First test: your 5 Dec sample. See Design Document 5.16. | The time table has rows with browser columns | DC2 |
 | DC3 | **Feed Algos.** New columns in the table; first real run of the habit facts (the old LP1). | A weekly facts list from all the data, checked by hand against a real week. | DC2 |
 | DC4 | **Feed Me.** New columns in the fingerprint. | Habit groups, unusual days and routines that use the new data. | DC3 |
 | DC5 | **Meaningful results.** Read the output for your real week, list what is wrong or useless, fix the data first. | A short list of results you trust, and a list of what to fix. | DC4 |
+| GU1 | **First guess.** Clues, combine and receipts for the four options (Design Document 5.16, stages C to E and I). Saved only; nothing is asked yet. | A spread per row and a traceable receipt | DC2b, DC5 |
+| CK1 | **Setup labels and the check-in prompt** (stages F and G). | One-tap answers saved with the list shown | GU1 |
+| LN1 | **Counting learner** (stage H); the net joins at about 75% right. | Accuracy per week | CK1 |
 | A4 | **S2b: embeddings and hybrid search.** | A changed slide re-embeds one chunk. | A1, model B2 |
 | A5 | **W1: weekly reflection job.** Builds the facts block, asks the model to word it, runs the check, saves the note. | A note appears; a made-up number is blocked. | A3, join J2 |
 | A6 | **W2: lazy summaries.** Only for files that are hot, often opened together, or clicked. | Unopened files get an outline, not a summary. | A1, join J3 |
@@ -123,8 +129,8 @@ The words on each page come from the file itself. The hard part is knowing **whi
 | Time before coming back to study | Yes | From the switch lines |
 | First distraction in each session | Yes | You give a list of study programs and distraction programs |
 | Number of windows open | Yes | Count them |
-| Number of browser tabs, the web address | No | Only the title of the tab in front is seen |
-| Which site | Partly | The tab title usually names the site or page |
+| Number of browser tabs | Partly | The browser extension can count them; not sent yet. The web address of the front tab: **Yes**, from the extension (Chrome and Edge) |
+| Which site, kind of page, split view | **Yes** | From the browser extension (D-45): site, title, address, page kind (video, pdf, ai_chat, ...), sound, layout. Built and checked on your PC, 5 Dec 2026 |
 | Notifications arriving | Hard | Left for later |
 | Music or video playing | Partly | Windows knows which program is making sound; the song name only shows if that program puts it in its title |
 
@@ -221,7 +227,7 @@ The 30-second target (N-3) was written for a chat answer. Proposed replacement:
 2. **Reflection rhythm:** weekly, daily, or both?
 3. **Chat wait limit:** how long will you wait for a written answer?
 4. **Downloads:** read its files too, or keep it to reports only? (Off by default.)
-5. **Which habits are off limits** to track? Everything stays local, but you choose.
+5. ~~Which habits are off limits to track?~~ Superseded: privacy rules are dropped for now (R-11).
 6. **Where is the multidimensional table saved?** Rebuilt from the record on every run today and saved nowhere. Inside `memory.db` later, in its own small file, or not saved: not decided.
 7. **Which heat and links are the master**, the watcher's or Algos' own? Not decided.
 8. **Which switches are on?** An off switch per group of the catalog, and which editors the window reading allows.

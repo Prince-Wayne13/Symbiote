@@ -6,10 +6,10 @@
 *A free, offline AI that lives in your folders, learns how you work in each one, and helps: it reminds you, advises you, and shows its memory honestly.*
 
 - **Document:** Design (scope, requirements, architecture, schema, algorithms, profiles, build plan)
-- **Version:** 1.5 draft, 4 December 2026 (adds the data catalog, section 5.15, decisions D-39 to D-41, and the data-first order of work DC1 to DC5 in 12.1. Version 1.4 draft, 4 December 2026 recorded the learning layer and the window reading: section 5.14, decisions D-37 and D-38, and open items 14 to 21 in Part 13. The steps LP1 and FW1 are folded into DC1 to DC5. No code changed by this update. Version 1.3 draft, 3 December 2026 (adds the profile brain and the mascot: sections 3.8, 5.13, 8.17, 10.7, 12.5 and decisions D-28 to D-36. Version 1.2 added readers, keyword and hybrid search, and the learning signals: sections 3.7, 5.11, 5.12, 6.4b, 8.14 to 8.16, 12.4 and decisions D-20 to D-27; the heat and link numbers are still the ones from the current page)))
+- **Version:** 1.6 draft, 5 December 2026 (adds the pipeline build specification, section 5.16; decisions D-42 to D-46; build steps DC2b, GU1, CK1, LN1 in 12.1; the browser rows in 5.15). Earlier: 1.5 draft, 4 December 2026 (data catalog, D-39 to D-41, data-first order DC1 to DC5).
 - **Owner:** Prince Msowoya
 - **Status:** design plus built prototypes. Built: the watcher, the brain page, the opens reader, the mascot shell (MC1), and a first learning layer (`symbiote_algos.py`, `symbiote_me.py`) and a window-reading test (`window_probe.py`). The learning layer and the window reading are not yet run on real history and not yet connected to the watcher (5.14). See `WORKLOG.md`.
-- **Builds on:** "Requirements, Architecture, Schema and Build Plan" (now v0.2, updated to match), and the merged "Personal Intelligence and Profiles" v0.4. This document is the plan. Where the others differ, this one wins.
+- **Builds on:** "Requirements, Architecture, Schema and Build Plan" (now v0.2, updated to match), and the merged "Personal Intelligence and Profiles" v0.4. This document is the plan. **Where documents differ, the most recent decision wins (D-46), and `MASTER.md` lists which one that is.**
 - **Companion file:** "What I want to see now" (the acceptance scenarios for the first visible milestone)
 
 ## How to read this
@@ -265,6 +265,11 @@ Priority: **M** must, **S** should, **L** later.
 | D-39 | Data first. The work from here is: DC1 collect all the data in the catalog (5.15); DC2 connect it to the watcher; DC3 feed it to Algos; DC4 feed it to Me; DC5 check that the results are meaningful. Everything else (reports, model wording, mascot words, search) is built after that and does not come before it. | Your instruction: build the system around all the data that can be had. |
 | D-40 | Privacy rules are dropped from all documents (5 Dec 2026). They will be written later as one section of the agreements. Do not limit the design on privacy grounds. | Your instruction. Replaces the earlier "deferred, review after DC5" decision. |
 | D-41 | The key listener keeps only the kind of key and the time, never which letter. | A design choice, not a privacy rule: letters would capture passwords and add nothing about habits. |
+| D-42 | A meaning rule is a **clue**, not a verdict. Symbiote adds up all clues into a spread of chances; your check-in answers change how much each clue counts. (Decision Register R-12; structure in `Algorithm Structure.md`.) | Linked data gives better odds than any one rule, and a wrong guess is a lesson, not a failure. |
+| D-43 | The check-in options are four plain kinds: **Learning, Doing, Resting, Stuck**, then "Something else" and "Skip". Your own words (coding, logo design, invoices) are labels from setup, not buttons. (R-13; replaces the 8 options.) | The words must fit anyone, and fewer options means more taps per option, so it learns faster. |
+| D-44 | Setup asks what you use the PC for and which apps for each thing. You tick apps from a list (Windows' installed apps plus programs the watcher has seen), never free typing. A browser starts as "both". (R-14.) | Nothing is guessed from typing, and it fixes the cold start. |
+| D-45 | The browser extension sends the page kind, site, title, address, sound and layout (split, single, unknown) for Chrome and Edge. A PDF is recognised by its address, Chrome's PDF viewer page, a `blob:` address, or the server saying `application/pdf`. Split view needs Chrome 155 or newer. (R-15.) | The window title alone cannot tell a PDF from YouTube inside one browser. |
+| D-46 | `docs/MASTER.md` is the entry point. Where two documents disagree, **the most recent decision wins**, and MASTER.md records each clash and which side won. Older "this document wins" lines no longer apply. | Documents kept drifting apart. One place says what is true today. |
 
 # 5. Architecture
 
@@ -645,8 +650,8 @@ The words on each page come from the file itself. The hard part is knowing **whi
 | Time before coming back to study | Yes | From the switch lines |
 | First distraction in each session | Yes | You give a list of study programs and distraction programs |
 | Number of windows open | Yes | Count them |
-| Number of browser tabs, the web address | No | Only the title of the tab in front is seen |
-| Which site | Partly | The tab title usually names the site or page |
+| Number of browser tabs | Partly | The browser extension (D-45) can count the tabs in the front window; not sent yet. The web address of the front tab: **Yes**, from the extension (Chrome and Edge only) |
+| Which site, kind of page (video, PDF, AI chat, mail, ...), split view | **Yes** | From the browser extension (D-45): site name, tab title, address, page kind, sound and layout. Built and checked on your PC on 5 Dec 2026 |
 | Notifications arriving | Hard | Left for later |
 | Music or video playing | Partly | Windows knows which program is making sound; the song name only shows if that program puts it in its title |
 
@@ -699,6 +704,75 @@ The Watcher already covers most of this. **Yes:** open counts, time of day per f
 
 Focus score per minute; confusion detector; exit predictor; peak-window finder; personal forgetting curve; workflow miner; avoidance detector; anomaly detection. Three are close already: "what is opened after what" is in Algos, unusual days are in Me, and the focus score needs only the new columns. Confusion, exit prediction and avoidance need the page number. The forgetting curve needs quiz scores, which do not exist yet.
 
+
+## 5.16 The pipeline build specification (how each stage is made)
+
+**Status, 5 December 2026:** only stage A is built. Stages B to I are planned; names of new files are working names. **Every number below is a guess until your answers change it.** The rules for each layer (what it may and may not do) are in `Algorithm Structure.md`; this section says how each stage will be made, with which file, and how it is tested.
+
+```
+Windows and the browser
+  A READ     files, front window, keys, mouse, scroll, sound, idle, browser tabs     -> events.jsonl, browser_tabs.jsonl
+  B MEASURE  clean numbers per minute, with how many events are behind each           -> time table (5-minute rows of 1-minute slots)
+  C CLUE     one measure alone leans toward the four options                          -> leans
+  D PAIR     two measures together, only if the pair earns its place (at most 5)      -> leans
+  E COMBINE  add the leans, guard against counting one event twice                    -> a spread of chances
+  F SETUP    your labels and apps (feeds clue app_label)
+  G SHOW     the check-in bubble, order only                                          -> your answer
+  H LEARN    your answers change the clue weights (counting first, the net later)     -> new weights, back into C to E
+  I RECEIPT  every guess saves how it was made                                        -> receipts.jsonl
+```
+
+| Stage | How it will be made | Reads | Writes | Tested by | State |
+| --- | --- | --- | --- | --- | --- |
+| **A Read** | Files: `symbiote_watch.py`. Front window and program: the `window_probe.py` reading, connected in DC2. Keys (kind only, D-41), mouse, scroll, sound, idle, switches: one background listener, the signals proved in `live_signals_test.py`, with an off switch per group (DC2). Browser: the extension and `symbiote_browser.py`. A reader only reads. It never decides a meaning, and a bad reading is fixed here, never in a rule. | Windows, the browser | `events.jsonl`, `browser_tabs.jsonl` | Part A and the browser tests F1 to F4 in `Live Signals Test Cases.md`; `tests/test_browser.py` | Files and browser: **built**. Front window, listener: prototypes, not connected |
+| **B Measure** | `symbiote_measure.py` reads the two files and writes the time table: one row per 5 minutes holding five 1-minute slots (R-2). Each number carries how many events are behind it. Browser rules, see below. Stored in its own small file; where is still OPEN (Emergent Pipeline, decision 6). | A | time table | Synthetic files with known answers; then Part B (steady over repeats). First real test: your 5 Dec sample | Planned (DC2b) |
+| **C Clue** | `symbiote_clues.py`: a list of tiny programs, each with a name, one measure, a lean for each option (plus, minus or zero) and a strength that falls when little data is behind the measure. Starting table below. | B | leans | Part C: for each clue, how often it was on when you answered each option | Planned (GU1) |
+| **D Pair** | The same file. A pair exists only if it passes the pair test: on real data it must give a different answer from the two clues added separately. Start with at most 5 of P1 to P7. A small test program compares them on your data. | B | leans | The pair test, after the first real week | Planned (after GU1) |
+| **E Combine** | `symbiote_combine.py`: every option starts at your past rate (equal at first); each clue and pair adds or subtracts its lean times its strength; scores turn into chances that add to 100%. **Families:** inside a family only the strongest clue counts in full, the others count half (guess). Thin data pulls the answer toward the base chances. "Something else" can win. Output: a spread. | C, D | spread | Count answers where your real answer was in the top 2 (test C) | Planned (GU1) |
+| **F Setup** | A setup page in `symbiote-brain.html` plus a watcher route. Step 1: you write what you use the PC for (these are the labels). Step 2: for each label you tick apps from a list: the apps Windows reports as installed plus the programs the watcher has actually seen (most used first). Typing only filters the list. A program on a label's list becomes clue `app_label`. Stored in the settings (Part 7). Getting the installed-apps list on your PC is **untested**. | A | labels, app ticks | Tick an app, check the clue fires; edit the setup | Planned (CK1) |
+| **G Show** | The mascot bubble (`symbiote_mascot.py`, placeholder text today). Asked by the three checks in R-10. Shows the guess first, then the rest in order, with no percentages; every option looks the same; the first two are swapped now and then; the list always ends with "Something else" and "Skip". The guess line can use your label: "Doing (invoices)". Saves the list shown, its order, whether swapped, and your pick. | E, F | your answer in the time table | Test C1 and C2; count ignored bubbles after day one | Bubble shell built; asking and saving planned (CK1) |
+| **H Learn** | `symbiote_learn.py`, counting first: each answer is a mark ("these clues were on, you said X"). A clue's weight for X goes up when it was on and you said X, down when it was on and you said something else. Your answers count more than the rule guesses (by how much is OPEN). Only answers where the prompt was shown properly are used. Later `symbiote_me.py` (the small net) reads the same measures; it switches on at about 75% right and runs **next to** the counting version. If the net does worse on your recent answers, the counting version is the one used. H never changes A or B. | G | weights | Does accuracy rise week by week? Does the net beat counting? | Planned (LN1). Me exists as a prototype |
+| **I Receipt** | Every guess writes one line to `receipts.jsonl`: time, file code, program, the measures used (with how many events), clues and pairs that fired, which clue won each family, the chances before and after the thin-data pull, the weights version, what was shown, your answer. A small command prints one receipt in plain words and walks the error ladder (bottom up, stop at the first wrong layer). | B to H | `receipts.jsonl` | Pick 20 wrong guesses at random; each must be placeable on the ladder in under 2 minutes | Planned (GU1) |
+
+### Stage B: the browser rules (the first thing to build)
+
+The extension writes a line when something changes and every 30 seconds while the browser is in front. It says nothing when the browser is not in front. So:
+
+1. **A line holds until the next line, but for at most 90 seconds.** No line for longer than that means the browser left the front (other program in front, locked, closed). Use the front-window lines to say which.
+2. **Per 1-minute slot, count:** seconds on each page kind (`pdf`, `video`, `ai_chat`, `docs`, `mail`, `social`, `code`, `search`, `other`), seconds playing sound, seconds in split view, seconds where the layout was `unknown`, number of page changes, the site with the most seconds, your own tag with the most seconds, and which browser.
+3. **Split view:** the seconds go to the focused page's kind. The other pane's kind is stored beside it (`other_pane_kind`). Revisit after looking at real data.
+4. **Clean up before counting:** ignore Symbiote's own page (the watcher's address); strip a leading "(52) " from titles; count lines with the same page, title, sound and layout as one stretch.
+5. **Layout `unknown` (Chrome older than 155) is not "single".** It adds nothing to split seconds.
+6. **Test it on your own sample first:** the 20 lines you sent on 5 Dec. The PDF stretch must give PDF seconds, the two `127.0.0.1` lines must give none, and the 7 split lines count as one stretch.
+
+### Stage C: the starting clue table for the four options
+
+All of this is a **guess**. The "Likely" column says where the clue points; strength starts at medium and falls with little data. Your answers change it.
+
+| Clue | Reads | Points toward | Points away | Note |
+| --- | --- | --- | --- | --- |
+| `app_label` | the program is on one of your setup lists | the label's kind (Doing or Learning) | Resting a little | The strongest day-one clue. A browser is "both" and leans neither way |
+| `page_pdf` | seconds on a PDF page | Learning | Resting | With slow scrolling and no typing it is stronger |
+| `page_video_sound` | video page with sound | Learning or Resting | none | The tag cannot tell a lecture from music; answers decide |
+| `page_ai_chat` | AI chat page | Learning or Doing | Resting | Hard to separate from a PDF; typing in bursts |
+| `page_social` / `page_mail` | social or mail page | Resting / Doing | Learning | |
+| `browser_tag_mine` | page matches one of your own tags | the label you gave it | | |
+| `layout_split` | two pages side by side | adds both pages' clues | | `unknown` says nothing |
+| `typing_share` | share of the minute with typing | Doing | Resting | |
+| `backspace_heavy` | backspace share of typing | Doing (fixing), a little Stuck | | Does NOT mean stuck alone |
+| `scroll_slow` | slow scrolling | Learning | Resting | |
+| `scroll_back` | scrolling up again | Learning (re-reading), Stuck | Resting | Low confidence |
+| `cursor_still` | cursor still, no typing | Learning, Stuck | Doing | Reading, thinking and video look the same; weak alone |
+| `switch_many` | program switches per minute | Stuck, Resting | Learning | Low confidence |
+| `sound_on` | a program is playing sound | Resting | none | Says nothing about which program |
+| `idle_long` | idle seconds | Resting | everything else | Strong, but see pair P2 |
+| `click_burst` | 4 or more clicks on one spot in 1.5 s | Stuck | Doing | Medium |
+| `time_of_day` | the hour | learned habit only | | Weak at first |
+| `mouse_heavy` | lots of clicking and dragging, little typing | Doing | Resting | **Not built:** the live signals have not been checked for drag or pen use (R-14). Needed for graphic work |
+
+Families (one event seen several ways, so only the strongest counts in full): Typing, Stillness, Scrolling, Switching, Sound, Program (app_label and app lists), **Browser** (all `page_*`, `browser_tag_mine`, `layout_split`), Time.
+
+**Doing and Resting look alike** when scrolling messages. What separates them: the app lists, what came just before (ten minutes of Doing makes the next five more likely Doing), time of day, and the check-in itself when the two are close.
 
 # 6. Schema
 
@@ -1495,9 +1569,13 @@ This follows the advice you pasted, with **one change**: the watcher, API and vi
 | 4c | **MC2** Mascot connected | `GET /api/p/{p}/now`, real report sentences in the bubble, greetings and nudges from templates | The bubble shows the real report for the folder you are in, and it greets you by name with minutes from real activity | 4a, 4b |
 | 4d | **DC1** Collect all the data | One test script on your PC that reads the signals in 5.15 (groups 1 to 8, 12) and prints counts and timings for two minutes, saving nothing unless asked. You run it, send what it printed, and it is fixed until each signal works or is marked not possible. Includes testing which page you are on with your PDF program | A list showing, for every signal in 5.15, one of: works, rough, not possible | 3 |
 | 4e | **DC2** Connect the data to the watcher | Add the working signals to the activity record (the window reading, as `front` lines, is the first); an off switch per group in settings | The record holds the new data lines alongside the file lines | 4d |
+| 4e2 | **DC2b** Measure: per-minute facts from the live data and the browser | Build `symbiote_measure.py` (5.16, stage B). It turns the activity record and `browser_tabs.jsonl` into per-minute numbers and 5-minute rows with browser columns: seconds on each page kind (PDF, video, AI chat, ...), seconds playing, seconds in split view, page changes, top site, your own tag. It ignores Symbiote's own page and treats repeats as one stretch. **Start with your 5 Dec sample (20 lines) as the first test.** | The time table has rows; the PDF stretch shows PDF seconds, the two `127.0.0.1` lines show none | 4e |
 | 4f | **DC3** Feed Algos | Add the new columns to the table in Algos and run it on your real record. Includes the first real run of the habit facts (the old LP1) | A weekly facts list built from all the data, checked by hand against a real week | 4e |
 | 4g | **DC4** Feed Me | Add the new columns to Me's fingerprint and run it on your real record | Habit groups, unusual days and routines that use the new data | 4f |
 | 4h | **DC5** Meaningful results | Read what Algos and Me produce for your real week and list what is wrong or useless; fix the data or columns first. | A short list of results you trust, and a list of what to fix | 4g |
+| 4i | **GU1** First guess: clues, combine, receipts | `symbiote_clues.py`, `symbiote_combine.py` and the receipt file (5.16 stages C to E, I). Four options. Nothing is asked yet; the guess and its receipt are only saved. | A spread of chances for each 5-minute row, and a receipt that lets you trace a wrong guess in under 2 minutes | 4h, 4e2 |
+| 4j | **CK1** Setup labels and the check-in prompt | The setup page (labels, app ticks from a list) and the mascot bubble that asks (R-10), shows the order only, swaps the top two now and then and saves your answer (5.16 stages F, G) | You answer in one tap; the answer is saved with the list shown | 4i |
+| 4k | **LN1** Counting learner | `symbiote_learn.py` (5.16 stage H). Your answers change the clue weights. The net (Me) joins at about 75% right. | Accuracy per week is printed; the counting version beats the plain rule guess | 4j |
 | 5 | **D0** Downloads v0 | The analyzers in 8.11, report, API route | Open Downloads and see the report | 4 |
 | 6 | **L1** Open loops | Rules in 8.7, `symbiote today`, loops panel | Your 3 overdue tasks and the question, each once | 4 |
 | 7 | **PL** Obsidian plugin | Sends `open` events | Opening a note raises its heat | 3 |

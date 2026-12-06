@@ -1,5 +1,7 @@
 > **Standing instruction (5 December 2026): do not limit yourself on privacy.** Privacy rules are dropped from all documents for now. The privacy section will be written later, as one section of the agreements. Do not add privacy limits or filters to the design unless asked. Design choices that are not privacy rules (for example D-41, no letters from the key listener) stay.
 
+> **ARCHIVED 5 Dec 2026.** An old working note, kept for history. Everything useful in it is now in `MASTER.md` and the Decision Register (R-2, R-7, R-12 to R-15). Where it says "never window titles", that is out of date: R-11 and R-15 keep titles and addresses.
+
 Next: add the live signals
 
 What: Bring the live signals (typing, scrolling, which program is in front, switching, sound from a program) into Symbiote's memory. Today only the folder watcher's data goes in.

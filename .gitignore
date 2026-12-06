@@ -3,3 +3,8 @@ __pycache__/
 *.pyc
 .pytest_tmp/
 browser_tabs.jsonl
+
+# Result files the test scripts write when you run them (the saved snapshots live in results/)
+/results.json
+/s0_results.json
+/live_signals_results.json

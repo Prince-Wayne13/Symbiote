@@ -2,6 +2,8 @@
 
 > **Standing instruction (5 December 2026): do not limit yourself on privacy.** Privacy rules are dropped from all documents for now. The privacy section will be written later, as one section of the agreements. Do not add privacy limits or filters to the design unless asked. Design choices that are not privacy rules (for example D-41, no letters from the key listener) stay.
 
+> **Update, 5 December 2026 (R-12, R-13).** Every rule below is now a **clue**, not a verdict: it adds a lean toward some of the four options (Learning, Doing, Resting, Stuck) and the combine step adds all clues up (see `Algorithm Structure.md` and Design Document 5.16). The words "studying", "producing", "absorbing material", "off-task" and so on in the table map onto the four options; the "Symbiote does" column is for later and reads the final spread, not one rule. The `fullscreen_media` rule is dropped (your words: full-screen means nothing; R-10), and the nudge-holding rules do not apply to the check-in question.
+
 
 Every rule is a hypothesis until the user's own self-report taps (focused / tired / stuck) confirm it. Thresholds are untested on the user.
 

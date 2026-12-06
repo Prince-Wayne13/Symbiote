@@ -1,0 +1,24 @@
+# Symbiote
+
+A free, offline helper that watches how you work on your own computer, learns your habits from your own answers, and shows them back to you with a small mascot.
+
+**Start here: [`docs/MASTER.md`](docs/MASTER.md).** It is the one file that says what is decided today, which document to open for each topic, and which decisions replaced which. If two documents disagree, the most recent decision wins, and MASTER.md says which one that is.
+
+## What is in this folder
+
+| Path | What it is |
+|---|---|
+| `symbiote_watch.py` | The watcher and local API. Writes the diary (`events.jsonl`). Start it with `symbiote.bat` (Windows) or `symbiote`. |
+| `symbiote-brain.html` | The page you see (the "living memory"). |
+| `symbiote_mascot.py`, `assets/` | The floating C-BOT mascot. |
+| `symbiote_browser.py`, `symbiote-browser/` | Receiver and the Chrome/Edge extension. Install steps are in `symbiote-browser/README.md`. |
+| `symbiote_algos.py`, `symbiote_me.py` | Learning layer prototypes (habit facts, learns you). Run by hand; not connected yet. |
+| `window_probe.py`, `windows_tests.py`, `live_signals_test.py` | Test programs for the data Windows gives us. |
+| `s0_measure.py`, `perf_check.py` | Model speed test and the monthly diary speed check. |
+| `tests/` | Automated tests: `python -m pytest tests`. Extension tests: `node symbiote-browser/classify.test.js` and `node symbiote-browser/background.test.js`. |
+| `docs/` | All design documents. Start with `docs/MASTER.md`. |
+| `results/` | Saved results from test runs on your PC. |
+| `patches/` | Old patch files, all already applied. Safe to delete. |
+| `legacy/`, `vendor/` | Old first versions, and the bundled three.js. |
+
+Two files next to each other in `results/` and the repo root may share a name: the test scripts write their newest result into the folder you run them in (ignored by git).

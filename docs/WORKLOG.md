@@ -34,7 +34,7 @@ python s0_measure.py --no-pull --model qwen3:4b-instruct-2507-q4_K_M --words 600
 
 **Why:** your focus is the data. You asked for the full list of signals that can be collected (mouse, scrolling, screen, content, keys, windows, idle, time, session, files, learning results, device) to be written into the design, and for the work to follow the data: collect it, connect it to the watcher, then Algos, then Me, then check the results.
 
-**Written down** (`Design Document.md` v1.5, `Requirements and Build Plan (v0.2).md` v0.6, `Emergent Pipeline (1).md` v0.3)
+**Written down** (`Design Document.md` v1.5, `Requirements and Build Plan.md` v0.6, `Emergent Pipeline.md` v0.3)
 - The data catalog (Design 5.15, also in the Emergent Pipeline): 12 groups, each signal marked Yes, Partly or No with how it would be read. Only the Watcher's file data and the window probe's data (program in front, idle time, switches) have run on your PC. Everything else is untested.
 - The new order of work, DC1 to DC5: collect all the data; connect it to the watcher; feed Algos; feed Me; check the results are meaningful. Everything else waits. LP1 and FW1 are folded into these.
 - D-39 (data first), D-40 (privacy check postponed until after DC5; N-13 stays written and must be reviewed then), D-41 (the key listener keeps the kind of key and the time, never which letter; a design choice, not a privacy rule). Build Plan DD-27 to DD-29, FR-58, FR-59.
@@ -46,7 +46,7 @@ python s0_measure.py --no-pull --model qwen3:4b-instruct-2507-q4_K_M --words 600
 
 **Why:** `symbiote_algos.py`, `symbiote_me.py` and `window_probe.py` were added to the repository (commits `0d8709f` and `ed7aec7`) but the design documents did not mention them, and it was unclear how they join the older pipeline.
 
-**Written down** (`Design Document.md` v1.4, `Requirements and Build Plan (v0.2).md` v0.5, `Emergent Pipeline (1).md` v0.2)
+**Written down** (`Design Document.md` v1.4, `Requirements and Build Plan.md` v0.5, `Emergent Pipeline.md` v0.2)
 - Design 5.14: the chain watcher, record, Algos, Me, model, page and mascot; what the multidimensional table is; which event types Algos reads (`create`, `modify`, `open`, `co`, `search`, `delete`) and which it ignores; the overlaps; the privacy rules for the window reading.
 - Decisions D-37 (front-window reading goes into the pipeline, as you asked) and D-38 (the learning layer only reads the record). Build Plan DD-25 and DD-26.
 - Steps LP1 (first real run of the learning layer) and FW1 (connect the window reading). Requirements FR-54 to FR-57 and N-15.
@@ -82,14 +82,14 @@ python s0_measure.py --no-pull --model qwen3:4b-instruct-2507-q4_K_M --words 600
 
 **Why:** you confirmed that Symbiote should give each folder a profile type and a fixed list of checks, keep the small model on a narrow job, and show the results through a floating mascot that opens the brain on a click. These were agreed in conversation and are now written into the plan.
 
-**Changed** (`docs/Design Document.md`, `docs/Requirements and Build Plan (v0.2).md`)
+**Changed** (`docs/Design Document.md`, `docs/Requirements and Build Plan.md`)
 - Design: new requirements PB-1 to PB-11 and MS-1 to MS-11 (3.8); decisions D-28 to D-36; sections 5.13 (mascot), 8.17 (profile brain), 10.7 (profile types by fingerprint), 12.5; new API call `GET /api/p/{p}/now`; settings; build steps MC1, PB1, MC2; risks and open items.
 - Requirements: FR-42 to FR-53, N-14, settings, steps MC1, PB1, MC2, DD-18 to DD-24, open questions.
 - Amended: 2.2 (four more named profile types, D-11 amended not removed), 2.3 (mascot no longer out of scope), 10.2 and 10.6 (Projects, Work, Images, Video moved out of parked).
 
 **Checked:** documents only. Nothing was measured. The mascot's CPU cost, its behaviour over fullscreen video, and the fingerprint signals are targets for MC1 and PB1 to confirm.
 
-**Conflict found, not resolved:** you said you do not want summaries or the model reading documents. D-32 applies that to the profile path only. Lazy summaries (D-22, S2c) and the writing steps in `docs/Emergent Pipeline (1).md` (stage 5, W1 to W3) are unchanged until you decide. That file was not edited.
+**Conflict found, not resolved:** you said you do not want summaries or the model reading documents. D-32 applies that to the profile path only. Lazy summaries (D-22, S2c) and the writing steps in `docs/Emergent Pipeline.md` (stage 5, W1 to W3) are unchanged until you decide. That file was not edited.
 
 **Choices made while writing (change them if wrong):** the model sees no file or folder names, only counts and flags; the type score now uses the model's pick instead of the summary-meaning term (10.7); the Work profile has no checks of its own yet because none were named; the mascot is opt in; MC1, PB1, MC2 is the build order (taken from your last message).
 
@@ -99,7 +99,7 @@ python s0_measure.py --no-pull --model qwen3:4b-instruct-2507-q4_K_M --words 600
 
 **Why:** the next step is to let Symbiote read small study and work files (PDF, PPTX, DOCX, XLSX) and to make sure the data it gathers feeds something visible.
 
-**Changed** (`docs/Design Document.md`, `docs/Requirements and Build Plan (v0.2).md`)
+**Changed** (`docs/Design Document.md`, `docs/Requirements and Build Plan.md`)
 - Design: new requirements RD-1 to RD-8, ASK-5 to ASK-8, LRN-1 to LRN-10 (3.7); decisions D-20 to D-27; sections 5.11, 5.12, 6.4b, 8.14, 8.15, 8.16, 12.4; settings; build step S2 split into S2a, S2b, S2c; risks and open items.
 - Requirements: FR-29 to FR-41, N-11 to N-13, journeys 6 and 7, schema 8.1a, settings, S2a to S2c, DD-12 to DD-17.
 - Amended: DL-1 (Downloads is read only when switched on, D-20), 2.3 and 10.4 and 10.5 (readers), 8.4 (lazy summaries), Part 11 (built code uses the standard library, D-24).

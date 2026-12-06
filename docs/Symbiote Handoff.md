@@ -17,6 +17,7 @@
 
 ## Files to bring
 
+0. **MASTER.md**: read this first. It says what is decided today and which document wins.
 1. **Decision Register.md** (the latest copy; it replaces older ones). It holds every serious decision, who argued what, the verdict, and what to recheck.
 2. **Live Signals Test Cases.md**. The tests to run after the first build.
 3. **perf_check.py**. The monthly speed check.
@@ -24,7 +25,7 @@
 
 ## Where we are
 
-**Repo:** github.com/Prince-Wayne13/Symbiote (I could read it, not push to it).
+**Repo:** github.com/Prince-Wayne13/Symbiote (I can read it; I can push to it when you ask).
 
 **What is true in the code today (checked)**
 - The watcher only writes the diary (`events.jsonl`). The calculating programs (`symbiote_algos.py`, `symbiote_me.py`) run only when started by hand. Live signals (`live_signals_test.py`) is a separate test program, not connected yet.
@@ -62,6 +63,8 @@
 - Nothing has been run on your real diary. The mock-up was not opened or tested by me. The numbers in the rules (30 seconds, 4 clicks and so on) are untested guesses.
 
 ## The next questions, in order
+
+**To do now (5 Dec 2026): build stage B, the per-minute browser measures.** `symbiote_measure.py` turns `browser_tabs.jsonl` and the activity record into 1-minute slots inside 5-minute rows (seconds per page kind, seconds playing, split view, page changes, top site, your tag). Test it first on the 20-line sample from 5 Dec. Rules are in Design Document 5.16, stage B. Then GU1 (clues, combine, receipts), CK1 (setup labels and the check-in prompt), LN1 (the learner).
 
 1. ~~Go through the meaning rules one at a time~~ Done in principle (R-12): every rule is now a clue. What is left is checking the clue table in `Algorithm Structure.md` section 3 against the four options (Learning, Doing, Resting, Stuck) and adding a clue for the app lists and for the browser tags.
 2. **Full-screen:** drop the `fullscreen_media` rule, or keep a weaker version?

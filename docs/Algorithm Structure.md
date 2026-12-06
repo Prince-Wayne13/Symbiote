@@ -1,7 +1,7 @@
 # Symbiote: Algorithm Structure (draft 1)
 
 **Written:** 5 December 2026
-**Status:** DRAFT. Nothing here is built or tested. Every number is a starting guess.
+**Status:** DRAFT (the idea is decided as R-12; the numbers are guesses). Nothing here is built or tested. Every number is a starting guess.
 **Replaces the idea of:** "one rule = one verdict". A rule is now a **clue**.
 **Goal:** Learn from many signals together, give a spread of chances (not one hard answer), and make every wrong guess easy to trace to one reason.
 
@@ -56,7 +56,7 @@ L6  SHOW       the check-in bubble               (order only, no percentages)
 
 **Lesson taken from the Instagram example (shape only, I have not checked their sources):** they do not run one giant model. They use many small models and a cheap step first, then a heavier step. We copy the shape: cheap rules first (L2 to L4), the learner (L5) corrects them.
 
-**Difference from Instagram:** they predict "will you like this post?". We predict "what are you doing right now?". The answer list is our 8 options.
+**Difference from Instagram:** they predict "will you like this post?". We predict "what are you doing right now?". The answer list is our four options (Learning, Doing, Resting, Stuck; R-13).
 
 ---
 
@@ -64,13 +64,13 @@ L6  SHOW       the check-in bubble               (order only, no percentages)
 
 | Layer | Does | Must NOT do | Output |
 |---|---|---|---|
-| L0 Read | Ask Windows for raw facts. Save kinds of keys, never letters. Program names, never window titles. | Decide any meaning. | Raw events |
+| L0 Read | Ask Windows and the browser extension for raw facts. Save kinds of keys, never letters (D-41). Program names, and for the browser the page kind, site, title and address (R-11, R-15). | Decide any meaning. | Raw events |
 | L1 Measure | Turn events into plain numbers for each 1-minute slot. Say how many events were behind the number. | Guess. A measure is true or it is a bug. | Number + "how much data" |
 | L2 Clue | Take **one** measure and say how much it points to each activity. | Look at any other measure. | One lean per activity + strength |
 | L3 Pair | Take **two** measures and say what they mean together. | Exist unless it passes the pair test (section 4). | One lean per activity + strength |
 | L4 Combine | Add leans. Group clues that move together. | Trust a group of clues that are really one event as if they were many. | Chances for each activity |
 | L5 Learn | Change weights from your answers. | Rewrite measures or clues. It only changes how much each clue counts. | New weights |
-| L6 Show | Order the 8 options, swap the top two now and then, save everything shown. | Show percentages (decided in the register). | The bubble |
+| L6 Show | Order the 4 options (plus Something else and Skip), swap the top two now and then, save everything shown. | Show percentages (decided in the register). | The bubble |
 
 **Why the walls matter:** when something is wrong, we know which wall to check. See section 7.
 
@@ -227,17 +227,10 @@ This is the same split as test C2.
 
 - `symbiote_meaning_rules.md`: each "rule" becomes a clue (name, measure, leans, strength). The "Symbiote does" column moves out: actions come later and read the final spread, not one rule.
 - `live_signals_test.py`: the rules table (`_rule(...)`) keeps working as the starting clue list. No code change is needed to start; new code is only the combine and learn steps.
-- Design Document: add this structure. Check section on the data catalog (5.15) for names that now differ.
-- Decision Register: draft entry below (numbered R-12, because R-11 is now "Privacy rules dropped").
+- Design Document: done, section 5.16 and decisions D-42 to D-46.
+- Decision Register: done, entry R-12.
 
-### Draft Decision Register entry (not yet added)
-
-> ### R-12: Rules are clues, the learner combines them
-> - **You argued:** The point of collecting many signals is to link them into a better spread of chances, not to use each rule as a verdict. Wrong guesses are fine if it learns. Review after a week.
-> - **Verdict (DECIDED, 5 Dec 2026):** Six layers (read, measure, clue, pair, combine, learn) plus show. Clues are single-measure; pairs must pass the pair test; families guard against double counting; every guess saves a receipt; errors are traced bottom up.
-> - **Open inside this:** how much your answers outweigh the rules; the family discount (start: half); the pair list; when the net switches on (your idea: ~75% right).
-> - **Recheck:** after the first week of real answers (C1, C2), and after DC5.
-> - **Touches:** `symbiote_meaning_rules.md`, `live_signals_test.py`, `symbiote_me.py`, Design Document.
+The Decision Register entry for this is **R-12** (added 5 Dec 2026). How each stage is built is in Design Document 5.16.
 
 ---
 
