@@ -6,8 +6,12 @@ missing, a simple drawn bot is used instead). The report bubble follows the brai
 thin white edges, corner brackets, mono labels).
 
     left click   opens the brain page in your browser
-    right click  menu: show or hide the report bubble, animation on or off, quit
+    right click  menu: show or hide the report bubble, play an animation, animation on or off, quit
     drag         moves it; the position is remembered
+
+Animations: idle bob and blink, wave, jump, cheer, look around, and walk off screen and back. Every so often
+it plays one by itself (turn that off with "mascot_random_animations": false in config.json), or pick one from
+the right-click menu. The pictures for them are drawn by tools/make_cbot.py.
 
 It is a viewer (D-33). It reads the daemon's session file and asks the local API; it computes no
 report, changes no file and opens no folder. If it stops, the daemon carries on.
@@ -17,11 +21,11 @@ Needs the daemon for the brain page and the status line:   python symbiote_watch
 
 MC1 shows placeholder report text. Real reports and "you are in folder X" arrive in MC2.
 """
-import os, sys, json, math, time, struct, webbrowser, urllib.request
+import os, sys, json, math, time, struct, random, webbrowser, urllib.request
 
 # Settings (design 5.13). Read from the same config.json as the daemon; these are the fallbacks.
 DEFAULTS = {'mascot_fps': 5, 'mascot_always_on_top': True, 'mascot_hello_on_start': True,
-            'mascot_poll_seconds': 30}
+            'mascot_poll_seconds': 30, 'mascot_random_animations': True}
 BUBBLE_SECONDS = 8        # how long the hello bubble stays when the mascot starts
 ACTIVE_SECONDS = 60       # after a click or drag the bob keeps going this long, then it rests
 CLICK_PIXELS = 4          # a press that moves less than this is a click, not a drag
@@ -31,6 +35,22 @@ ASSET_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'assets')
 IMG_OPEN, IMG_BLINK = 'c-bot.png', 'c-bot-blink.png'     # PNG with see-through background, eyes open and closed
 ICON_FILE = 'symbiote-icon-128.png'      # the Symbiote icon, shown as the window and taskbar icon
 IMG_PAD = 3               # blank rows above and below the picture so the bob never clips it
+WALK_STEP, WALK_MS, WALK_PAUSE_MS = 6, 45, 1500   # pixels per step, ms per step, time spent off screen
+RANDOM_EVERY = (25, 60)   # seconds between animations it picks by itself
+
+# Animations built from pictures: name -> frames as (picture, window lift in pixels; negative is up) and ms per frame.
+_JUMP = [('c-bot-jump-1', 0), ('c-bot-jump-2', -10), ('c-bot-jump-3', -22), ('c-bot-jump-2', -10)]
+ANIMATIONS = {
+    'wave': {'ms': 130, 'frames': [('c-bot-wave-%d' % (1 + i % 4), 0) for i in range(12)] + [('c-bot', 0)]},
+    'jump': {'ms': 120, 'frames': _JUMP + _JUMP + [('c-bot-jump-1', 0), ('c-bot', 0)]},
+    'cheer': {'ms': 170, 'frames': [('c-bot-cheer-%d' % (1 + i % 2), 0) for i in range(10)] + [('c-bot', 0)]},
+    'look': {'ms': 420, 'frames': [('c-bot-look-left', 0), ('c-bot-look-left', 0), ('c-bot', 0),
+                                   ('c-bot-look-right', 0), ('c-bot-look-right', 0), ('c-bot', 0)]},
+}
+WALK_FRAMES = ['c-bot-walk-%s-%d' % (s, i) for s in ('left', 'right') for i in (1, 2)]
+ANIMATION_NAMES = ('wave', 'look', 'cheer', 'jump', 'walk')
+KEEP_BUBBLE = ('wave', 'look', 'cheer')      # these do not move the window, so the report bubble can stay
+FRAME_NAMES = sorted({f for a in ANIMATIONS.values() for f, _ in a['frames']} | set(WALK_FRAMES))
 
 # Colours from the brain page
 C = {'void': '#05070f', 'edge': '#3a4152', 'line': '#262c3d', 'text': '#e3eeff', 'text2': '#8fa8cf',
@@ -192,6 +212,42 @@ def bubble_position(mx, my, mw, bw, bh, screen_w, screen_h):
     return max(0, x), max(0, min(my, screen_h - bh))
 
 
+def walk_direction(x, w, screen_w):
+    """+1 to walk off the right edge, -1 the left edge: whichever is nearer."""
+    return 1 if x + w / 2 >= screen_w / 2 else -1
+
+
+def walk_between(a, b, step=WALK_STEP):
+    """Window x positions from a to b in steps, ending exactly on b."""
+    if a == b:
+        return [a]
+    s = step if b > a else -step
+    xs = list(range(a, b, s))
+    xs.append(b)
+    return xs
+
+
+def walk_frame(i, direction, every=3):
+    """Which walking picture to show at step i: feet alternate every few steps, eyes look where it goes."""
+    return 'c-bot-walk-%s-%d' % ('right' if direction > 0 else 'left', 1 + (i // every) % 2)
+
+
+def walk_path(x0, w, screen_w, step=WALK_STEP, pause_steps=WALK_PAUSE_MS // WALK_MS):
+    """Every step of a walk off screen and back: a list of (x, direction); x is None while it waits out of sight."""
+    d = walk_direction(x0, w, screen_w)
+    edge = screen_w if d > 0 else -w
+    return ([(x, d) for x in walk_between(x0, edge, step)] + [(None, 0)] * pause_steps
+            + [(x, -d) for x in walk_between(edge, x0, step)])
+
+
+def pick_animation(r):
+    """Choose an animation from a number 0 to 1: wave and look most often, walking off screen least."""
+    for name, upto in (('wave', 0.30), ('look', 0.55), ('cheer', 0.72), ('jump', 0.87)):
+        if r < upto:
+            return name
+    return 'walk'
+
+
 # ───────────────────────────── the window ─────────────────────────────
 BUBBLE_W, TAIL = 280, 8
 
@@ -219,14 +275,27 @@ class Mascot:
             self.icon = None
         self.set_topmost(cfg['mascot_always_on_top'])
         self.img_open = self.img_blink = None
+        self.frames = {}
+        self.busy = False
+        self.anim_origin = None
+        self.next_anim_at = time.time() + 20
         try:
             self.img_open = tk.PhotoImage(file=os.path.join(ASSET_DIR, IMG_OPEN))
             self.img_blink = tk.PhotoImage(file=os.path.join(ASSET_DIR, IMG_BLINK))
             if (self.img_open.width(), self.img_open.height()) != (self.img_blink.width(), self.img_blink.height()):
                 raise tk.TclError('the two pictures differ in size')
             self.w, self.h = self.img_open.width(), self.img_open.height() + 2 * IMG_PAD
+            self.frames['c-bot'] = self.img_open
+            for name in FRAME_NAMES:                      # the animation pictures; any that are missing are just skipped
+                try:
+                    img = tk.PhotoImage(file=os.path.join(ASSET_DIR, name + '.png'))
+                except tk.TclError:
+                    continue
+                if (img.width(), img.height()) == (self.img_open.width(), self.img_open.height()):
+                    self.frames[name] = img
         except tk.TclError:                       # a picture is missing or unreadable: use the drawn bot
             self.img_open = self.img_blink = None
+            self.frames = {}
             self.w, self.h = BOT_W, BOT_H
         self.canvas = tk.Canvas(self.root, width=self.w, height=self.h, bg=self.bg, highlightthickness=0, bd=0)
         self.canvas.pack()
@@ -245,13 +314,18 @@ class Mascot:
             self.canvas.bind(ev, fn)
         self.menu = tk.Menu(self.root, tearoff=0)
         self.menu.add_command(label='Show or hide report', command=self.toggle_bubble)
+        anim_menu = tk.Menu(self.menu, tearoff=0)
+        for label, name in (('Wave', 'wave'), ('Jump', 'jump'), ('Cheer', 'cheer'), ('Look around', 'look'),
+                            ('Walk off screen', 'walk')):
+            anim_menu.add_command(label=label, command=lambda n=name: self.play(n))
+        self.menu.add_cascade(label='Play animation', menu=anim_menu)
         self.menu.add_command(label='Animation on or off', command=self.toggle_animation)
         self.menu.add_separator()
         self.menu.add_command(label='Quit', command=self.quit)
         self.root.protocol('WM_DELETE_WINDOW', self.quit)
         self.tick()
         if cfg['mascot_hello_on_start']:
-            self.root.after(400, lambda: self.show_bubble(hello=True, seconds=BUBBLE_SECONDS))
+            self.root.after(400, self.say_hello)
 
     # -- drawing: the C-BOT picture, or the BOT shape list above if the pictures are missing
     def draw(self):
@@ -282,7 +356,12 @@ class Mascot:
         fps = self.cfg['mascot_fps']
         delay = int(1000 / fps) if fps > 0 else 1000
         c = self.canvas
-        if self.animate and fps > 0 and (self.bubble is not None or time.time() < self.active_until):
+        if (self.animate and not self.busy and self.cfg['mascot_random_animations'] and self.img_open is not None
+                and time.time() >= self.next_anim_at):
+            self.next_anim_at = time.time() + random.uniform(*RANDOM_EVERY)
+            self.play(pick_animation(random.random()))
+        if (self.animate and fps > 0 and not self.busy
+                and (self.bubble is not None or time.time() < self.active_until)):
             self.frame += 1
             target = bob_offset(self.frame)
             if target != self.dy:
@@ -299,8 +378,76 @@ class Mascot:
     def wake(self):
         self.active_until = time.time() + ACTIVE_SECONDS
 
+    # -- animations made of pictures: wave, jump, cheer, look around, walk off screen
+    def say_hello(self):
+        self.show_bubble(hello=True, seconds=BUBBLE_SECONDS)
+        self.play('wave')
+
+    def can_play(self, name):
+        if self.img_open is None:
+            return False
+        need = WALK_FRAMES if name == 'walk' else [f for f, _ in ANIMATIONS.get(name, {'frames': [('?', 0)]})['frames']]
+        return all(f in self.frames for f in need)
+
+    def play(self, name):
+        if self.busy or name not in ANIMATION_NAMES or not self.can_play(name):
+            return False
+        self.busy = True
+        self.wake()
+        self.anim_origin = (self.root.winfo_x(), self.root.winfo_y())
+        self.set_dy(0)
+        if name not in KEEP_BUBBLE:
+            self.hide_bubble()
+        if name == 'walk':
+            self.path, self.step_i = walk_path(self.anim_origin[0], self.w, self.root.winfo_screenwidth()), 0
+            self.walk_step()
+        else:
+            self.seq, self.step_i = ANIMATIONS[name]['frames'], 0
+            self.seq_step(ANIMATIONS[name]['ms'])
+        return True
+
+    def show_frame(self, frame, lift=0):
+        self.canvas.itemconfigure('pic', image=self.frames[frame])
+        ox, oy = self.anim_origin
+        self.root.geometry('+%d+%d' % (ox, oy + lift))
+
+    def seq_step(self, ms):
+        if self.step_i >= len(self.seq):
+            self.end_animation()
+            return
+        frame, lift = self.seq[self.step_i]
+        self.step_i += 1
+        self.show_frame(frame, lift)
+        self.root.after(ms, lambda: self.seq_step(ms))
+
+    def walk_step(self):
+        if self.step_i >= len(self.path):
+            self.end_animation()
+            return
+        x, direction = self.path[self.step_i]
+        if x is not None:
+            self.canvas.itemconfigure('pic', image=self.frames[walk_frame(self.step_i, direction)])
+            self.root.geometry('+%d+%d' % (x, self.anim_origin[1]))
+        self.step_i += 1
+        self.root.after(WALK_MS, self.walk_step)
+
+    def end_animation(self):
+        self.canvas.itemconfigure('pic', image=self.img_open)
+        self.root.geometry('+%d+%d' % self.anim_origin)
+        self.busy = False
+        self.anim_origin = None
+        self.wake()
+
+    def set_dy(self, target):
+        if target != self.dy:
+            self.canvas.move('bob', 0, target - self.dy)
+            self.dy = target
+
     # -- mouse
     def on_press(self, e):
+        if self.busy:
+            self.press = self.drag_from = None      # it is busy with an animation; wait for it to finish
+            return
         self.press = (e.x_root, e.y_root)
         self.drag_from = (e.x_root - self.root.winfo_x(), e.y_root - self.root.winfo_y())
         self.wake()
@@ -312,6 +459,8 @@ class Mascot:
                 self.hide_bubble()          # its tail would point at the wrong side once the bot has moved
 
     def on_release(self, e):
+        if self.press is None:
+            return
         if self.press and is_click(self.press, (e.x_root, e.y_root)):
             self.open_brain()
         else:
@@ -437,7 +586,8 @@ class Mascot:
             self.bubble = None
 
     def quit(self):
-        save_position(self.root.winfo_x(), self.root.winfo_y())
+        x, y = self.anim_origin or (self.root.winfo_x(), self.root.winfo_y())     # not the middle of a walk
+        save_position(x, y)
         self.root.destroy()
 
     def run(self):

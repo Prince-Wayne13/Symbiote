@@ -140,3 +140,33 @@ def test_symbiote_icon_files_are_there():
     for n in ('symbiote-icon.png', 'symbiote-icon-128.png', 'symbiote-icon-32.png', 'symbiote.ico'):
         assert os.path.getsize(os.path.join(m.ASSET_DIR, n)) > 0
     assert m.png_size(os.path.join(m.ASSET_DIR, m.ICON_FILE))[:2] == (128, 128)
+
+
+def test_every_animation_picture_exists_and_matches():
+    base = m.png_size(os.path.join(m.ASSET_DIR, m.IMG_OPEN))[:2]
+    for name in m.FRAME_NAMES:
+        got = m.png_size(os.path.join(m.ASSET_DIR, name + '.png'))
+        assert got is not None and got[:2] == base, name
+
+
+def test_there_are_at_least_four_animations_and_each_can_be_picked():
+    assert len(m.ANIMATION_NAMES) >= 4
+    picked = {m.pick_animation(i / 100) for i in range(100)}
+    assert picked == set(m.ANIMATION_NAMES)
+    for name in m.ANIMATION_NAMES:
+        assert name == 'walk' or (m.ANIMATIONS[name]['frames'] and m.ANIMATIONS[name]['ms'] > 0)
+
+
+def test_walk_goes_off_the_nearer_edge_and_comes_back_to_the_start():
+    right = m.walk_path(1500, 100, 1920)
+    assert right[0] == (1500, 1) and right[-1] == (1500, -1)
+    assert max(x for x, _ in right if x is not None) == 1920          # fully off the right edge
+    left = m.walk_path(100, 100, 1920)
+    assert min(x for x, _ in left if x is not None) == -100 and left[-1] == (100, 1)
+    assert any(x is None for x, _ in right)                            # it waits out of sight
+
+
+def test_walk_between_ends_exactly_and_frames_alternate():
+    assert m.walk_between(10, 25, 6) == [10, 16, 22, 25] and m.walk_between(25, 10, 6) == [25, 19, 13, 10]
+    assert m.walk_between(5, 5) == [5]
+    assert m.walk_frame(0, 1) == 'c-bot-walk-right-1' and m.walk_frame(3, -1) == 'c-bot-walk-left-2'
