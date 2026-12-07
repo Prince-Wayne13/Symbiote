@@ -17,6 +17,8 @@ p{margin:6px 0;color:var(--dim)}
 .card b{display:block;font:600 13px/1 ui-monospace,Consolas,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin-bottom:6px}
 .card span{color:var(--text)}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+textarea,select{width:100%;margin-top:10px;padding:10px 12px;background:var(--bg);color:var(--text);border:1px solid var(--edge);font:inherit}
+textarea:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px}
 input[type=text]{flex:1 1 220px;min-width:0;padding:10px 12px;background:transparent;color:var(--text);border:1px solid var(--edge);font:inherit}
 input[type=text]:focus{outline:2px solid var(--accent);outline-offset:1px}
 button{font:inherit;padding:10px 14px;background:transparent;color:var(--text);border:1px solid var(--edge);cursor:pointer}
@@ -63,6 +65,29 @@ button.x{padding:4px 10px;color:var(--dim)}
 </div>
 
 <div id="list"></div>
+
+<h2>3. Three short questions</h2>
+<p>All three are optional. They are saved as soon as you change them.</p>
+
+<div class="card">
+  <b>Where do you keep study material?</b>
+  <span>Folders, one per line: a full path, or just a folder name such as <i>School</i>. Leave empty if you do not study on this computer.</span>
+  <textarea id="study" rows="3" aria-label="Study folders, one per line"></textarea>
+  <div class="row" id="places"></div>
+  <p>Symbiote only sees files inside folders you have added to it.</p>
+</div>
+
+<div class="card">
+  <b>What do you read PDFs in?</b>
+  <div class="row"><select id="pdf" aria-label="The program you read PDFs in"></select></div>
+</div>
+
+<div class="card">
+  <b>How fast should your answers change Symbiote?</b>
+  <span>Symbiote starts with its own rules. Each answer you give moves them toward you.</span>
+  <div class="row" id="speed" role="group" aria-label="How fast your answers change Symbiote"></div>
+</div>
+
 <div id="msg" role="status" aria-live="polite"></div>
 
 <p class="note">Nothing here is final. You can come back to this page at any time and change or remove your list. Press <b>Programs</b> next to a thing you do to choose which programs you use for it.</p>
@@ -168,10 +193,46 @@ function fill(lb,box){
   });
   if(!shown)box.appendChild(el('div','empty','No program matches. Clear the box to see them all.'));
 }
+var SPEEDS=[['slow','Slowly'],['normal','Normal'],['fast','Quickly']];
+function drawSpeed(){
+  var box=$('speed');box.textContent='';
+  var now=setup.answer_speed||'normal';
+  SPEEDS.forEach(function(s){
+    var b=el('button','pick'+(s[0]===now?' on':''),s[1]);b.type='button';b.setAttribute('aria-pressed',s[0]===now?'true':'false');
+    b.onclick=function(){setup.answer_speed=s[0];drawSpeed();save('Saved.',false)};
+    box.appendChild(b);
+  });
+}
+function studyLines(){return $('study').value.split('\n').map(function(s){return s.trim()}).filter(Boolean)}
+function drawPlaces(){
+  var box=$('places');box.textContent='';
+  (DATA.places||[]).forEach(function(p){
+    var b=el('button','x','Add '+p);b.type='button';
+    b.onclick=function(){var l=studyLines();if(l.indexOf(p)<0)l.push(p);$('study').value=l.join('\n');setup.study_folders=l;save('Saved.',false)};
+    box.appendChild(b);
+  });
+}
+function option(sel,value,text){var o=el('option',null,text);o.value=value;sel.appendChild(o)}
+function drawPdf(){
+  var sel=$('pdf');sel.textContent='';
+  var now=setup.pdf_program||'';
+  option(sel,'','Not answered / I do not read PDFs here');
+  option(sel,'browser','My web browser (Chrome, Edge, Firefox...)');
+  var seen={'':1,browser:1};
+  ((APPS&&APPS.apps)||[]).forEach(function(a){seen[a.exe]=1;option(sel,a.exe,a.name+' ('+a.exe+')')});
+  if(!seen[now])option(sel,now,now);
+  sel.value=now;
+}
+function drawQuestions(){
+  $('study').value=(setup.study_folders||[]).join('\n');
+  drawPlaces();drawPdf();drawSpeed();
+}
+$('study').addEventListener('change',function(){setup.study_folders=studyLines();save('Saved.',false)});
+$('pdf').addEventListener('change',function(){setup.pdf_program=$('pdf').value;save('Saved.',false)});
 async function loadApps(){
   if(APPS&&!APPS.error)return;
   try{APPS=await api('/api/apps')}catch(e){APPS={error:'Could not load the list of programs: '+e.message}}
-  drawList();
+  drawList();drawPdf();
   var f=$('appfilter');if(f)f.focus();
 }
 async function save(okText,redraw){
@@ -196,7 +257,8 @@ $('name').addEventListener('keydown',function(e){if(e.key==='Enter')add()});
   try{
     TOKEN=(await (await fetch('/api/session')).json()).token;
     DATA=await api('/api/setup');setup=DATA.setup;
-    drawExplain();drawKinds();drawList();
+    drawExplain();drawKinds();drawList();drawQuestions();
+    try{APPS=await api('/api/apps');drawPdf()}catch(e){say('Could not load the list of programs: '+e.message,'bad')}
   }catch(e){
     say('Symbiote is not running, so this page cannot load your list. Start Symbiote and refresh this page.','bad');
   }

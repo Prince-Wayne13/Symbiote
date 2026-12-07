@@ -7,8 +7,9 @@ Your answers teach the clue strengths. It is plain counting, so every number can
   start_strength  the rule guess for that clue (symbiote_clues.CLUES). It counts as PRIOR_N imaginary votes.
   hit             the clue was ON in the 5 minutes you answered and it leaned toward your answer.
   miss            the clue was ON and it leaned away from your answer, or leaned to something else only.
-  ANSWER_WEIGHT   how many votes ONE real answer is worth. Larger than 1 means "your answers count more than the
-                  rule guesses". HOW MUCH MORE IS OPEN (needs your word); 3 is a starting guess, B-9.
+  ANSWER_WEIGHT   how many votes ONE real answer is worth (setup question "how fast should your answers change it?":
+                  slow 1.5, normal 3, fast 6). An answer where you also tapped one of YOUR OWN labels counts
+                  LABEL_FACTOR times that, because you looked closer. "Other" is not a label.
 
 Counting also learns the BASE CHANCES, your past rate of each answer (the combiner's starting point, Algorithm
 Structure 5): base(option) = (BASE_PRIOR + your answers of that option) / (4 * BASE_PRIOR + all your answers). Without
@@ -35,9 +36,12 @@ import symbiote_combine as sb
 import symbiote_guess as sg
 import symbiote_checkin as ck
 
-LEARN_VERSION = 'ln1-0'
+LEARN_VERSION = 'ln1-1'
 PRIOR_N = 6.0            # starting guess: how many votes the rule guess itself is worth
 ANSWER_WEIGHT = 3.0      # starting guess (OPEN, B-9): how many votes one real answer is worth
+LABEL_FACTOR = 1.5       # starting guess: an answer with one of your own labels counts this much more than one without
+TOD_MIN = 5              # starting guess: answers needed in a part of the day before it says anything
+TOD_SHRINK = 5.0         # starting guess: pull a part of the day toward your overall rate, as if this many extra answers
 NET_READY_ACC = 0.75     # your idea: the small net (Me) switches on at about 75% right ...
 NET_READY_N = 20         # ... over at least this many recent answers (starting guess)
 BASE_PRIOR = 2.0         # starting guess: imaginary answers per option before yours, so the base chances start equal
@@ -46,12 +50,16 @@ MIN_STRENGTH, MAX_STRENGTH = 0.0, 1.0
 
 
 # ───────────────────────── rescoring a stored receipt with other weights ─────────────────────────
-def rescore_slot(clues, weights):
+def rescore_slot(clues, weights, tod=None):
     """Same clue records, new strengths: strength = weight * min(1, n / full_n); no data stays 0. Nothing is re-read,
     so a past row can be re-scored when the weights change (D-50)."""
     out = []
     for c in clues:
         c = dict(c)
+        if c['name'] == 'time_of_day' and c['measure'] is not None:     # its lean is itself learned: use today's table
+            lean = (tod or {}).get(sc.hour_block(c['measure']))
+            c['fired'] = bool(lean)
+            c['lean'] = {o: (lean or {}).get(o, 0.0) for o in sc.OPTIONS}
         w = weights.get(c['name'], c['base_strength'])
         thin = min(1.0, c['n'] / c['full_n']) if c['full_n'] else 0.0
         c['base_strength'] = w
@@ -60,11 +68,11 @@ def rescore_slot(clues, weights):
     return out
 
 
-def row_spread(receipt, weights, base=None):
+def row_spread(receipt, weights, base=None, tod=None):
     """The row's spread of chances (mean of the minutes that had data) and its order, with the given weights."""
     chances = []
     for m in sorted(receipt['slots'], key=int):
-        res = sb.combine(rescore_slot(receipt['slots'][m]['clues'], weights), base)
+        res = sb.combine(rescore_slot(receipt['slots'][m]['clues'], weights, tod), base)
         if res['has_data']:
             chances.append(res['chances'])
     if not chances:
@@ -75,12 +83,12 @@ def row_spread(receipt, weights, base=None):
     return ch, order, (order[0] if ok else None)
 
 
-def row_marks(receipt, pick):
+def row_marks(receipt, pick, tod=None):
     """For each clue that was ON in the row: +1 (hit) if its average lean toward your answer was above zero, else -1
     (miss). Returns {clue: (+1 or -1)}. A clue counts once per row however many minutes it was on."""
     leans = {}
     for s in receipt['slots'].values():
-        for c in s['clues']:
+        for c in rescore_slot(s['clues'], {}, tod):
             if c['fired'] and c['strength'] > 0:
                 leans.setdefault(c['name'], []).append(c['lean'][pick])
     return {k: (1 if sum(v) / len(v) > 0 else -1) for k, v in leans.items()}
@@ -89,6 +97,7 @@ def row_marks(receipt, pick):
 # ───────────────────────── the counting state ─────────────────────────
 class Counts:
     def __init__(self, prior_n=PRIOR_N, answer_weight=ANSWER_WEIGHT, start=None):
+        self.tod_picks = {b: {o: 0 for o in sc.OPTIONS} for b in sc.HOUR_BLOCKS}
         self.prior_n, self.aw = prior_n, answer_weight
         self.start = dict(start or {k: v[1] for k, v in sc.CLUES.items()})
         self.hits = {k: 0 for k in self.start}
@@ -106,42 +115,79 @@ class Counts:
             out[k] = round(min(MAX_STRENGTH, max(MIN_STRENGTH, v)), 4)
         return out
 
-    def learn(self, marks, pick=None):
+    def tod(self):
+        """{part of day: lean}: how your answers at that time differ from your answers overall. Only parts with
+        TOD_MIN answers appear, so the clue stays silent until there is something to say."""
+        total = sum(self.picks.values())
+        out = {}
+        for block, picks in self.tod_picks.items():
+            n = sum(picks.values())
+            if n < TOD_MIN or not total:
+                continue
+            lean = {}
+            for o in sc.OPTIONS:
+                overall = self.picks[o] / total
+                here = (picks[o] + TOD_SHRINK * overall) / (n + TOD_SHRINK)
+                lean[o] = round(max(-1.0, min(1.0, 2.0 * (here - overall))), 4)
+            if any(abs(v) >= 0.05 for v in lean.values()):
+                out[block] = lean
+        return out
+
+    def learn(self, marks, pick=None, labelled=False, hour=None):
+        """hits and misses are counted in plain answers: a labelled one adds LABEL_FACTOR. The base chances count each
+        answer once, so having labels for some options and not others does not tilt your past rate."""
+        step = LABEL_FACTOR if labelled else 1
         if pick in self.picks:
             self.picks[pick] += 1
+            if hour is not None:
+                self.tod_picks[sc.hour_block(hour)][pick] += 1
         for k, m in marks.items():
             if k in self.hits:
                 if m > 0:
-                    self.hits[k] += 1
+                    self.hits[k] += step
                 else:
-                    self.misses[k] += 1
+                    self.misses[k] += step
 
 
 # ───────────────────────── reading the diary ─────────────────────────
-def usable_answers(receipts, answers):
-    """[(receipt, pick, shown)] in time order: real answers to one of the four options, shown properly."""
-    ck.attach_answers(receipts, answers)
+def usable_answers(receipts, answers, rows=None, ctx=None):
+    """[(receipt, answer)] in time order: real answers to one of the four options, shown properly, that have data.
+    With the time table `rows` each answer is paired with the 5 minutes BEFORE it was asked (what the guess on screen
+    saw). Without them it falls back to the receipt of the 5-minute row the question fell in."""
     out = []
-    for r in receipts:
-        a = r.get('answer')
-        if a and a.get('pick') in sc.OPTIONS and r.get('slots_with_data'):
-            out.append((r, a['pick'], r.get('shown') or {}))
-    return sorted(out, key=lambda x: x[0]['answer'].get('at') or x[0]['t'])
+    if rows is None:
+        ck.attach_answers(receipts, answers)
+        for r in receipts:
+            a = r.get('answer')
+            if a and a.get('pick') in sc.OPTIONS and r.get('slots_with_data'):
+                out.append((r, dict(a, swapped=(r.get('shown') or {}).get('swapped'), list=(r.get('shown') or {}).get('list'))))
+    else:
+        for a in answers:
+            if a.get('type') != 'answer' or not a.get('shown_ok') or a.get('shown_at') is None or a.get('pick') not in sc.OPTIONS:
+                continue
+            r = sg.window_receipt(rows, a['shown_at'], ctx)
+            if r['slots_with_data']:
+                out.append((r, {'pick': a['pick'], 'label': a.get('label'), 'at': a.get('answered_at') or a['shown_at'],
+                                'swapped': a.get('swapped'), 'list': a.get('list')}))
+    return sorted(out, key=lambda x: x[1].get('at') or x[0]['t'])
 
 
-def replay(receipts, answers, prior_n=PRIOR_N, answer_weight=ANSWER_WEIGHT, start=None):
+def replay(receipts, answers, prior_n=PRIOR_N, answer_weight=ANSWER_WEIGHT, start=None, rows=None, ctx=None):
     """Predict first, then learn, one answer at a time. Returns (Counts, log) where log has one dict per answer."""
     cnt = Counts(prior_n, answer_weight, start)
     base_w = dict(cnt.start)
     log = []
-    for r, pick, shown in usable_answers(receipts, answers):
-        _, order, guess = row_spread(r, cnt.weights(), cnt.base())
+    for r, a in usable_answers(receipts, answers, rows, ctx):
+        pick, label = a['pick'], a.get('label')
+        hour = time.localtime(r['t'] + 60 * 4).tm_hour
+        _, order, guess = row_spread(r, cnt.weights(), cnt.base(), cnt.tod())
         _, _, plain = row_spread(r, base_w)                  # what the untouched rule guesses would have said
-        log.append({'t': r['t'], 'at': r['answer']['at'], 'pick': pick, 'label': r['answer'].get('label'), 'guess': guess,
+        labelled = bool(label) and label != ck.OTHER
+        log.append({'t': r['t'], 'at': a['at'], 'pick': pick, 'label': label, 'labelled': labelled, 'guess': guess,
                     'right': guess == pick, 'plain_guess': plain, 'plain_right': plain == pick,
-                    'swapped': bool(shown.get('swapped')),
-                    'first_shown': (shown.get('list') or [None])[0], 'marks': row_marks(r, pick)})
-        cnt.learn(log[-1]['marks'], pick)
+                    'swapped': bool(a.get('swapped')), 'first_shown': (a.get('list') or [None])[0],
+                    'marks': row_marks(r, pick, cnt.tod())})
+        cnt.learn(log[-1]['marks'], pick, labelled, hour)
     return cnt, log
 
 
@@ -162,7 +208,7 @@ def summary(log, cnt):
         weeks.setdefault(week_of(x['at'] or x['t']), []).append(x)
     recent = log[-RECENT:]
     swaps = [x for x in log if x['swapped'] and x['first_shown']]
-    out = {'answers_used': len(log),
+    out = {'answers_used': len(log), 'labelled_answers': sum(1 for x in log if x.get('labelled')),
            'accuracy_learning': acc(log), 'accuracy_plain_rule_guess': acc(log, 'plain_right'),
            'per_week': {w: {'answers': len(v), 'learning': acc(v), 'plain': acc(v, 'plain_right')} for w, v in sorted(weeks.items())},
            'recent_accuracy': acc(recent), 'recent_n': len(recent),
@@ -192,7 +238,7 @@ def words(s):
             s['swapped_answers'], s['tapped_top_when_swapped']))
     L.append('Your past rate (base chances): ' + ', '.join('%s %s' % (o, pct(v)) for o, v in s['base_now'].items()))
     for k, v in list(s['clues'].items())[:8]:
-        L.append('  clue %s: %s -> %s (%d agreed, %d disagreed)' % (k, v['start'], v['now'], v['hits'], v['misses']))
+        L.append('  clue %s: %s -> %s (%g agreed, %g disagreed)' % (k, v['start'], v['now'], v['hits'], v['misses']))
     return '\n'.join(L)
 
 
@@ -206,7 +252,7 @@ def save_weights(data_dir, cnt, summ, keep_days=7, now=None):
     w = cnt.weights()
     version = 'ln1-%s-%d' % (datetime.date.fromtimestamp(now).isoformat(), summ['answers_used'])
     doc = {'version': version, 'learn_version': LEARN_VERSION, 'made_at': now, 'prior_n': cnt.prior_n,
-           'answer_weight': cnt.aw, 'base': cnt.base(), 'weights': w, 'hits': cnt.hits, 'misses': cnt.misses}
+           'answer_weight': cnt.aw, 'label_factor': LABEL_FACTOR, 'base': cnt.base(), 'tod': cnt.tod(), 'weights': w, 'hits': cnt.hits, 'misses': cnt.misses}
     path = os.path.join(data_dir, 'weights.json')
     hist = os.path.join(data_dir, 'weights_history')
     os.makedirs(hist, exist_ok=True)
@@ -220,7 +266,7 @@ def save_weights(data_dir, cnt, summ, keep_days=7, now=None):
         fp = os.path.join(hist, fn)
         if os.path.getmtime(fp) < now - keep_days * 86400 and now > 1e9 and abs(now - time.time()) < 86400:
             os.remove(fp)
-    tmp = path + '.tmp'
+    tmp = '%s.%d.tmp' % (path, os.getpid())
     with open(tmp, 'w', encoding='utf-8') as f:
         json.dump(doc, f, indent=1)
     os.replace(tmp, path)
@@ -232,10 +278,16 @@ def save_weights(data_dir, cnt, summ, keep_days=7, now=None):
     return doc
 
 
-def run(data_dir, prior_n=PRIOR_N, answer_weight=ANSWER_WEIGHT, keep_days=7, save=True):
+def run(data_dir, prior_n=PRIOR_N, answer_weight=None, keep_days=7, save=True):
     receipts = ck.read_jsonl(os.path.join(data_dir, 'receipts.jsonl'))
     answers = ck.read_jsonl(os.path.join(data_dir, 'answers.jsonl'))
-    cnt, log = replay(receipts, answers, prior_n, answer_weight)
+    if answer_weight is None:                             # your setup choice, else the starting guess
+        speed = ck.load_setup(os.path.join(data_dir, 'setup.json')).get('answer_speed')
+        answer_weight = ck.ANSWER_SPEEDS.get(speed, ANSWER_WEIGHT)
+    table = os.path.join(data_dir, 'time_table.jsonl')
+    rows = sg.read_rows(table) if os.path.exists(table) else None
+    ctx = sg.context_for(data_dir)                        # your program lists and PDF program, so those clues learn too
+    cnt, log = replay(receipts, answers, prior_n, answer_weight, rows=rows, ctx=ctx)
     summ = summary(log, cnt)
     if save and log:
         save_weights(data_dir, cnt, summ, keep_days)
@@ -247,7 +299,7 @@ def main(argv=None):
     ap.add_argument('cmd', choices=('run', 'report'))
     ap.add_argument('data_dir', nargs='?', default=os.path.dirname(HERE))
     ap.add_argument('--prior', type=float, default=PRIOR_N)
-    ap.add_argument('--answer-weight', type=float, default=ANSWER_WEIGHT)
+    ap.add_argument('--answer-weight', type=float, default=None)
     ap.add_argument('--keep-days', type=int, default=7)
     a = ap.parse_args(argv)
     cnt, log, summ = run(a.data_dir, a.prior, a.answer_weight, a.keep_days, save=(a.cmd == 'run'))

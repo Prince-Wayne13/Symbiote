@@ -103,6 +103,8 @@ DEFAULTS = {
     'front_enabled': True, 'front_poll_seconds': 1.0, 'front_heartbeat_seconds': 30, 'front_idle_seconds': 120,
     'input_enabled': True, 'input_keys_enabled': True, 'input_mouse_enabled': True,
     'input_move_poll_seconds': 0.1,
+    # the daily loop: measure, learn, guess (learning/symbiote_cycle.py)
+    'cycle_enabled': True,
     'device_enabled': True, 'device_poll_seconds': 5.0, 'device_sound_enabled': True,
     'mascot_enabled': False, 'mascot_fps': 5, 'mascot_poll_seconds': 30,
     'mascot_always_on_top': True, 'mascot_hello_on_start': True,
@@ -1719,7 +1721,7 @@ class Place:
                     self.record_open(key, 'seen by the operating system')
                 since = Clock.now() - 1
             except Exception:
-                traceback.print_exc()
+                symbiote_front.get_logger().exception('watching file opens failed for %s', self.name)
 
     def shutdown(self):
         self.stop.set()
@@ -2195,6 +2197,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self._send(404, {'error': str(ex)})
         except Exception as ex:
             traceback.print_exc()
+            symbiote_front.get_logger().exception('the page asked for something that failed: %s', self.path.split('?')[0])
             self._send(500, {'error': 'internal error: %s' % ex})
 
     def api(self, method, path, q):
@@ -2208,6 +2211,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if method == 'GET' and path == '/api/setup':
             K = checkin_code()
             return self._send(200, {'setup': K.load_setup(SETUP_FILE), 'kinds': list(K.KINDS),
+                                    'places': sorted(p.path for p in d.places.values()),
                                     'names': {k: K.NAMES[k] for k in K.KINDS}, 'explain': {k: K.EXPLAIN[k] for k in K.KINDS}})
         if method == 'GET' and path == '/api/apps':
             return self._send(200, symbiote_apps.program_list(os.path.join(symbiote_front.LOG_DIR, 'front.jsonl'), parse_lnk_target))
@@ -2401,6 +2405,7 @@ def daemon_alive():
 
 
 def serve(foreground=True, extra_paths=()):
+    symbiote_front.log_uncaught('watcher')
     d = Daemon()
     srv = make_server(d, int(os.environ.get('PORT') or CFG()['port']))
     atomic_write(session_path(), json.dumps({'port': d.port, 'token': d.token, 'pid': os.getpid(), 'version': VERSION}))
@@ -2417,6 +2422,12 @@ def serve(foreground=True, extra_paths=()):
         d.device = symbiote_device.start(CFG)
     except Exception:
         symbiote_front.get_logger().exception('could not start device reader')
+    try:
+        checkin_code()
+        import symbiote_cycle
+        d.cycle = symbiote_cycle.start(CFG, symbiote_front.LOG_DIR)
+    except Exception:
+        symbiote_front.get_logger().exception('could not start the daily loop')
     for p in extra_paths:
         try:
             d.add_place(p)
@@ -2428,7 +2439,7 @@ def serve(foreground=True, extra_paths=()):
     except KeyboardInterrupt:
         pass
     finally:
-        for part in ('input', 'device'):
+        for part in ('input', 'device', 'cycle'):
             try:
                 getattr(d, part).close()
             except Exception:

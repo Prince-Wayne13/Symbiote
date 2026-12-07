@@ -23,6 +23,23 @@ def get_logger():
     return lg
 
 
+def log_uncaught(part):
+    """Any error nothing else caught (main thread or a background thread) goes to symbiote_data.log with its traceback."""
+    lg = get_logger()
+    old_sys, old_thread = sys.excepthook, threading.excepthook
+
+    def on_main(kind, value, tb):
+        if not issubclass(kind, KeyboardInterrupt):
+            lg.error('%s: unexpected error', part, exc_info=(kind, value, tb))
+        old_sys(kind, value, tb)
+
+    def on_thread(args):
+        lg.error('%s: unexpected error in thread %s', part, getattr(args.thread, 'name', '?'),
+                 exc_info=(args.exc_type, args.exc_value, args.exc_traceback))
+        old_thread(args)
+    sys.excepthook, threading.excepthook = on_main, on_thread
+
+
 def windows_sample():
     """Returns a function () -> (exe, title, idle_seconds) or None when no window is in front."""
     import ctypes

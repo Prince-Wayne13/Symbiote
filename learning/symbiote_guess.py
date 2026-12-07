@@ -9,14 +9,14 @@ Data movement: time_table.jsonl -> clues (per slot) -> combine (per slot) -> mea
 spread -> receipts.jsonl. Averaging slots is averaging Symbiote's own guesses, which R-17.6 allows.
 The receipt keeps the raw measure of EVERY clue (silent ones and no-data ones too) so a past row can be re-scored.
 """
-import os, sys, json, argparse
+import os, sys, json, time, argparse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import symbiote_clues as sc
 import symbiote_combine as sb
 
-RECEIPT_VERSION = 'gu1-2'
+RECEIPT_VERSION = 'gu1-3'
 MIN_SLOTS = 3         # starting guess (B-12): a row needs data in at least 3 of its 5 minutes before it may give a guess; a shorter stretch is noise
 TIE_MARGIN = 0.02     # starting guess (B-10): when the top two chances are closer than this there is no guess, only an order
 
@@ -39,7 +39,8 @@ def guess_row(row, ctx=None, weights=None, weights_version='start', base=None):
     slots, chances_by_slot = {}, []
     for m in sorted(row['slots'], key=int):
         slot = row['slots'][m]
-        recs = sc.evaluate(slot, ctx, weights)
+        minute_ctx = dict(ctx or {}, hour=time.localtime(row['t'] + int(m) * 60).tm_hour)
+        recs = sc.evaluate(slot, minute_ctx, weights)
         res = sb.combine(recs, base)
         slots[m] = {'clues': recs, 'combine': res}
         if res['has_data']:
@@ -64,19 +65,53 @@ def guess_row(row, ctx=None, weights=None, weights_version='start', base=None):
             'slots': slots, 'shown': None, 'answer': None}
 
 
+WINDOW_MINUTES = 5
+
+
+def window_receipt(rows, at, ctx=None, weights=None, weights_version='start', base=None):
+    """The receipt for the 5 FULL minutes before time `at` (the minutes a check-in asks about). The same window is
+    used to make the guess on screen and, later, to learn from your answer. Minutes with no data are left out, so
+    old data can never stand in for now."""
+    m0 = int(at // 60) * 60
+    start = m0 - 60 * WINDOW_MINUTES
+    by_minute = {r['t'] + int(m) * 60: s for r in rows for m, s in r['slots'].items()}
+    slots = {str(i): by_minute[start + 60 * i] for i in range(WINDOW_MINUTES) if start + 60 * i in by_minute}
+    return guess_row({'t': start, 'slots': slots}, ctx, weights, weights_version, base)
+
+
+def context_for(data_dir, model=None):
+    """What setup told us (program lists, PDF program) and the learned time-of-day habit."""
+    import symbiote_checkin as ck
+    setup = ck.load_setup(os.path.join(data_dir, 'setup.json'))
+    return {'app_lists': ck.app_lists(setup), 'pdf_program': setup.get('pdf_program') or '',
+            'tod': (model or {}).get('tod')}
+
+
+def model_for(data_dir, weights_path=None):
+    """The learned model in data_dir, or the starting rules. A damaged weights.json is logged and ignored."""
+    path = weights_path or os.path.join(data_dir, 'weights.json')
+    if os.path.exists(path):
+        try:
+            return sc.load_model(path)
+        except Exception:
+            import logging
+            logging.getLogger('symbiote_data').exception('could not read %s; using the starting rules', path)
+    return sc.load_model(None)
+
+
 def run(data_dir, out=None, weights_path=None, lists_path=None, base=None):
     rows = read_rows(os.path.join(data_dir, 'time_table.jsonl'))
-    weights, wv = sc.load_weights(weights_path)
-    ctx = {}
+    if weights_path:
+        sc.load_weights(weights_path)                     # asked for by name: a bad file should fail loudly
+    model = model_for(data_dir, weights_path)
+    ctx = context_for(data_dir, model)
     if lists_path:
         with open(lists_path, encoding='utf-8') as f:
             ctx['app_lists'] = json.load(f)
-    if base is None and weights_path:                     # the learner also saves your past rate of each answer
-        with open(weights_path, encoding='utf-8') as f:
-            base = (json.load(f) or {}).get('base')
+    weights, wv, base = model['weights'], model['version'], base or model['base']
     receipts = [guess_row(r, ctx, weights, wv, base) for r in rows]
     out = out or os.path.join(data_dir, 'receipts.jsonl')
-    tmp = out + '.tmp'
+    tmp = '%s.%d.tmp' % (out, os.getpid())
     with open(tmp, 'w', encoding='utf-8') as f:
         for r in receipts:
             f.write(json.dumps(r, ensure_ascii=False) + '\n')

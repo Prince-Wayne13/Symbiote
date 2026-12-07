@@ -13,7 +13,7 @@ Every number below is a STARTING GUESS (Design 5.16, stage C). Your answers chan
 """
 import json
 
-CLUES_VERSION = 'gu1-2'
+CLUES_VERSION = 'gu1-3'
 OPTIONS = ('learning', 'doing', 'resting', 'stuck')
 BROWSERS = {'chrome.exe', 'msedge.exe', 'brave.exe', 'opera.exe', 'vivaldi.exe', 'firefox.exe', 'chromium.exe'}
 
@@ -181,6 +181,98 @@ def file_open_no_edit(slot, ctx):
     return o, 1, 1, (L(learning=0.7, doing=-0.2) if o >= 1 and k == 0 else None)
 
 
+def file_open_burst(slot, ctx):
+    f = slot.get('files')
+    if f is None:
+        return None, 0, 1, None
+    o = f['acts'].get('open', 0)
+    return o, 1, 1, (L(learning=0.4, stuck=0.4, resting=-0.3) if o >= 3 else None)    # gathering sources, or hunting
+
+
+def _facts(slot):
+    return (slot.get('files') or {}).get('front_facts')
+
+
+def front_file_hot(slot, ctx):
+    x = _facts(slot)
+    if x is None:
+        return None, 0, 1, None
+    if not x.get('hot'):
+        return 0, 1, 1, None
+    return 1, 1, 1, (L(learning=0.6, resting=-0.4) if x.get('study') else L(doing=0.6, resting=-0.4))
+
+
+def front_file_loop(slot, ctx):
+    x = _facts(slot)
+    if x is None:
+        return None, 0, 1, None
+    return int(bool(x.get('loop'))), 1, 1, (L(doing=0.6, resting=-0.4) if x.get('loop') else None)
+
+
+def co_edit_group(slot, ctx):
+    x = _facts(slot)
+    if x is None:
+        return None, 0, 1, None
+    k = x.get('group', 0)
+    if k < 1:
+        return k, 1, 1, None
+    share = x.get('group_study')
+    return k, 1, 1, (L(learning=0.5, resting=-0.3) if share is not None and share >= 0.5 else L(doing=0.5, resting=-0.3))
+
+
+def study_file(slot, ctx):
+    """A file in one of your study folders was in front or used (setup)."""
+    f = slot.get('files')
+    if f is None or f.get('study') is None:
+        return None, 0, 1, None
+    return int(f['study']), 1, 1, (L(learning=0.8, resting=-0.4) if f['study'] else None)
+
+
+PAGE_LEANS = {'pdf': L(learning=0.7, resting=-0.6), 'video': L(learning=0.3, resting=0.3),
+              'ai_chat': L(learning=0.4, doing=0.4, resting=-0.6), 'social': L(resting=0.8, learning=-0.5),
+              'mail': L(doing=0.6, learning=-0.4)}
+
+
+def layout_split(slot, ctx):
+    """Two pages side by side: the OTHER pane's page kind adds its lean too (the front pane has its own page clue)."""
+    n, full = _browser_n(slot)
+    if n == 0:
+        return None, 0, full, None
+    secs = slot.get('split_secs', 0.0)
+    other = {k: v for k, v in (slot.get('other_pane_secs') or {}).items() if k in PAGE_LEANS and v > 0}
+    total = sum(other.values())
+    if secs < 20.0 or total < 20.0:
+        return secs, n, full, None
+    return secs, n, full, {o: sum(PAGE_LEANS[k][o] * v for k, v in other.items()) / total for o in OPTIONS}
+
+
+def mouse_heavy(slot, ctx):
+    """Lots of mouse movement or dragging with little typing: drawing, design, arranging things."""
+    i = _inp(slot)
+    n, full = _in_n(slot)
+    if not i:
+        return None, 0, full, None
+    busy = i['typing_keys'] < 10 and (i.get('drags', 0) >= 4 or i['mouse_px'] >= 8000)
+    return i['mouse_px'], n, full, (L(doing=0.5, resting=-0.2) if busy else None)
+
+
+HOUR_BLOCKS = ('night', 'morning', 'afternoon', 'evening')
+
+
+def hour_block(hour):
+    return HOUR_BLOCKS[int(hour) // 6]
+
+
+def time_of_day(slot, ctx):
+    """A habit learned only from your answers (stage H): silent until the learner has enough answers at this time of day.
+    It says nothing about the minute itself, so it never counts as data (see 'context' in evaluate)."""
+    hour = (ctx or {}).get('hour')
+    if hour is None:
+        return None, 0, 1, None
+    lean = ((ctx or {}).get('tod') or {}).get(hour_block(hour))
+    return hour, 1, 1, (dict(lean) if lean else None)
+
+
 def app_label(slot, ctx):
     """The program in front is on one of your setup lists (stage F). Without lists there is no data. A browser is
     'both' and leans neither way."""
@@ -192,11 +284,22 @@ def app_label(slot, ctx):
     exe = max(secs, key=secs.get)
     if exe in BROWSERS:
         return exe, n, full, None
-    for opt in ('doing', 'learning'):
-        if exe in [x.lower() for x in lists.get(opt, [])]:
-            lean = L(doing=1.0, resting=-0.3) if opt == 'doing' else L(learning=1.0, resting=-0.3)
-            return exe, n, full, lean
-    return exe, n, full, None
+    on = [opt for opt in ('doing', 'learning') if exe in [x.lower() for x in lists.get(opt, [])]]
+    if not on:
+        return exe, n, full, None
+    if len(on) == 2:                        # on both lists: equal weight for each (R-14.3)
+        return exe, n, full, L(doing=0.6, learning=0.6, resting=-0.3)
+    return exe, n, full, (L(doing=1.0, resting=-0.3) if on[0] == 'doing' else L(learning=1.0, resting=-0.3))
+
+
+def pdf_reader(slot, ctx):
+    """The program you said you read PDFs in (setup) is in front. A browser is left to page_pdf."""
+    want = ((ctx or {}).get('pdf_program') or '').lower()
+    n, full = _front_n(slot)
+    if not want.endswith('.exe') or want in BROWSERS or n == 0:
+        return None, 0, full, None
+    secs = (slot.get('front_secs') or {}).get(want, 0.0)
+    return secs, n, full, (L(learning=0.7, resting=-0.5) if secs >= 20.0 else None)
 
 
 def _second_clue(slot):
@@ -253,15 +356,22 @@ CLUES = {
     'click_burst':       ('Clicking',   0.5, click_burst),
     'file_edit':         ('Files',      0.6, file_edit),
     'file_open_no_edit': ('Files',      0.4, file_open_no_edit),
+    'file_open_burst':   ('Files',      0.3, file_open_burst),
+    'study_file':        ('Files',      0.7, study_file),
+    'front_file_hot':    ('File history', 0.3, front_file_hot),
+    'front_file_loop':   ('File history', 0.3, front_file_loop),
+    'co_edit_group':     ('File history', 0.25, co_edit_group),
+    'pdf_reader':        ('Program',    0.7, pdf_reader),
+    'layout_split':      ('Browser',    0.3, layout_split),
+    'mouse_heavy':       ('Clicking',   0.2, mouse_heavy),
+    'time_of_day':       ('Habit',      0.3, time_of_day),
 }
+
+CONTEXT_CLUES = ('time_of_day',)     # they describe the moment, not the work: never count as data on their own
 
 # Designed but not built yet (and why), so nothing is silently missing:
 NOT_BUILT = {
-    'browser_tag_mine': 'needs setup tags (stage F, SH3)',
-    'layout_split': 'adds both pages\' clues; only one split stretch in the real data so far, wait for a week',
-    'time_of_day': 'a learned habit only; comes with the learner (LN1)',
-    'mouse_heavy': 'live signals not checked for drag or pen use (R-14)',
-    'front_file_hot / front_file_loop / co_edit_group': 'need file events: no events.jsonl was in the real data of 6 Dec, so nothing to test against',
+    'browser_tag_mine': 'needs your own site tags in setup; the browser extension sends a tag but setup cannot write one yet',
 }
 
 
@@ -287,5 +397,18 @@ def evaluate(slot, ctx=None, weights=None):
         out.append({'name': name, 'family': family, 'measure': measure,
                     'n': round(n, 1) if isinstance(n, float) else n, 'full_n': full, 'fired': fired,
                     'lean': {o: round(lean.get(o, 0.0), 3) for o in OPTIONS} if fired else dict(ZERO),
-                    'base_strength': b, 'strength': round(b * thin, 3) if measure is not None else 0.0})
+                    'base_strength': b, 'strength': round(b * thin, 3) if measure is not None else 0.0,
+                    'context': name in CONTEXT_CLUES})
     return out
+
+
+def load_model(path=None):
+    """What a guess needs from the learner: strengths, base chances and the time-of-day habit. Missing or damaged
+    file -> the starting rules (the caller logs it)."""
+    weights, version = load_weights(path)
+    base = tod = None
+    if path:
+        with open(path, encoding='utf-8') as f:
+            d = json.load(f) or {}
+        base, tod = d.get('base'), d.get('tod')
+    return {'weights': weights, 'version': version, 'base': base, 'tod': tod}

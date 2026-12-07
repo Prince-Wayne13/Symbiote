@@ -28,6 +28,8 @@ EXPLAIN = {
     'stuck': 'Lost or confused. You keep trying and it does not work, or you do not know what to do next.',
 }
 OTHER = 'Other'
+# how many votes one real answer is worth to the learner (the starting rule itself is worth 6), B-9
+ANSWER_SPEEDS = {'slow': 1.5, 'normal': 3.0, 'fast': 6.0}
 
 # when to ask (R-10), all guesses
 ASK_EVERY = (10 * 60, 15 * 60)       # seconds between questions
@@ -46,7 +48,9 @@ def clean_name(s):
 
 
 def clean_setup(raw):
-    """A setup is {'labels': [{'name', 'kind', 'apps': [lower-case .exe names]}]}. Bad entries are dropped, not guessed."""
+    """A setup is {'labels': [{'name', 'kind', 'apps': [lower-case .exe names]}]} plus, when answered:
+    'study_folders': [folder paths or names], 'pdf_program': 'x.exe' or 'browser', 'answer_speed': slow|normal|fast.
+    Bad entries are dropped, not guessed."""
     out, seen = [], set()
     for lb in (raw or {}).get('labels', []) if isinstance(raw, dict) else []:
         if not isinstance(lb, dict):
@@ -57,7 +61,25 @@ def clean_setup(raw):
         seen.add(name.lower())
         apps = sorted({str(a).strip().lower() for a in (lb.get('apps') or []) if str(a).strip().lower().endswith('.exe')})
         out.append({'name': name, 'kind': kind, 'apps': apps})
-    return {'labels': out}
+    res = {'labels': out}
+    if not isinstance(raw, dict):
+        return res
+    folders = raw.get('study_folders')
+    if isinstance(folders, list):
+        clean = []
+        for d in folders:
+            d = str(d).strip().strip('"')[:300] if isinstance(d, str) else ''
+            if d and d not in clean:
+                clean.append(d)
+        if clean:
+            res['study_folders'] = clean[:20]
+    pdf = str(raw.get('pdf_program') or '').strip().lower()[:80]
+    if pdf == 'browser' or pdf.endswith('.exe'):
+        res['pdf_program'] = pdf
+    speed = raw.get('answer_speed')
+    if speed in ANSWER_SPEEDS:
+        res['answer_speed'] = speed
+    return res
 
 
 def load_setup(path):
@@ -285,17 +307,17 @@ def save_state(path, sched):
 
 
 # ---------------------------------------------------------------- the terminal version
-def current_guess(data_dir):
-    """Rebuild the time table and take the guess for the latest row. Returns (receipt or None)."""
-    sys.path.insert(0, HERE)
-    import symbiote_measure as M, symbiote_guess as G, symbiote_clues as SC
-    M.main([data_dir, '--events', os.path.join(data_dir, 'events.jsonl')] if os.path.exists(os.path.join(data_dir, 'events.jsonl')) else [data_dir])
-    rows = G.read_rows(os.path.join(data_dir, 'time_table.jsonl'))
-    if not rows:
-        return None
-    ctx = {'app_lists': app_lists(load_setup(os.path.join(data_dir, 'setup.json')))}
-    weights, wv = SC.load_weights(None)
-    return G.guess_row(rows[-1], ctx, weights, wv)
+def current_guess(data_dir, now=None):
+    """The guess for the 5 minutes before now, with your setup and what has been learned. When the readers have written
+    nothing in those minutes there is no guess (old data never stands in for now). Writes nothing."""
+    if HERE not in sys.path:
+        sys.path.insert(0, HERE)
+    import symbiote_measure as M, symbiote_guess as G
+    now = now or time.time()
+    local = os.path.join(data_dir, 'events.jsonl')
+    rows, _, _ = M.build_table(data_dir, since=now - 15 * 60, events=[local] if os.path.exists(local) else None)
+    model = G.model_for(data_dir)
+    return G.window_receipt(rows, now, G.context_for(data_dir, model), model['weights'], model['version'], model['base'])
 
 
 def guess_order(receipt):

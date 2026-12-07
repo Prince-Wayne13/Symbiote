@@ -25,3 +25,7 @@ answers.jsonl
 checkin_state.json
 setup.json
 review.md
+cycle_status.json
+checkin_state.json
+*.tmp
+mascot_command.txt

@@ -12,7 +12,7 @@ from collections import defaultdict
 
 import symbiote_clues as sc
 
-COMBINE_VERSION = 'gu1-0'
+COMBINE_VERSION = 'gu1-1'
 GAIN = 1.5            # starting guess: how hard evidence moves the chances
 FAMILY_REST = 0.5     # starting guess: weight of the non-strongest clues in a family
 FULL_DATA = 2.0       # starting guess: summed data-fullness of the clues that had data, for no pull to the base
@@ -48,10 +48,11 @@ def combine(records, base=None):
             for o in sc.OPTIONS:
                 evidence[o] += w * r['strength'] * r['lean'][o]
     before = softmax({o: math.log(base[o]) + GAIN * evidence[o] for o in sc.OPTIONS})
-    fullness = sum(min(1.0, r['n'] / r['full_n']) for r in records if r['measure'] is not None and r['full_n'])
+    real = [r for r in records if not r.get('context')]       # the time of day is not data about what you are doing
+    fullness = sum(min(1.0, r['n'] / r['full_n']) for r in real if r['measure'] is not None and r['full_n'])
     pull = min(1.0, fullness / FULL_DATA)
     after = {o: pull * before[o] + (1 - pull) * base[o] for o in sc.OPTIONS}
-    has_data = any(r['measure'] is not None for r in records)
+    has_data = any(r['measure'] is not None for r in real)
     return {'base': {o: round(v, 4) for o, v in base.items()}, 'evidence': {o: round(v, 4) for o, v in evidence.items()},
             'before_pull': {o: round(v, 4) for o, v in before.items()}, 'pull': round(pull, 3),
             'chances': {o: round(v, 4) for o, v in after.items()}, 'used': used, 'family_winner': winners,

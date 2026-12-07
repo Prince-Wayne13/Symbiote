@@ -26,6 +26,8 @@ USER_SRC = (None, 'edit')                                      # sync, push and 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import title_words as tw
+import symbiote_filefacts as ff
+import symbiote_checkin as ck
 TITLE_COUNTS = ('resting_strong', 'resting_weak', 'learning_strong', 'learning_weak', 'address')   # match groups kept per slot (R-18)
 KINDS = ('pdf', 'video', 'ai_chat', 'docs', 'mail', 'social', 'code', 'search', 'other')
 
@@ -43,10 +45,15 @@ def log_for(d):
     return lg
 
 
+_MISSING_SAID = set()
+
+
 def read_lines(path, lg):
     out, bad = [], 0
     if not os.path.exists(path):
-        lg.warning('missing %s', path)
+        if path not in _MISSING_SAID:             # once per run of the program, not every few minutes
+            _MISSING_SAID.add(path)
+            lg.warning('missing %s', path)
         return out
     with open(path, encoding='utf-8') as f:
         for ln in f:
@@ -299,6 +306,42 @@ def title_out(sl, version):
             'video_no_match_secs': round(sl['t_video_nomatch'], 1)}
 
 
+def add_file_facts(table, facts, study):
+    """Put what is known about the file in front (and whether you touched a study file) into each slot's files block.
+    Slots are visited in time order because the facts replay history forward (symbiote_filefacts)."""
+    for row in table:
+        for m in sorted(row['slots'], key=int):
+            f = row['slots'][m].get('files')
+            if f is None:
+                continue
+            t = row['t'] + int(m) * 60
+            f['front_facts'] = facts.at(f['front_file'], t) if f.get('front_file') else None
+            touched = [k for k in (f.get('front_file'), f.get('top_file')) if k]
+            f['study'] = any(facts.is_study(k) for k in touched) if (study and touched) else None
+    return table
+
+
+def build_table(data_dir, since=0, events=None, lg=None):
+    """Read the raw files in data_dir and return (table rows, front lines, counts). Writes nothing."""
+    lg = lg or log_for(data_dir)
+    pick = lambda name: [r for r in read_lines(os.path.join(data_dir, name), lg) if r['t'] >= since]
+    front, tabs, inp = pick('front.jsonl'), pick('browser_tabs.jsonl'), pick('input.jsonl')
+    dev = pick('device.jsonl') if os.path.exists(os.path.join(data_dir, 'device.jsonl')) else []
+    words = tw.load_words()
+    ev_paths = events if events is not None else find_events()
+    names, acts = read_events(ev_paths, lg)
+    acts = [x for x in acts if x[0] >= since]
+    table = rows(build(front, tabs, lg, inp, (names, acts), dev, words), files_read=bool(ev_paths), dev_read=bool(dev), version=words['version'])
+    if ev_paths:
+        study = ck.load_setup(os.path.join(data_dir, 'setup.json')).get('study_folders') or []
+        try:
+            add_file_facts(table, ff.FileFacts(ev_paths, ff.place_roots(home_dir()), study, lg), study)
+        except Exception:                      # the table is still good without the file facts
+            lg.exception('file facts failed; the time table is written without them')
+    counts = (len(front), len(tabs), len(inp), len(dev), len(acts), len(ev_paths))
+    return table, front, counts
+
+
 def slot_out(sl, files_read=False, dev_read=False, version=None):
     return {
         'front_n': sl['front_n'], 'front_top': top(sl['front_secs']),
@@ -350,16 +393,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     lg = log_for(a.data_dir)
     try:
-        front = [r for r in read_lines(os.path.join(a.data_dir, 'front.jsonl'), lg) if r['t'] >= a.since]
-        tabs = [r for r in read_lines(os.path.join(a.data_dir, 'browser_tabs.jsonl'), lg) if r['t'] >= a.since]
-        inp = [r for r in read_lines(os.path.join(a.data_dir, 'input.jsonl'), lg) if r['t'] >= a.since]
-        dpath = os.path.join(a.data_dir, 'device.jsonl')
-        dev = [r for r in read_lines(dpath, lg) if r['t'] >= a.since] if os.path.exists(dpath) else []
-        words = tw.load_words()
-        ev_paths = a.events if a.events is not None else find_events()
-        names, acts = read_events(ev_paths, lg)
-        acts = [x for x in acts if x[0] >= a.since]
-        table = rows(build(front, tabs, lg, inp, (names, acts), dev, words), files_read=bool(ev_paths), dev_read=bool(dev), version=words['version'])
+        table, front, counts = build_table(a.data_dir, a.since, a.events, lg)
         out = a.out or os.path.join(a.data_dir, 'time_table.jsonl')
         gaps = find_gaps(front)
         gpath = os.path.join(os.path.dirname(os.path.abspath(out)), 'watcher_gaps.jsonl')
@@ -368,12 +402,12 @@ def main(argv=None):
                 g.write(json.dumps({'start': s0, 'end': e0, 'seconds': round(e0 - s0)}) + '\n')
                 lg.warning('watcher was not running for %d minutes (%s to %s)', round((e0 - s0) / 60),
                            time.strftime('%d %b %H:%M', time.localtime(s0)), time.strftime('%H:%M', time.localtime(e0)))
-        tmp = out + '.tmp'
+        tmp = '%s.%d.tmp' % (out, os.getpid())
         with open(tmp, 'w', encoding='utf-8') as f:
             for r in table:
                 f.write(json.dumps(r, ensure_ascii=False) + '\n')
         os.replace(tmp, out)
-        msg = '%d front lines, %d browser lines, %d input lines, %d device lines, %d file events from %d files -> %d rows in %s' % (len(front), len(tabs), len(inp), len(dev), len(acts), len(ev_paths), len(table), out)
+        msg = '%d front lines, %d browser lines, %d input lines, %d device lines, %d file events from %d files -> %d rows in %s' % (counts + (len(table), out))
         lg.info(msg)
         print(msg)
         return 0

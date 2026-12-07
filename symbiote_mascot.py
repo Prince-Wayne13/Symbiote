@@ -27,6 +27,9 @@ MC1 shows placeholder report text. Real reports and "you are in folder X" arrive
 """
 import os, sys, json, math, time, struct, random, threading, webbrowser, urllib.request
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import symbiote_front        # for the shared log (symbiote_data.log)
+
 # Settings (design 5.13). Read from the same config.json as the daemon; these are the fallbacks.
 DEFAULTS = {'mascot_fps': 5, 'mascot_always_on_top': True, 'mascot_hello_on_start': True,
             'mascot_poll_seconds': 30, 'mascot_random_animations': True, 'mascot_away_minutes': 10,
@@ -298,6 +301,9 @@ class Mascot:
         self.tk = tk
         self.cfg = cfg
         self.root = tk.Tk()
+        # errors inside button presses and timers do not reach sys.excepthook, so tkinter needs its own
+        self.root.report_callback_exception = lambda kind, value, tb: symbiote_front.get_logger().error(
+            'mascot: unexpected error', exc_info=(kind, value, tb))
         self.root.title('Symbiote')
         self.root.overrideredirect(True)  # no title bar or border
         self.on_windows = sys.platform.startswith('win')
@@ -711,6 +717,13 @@ class Mascot:
                 pass
             self.bubble = None
 
+    def log_error(self, what):
+        """Write the current exception to symbiote_data.log. Never raises: logging must not stop the mascot."""
+        try:
+            symbiote_front.get_logger().exception('mascot: %s', what)
+        except Exception:
+            pass
+
     # -- the check-in bubble (SH4): a question, one row per option, tap one. The steps are in learning/symbiote_checkin.py
     def init_checkin(self):
         self.flow = None                  # the question being asked, or None
@@ -726,6 +739,7 @@ class Mascot:
             self.checkin_mod = K
             self.sched = K.Scheduler(K.load_state(os.path.join(DATA_DIR, 'checkin_state.json')))
         except Exception:                 # no check-in logic here: the mascot still works without it
+            self.log_error('the check-in could not start')
             self.checkin_mod = self.sched = None
 
     def poll_checkin(self):
@@ -752,7 +766,8 @@ class Mascot:
         def work():
             try:
                 holder['rc'] = K.current_guess(DATA_DIR)
-            except Exception:
+            except Exception:              # ask anyway, with no guess
+                self.log_error('could not work out a guess')
                 holder['rc'] = None
             holder['done'] = True
         threading.Thread(target=work, daemon=True).start()
@@ -766,7 +781,11 @@ class Mascot:
         self.checkin_busy = False
         if self.flow is not None:
             return
-        self.flow = self.checkin_mod.CheckinFlow(DATA_DIR, holder.get('rc'))
+        try:
+            self.flow = self.checkin_mod.CheckinFlow(DATA_DIR, holder.get('rc'))
+        except Exception:
+            self.log_error('could not build the question')
+            return
 
         def begin():
             if self.flow is None:
@@ -794,7 +813,13 @@ class Mascot:
     def checkin_tap(self, key):
         if self.flow is None:
             return
-        if self.flow.tap(key) == 'second':
+        try:
+            stage = self.flow.tap(key)
+        except Exception:                   # for example the answers file is locked: say so in the log, close the bubble
+            self.log_error('your answer could not be saved')
+            self.finish_checkin()
+            return
+        if stage == 'second':
             self.show_checkin()
             self.arm_checkin(CHECKIN_SECOND_SECONDS)
         elif self.flow.stage == 'done':
@@ -815,7 +840,7 @@ class Mascot:
                 self.sched.result(flow.answered())
                 self.checkin_mod.save_state(os.path.join(DATA_DIR, 'checkin_state.json'), self.sched)
             except Exception:
-                pass
+                self.log_error('could not save the check-in')
         self.destroy_bubble()
 
     def show_checkin(self):
@@ -889,6 +914,7 @@ class Mascot:
 
 
 def main():
+    symbiote_front.log_uncaught('mascot')
     cfg = load_settings()
     try:
         app = Mascot(cfg)
