@@ -82,7 +82,7 @@ def test_no_console_run_really_survives_without_stdout(tmp_path):
     """A real process started with its output closed (like pythonw) still gets through a print."""
     code = ("import sys; sys.stdout = None; sys.stderr = None\n"
             "sys.path.insert(0, %r)\nimport symbiote_supervisor as s; s.quiet_streams()\nsys.stderr.write('x'); sys.stdout.flush(); open(%r, 'w').write('ok')"
-            % (os.path.dirname(os.path.dirname(os.path.abspath(__file__))), str(tmp_path / 'done')))
+            % (os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'src'), str(tmp_path / 'done')))
     assert subprocess.call([sys.executable, '-c', code]) == 0 and (tmp_path / 'done').read_text() == 'ok'
 
 

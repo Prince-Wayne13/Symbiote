@@ -1,7 +1,7 @@
 """Watcher-off gaps (measure) and the keep-running tool."""
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'learning'))
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'src', 'learning'))
 import symbiote_measure as M
 
 def test_gaps_are_found_and_are_not_away():

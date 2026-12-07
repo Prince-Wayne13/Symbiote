@@ -14,12 +14,13 @@ import os, sys, time, logging, argparse, subprocess
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
+SRC = os.path.join(ROOT, 'src')
 DATA = os.environ.get('SYMBIOTE_HOME') or os.path.join(os.path.expanduser('~'), '.symbiote')     # SH8: the data folder
 
 
 def run(cmd, wait=5.0, quick=20.0, max_quick=5, max_runs=None, log_dir=DATA, sleep=time.sleep):
     """The restart loop now lives in symbiote_supervisor.py (it is what the background start uses); same behaviour."""
-    sys.path.insert(0, ROOT)
+    sys.path.insert(0, SRC)
     import symbiote_supervisor
     return symbiote_supervisor.supervise(cmd, wait=wait, quick=quick, max_quick=max_quick, max_runs=max_runs,
                                          log_dir=log_dir, sleep=sleep)
@@ -31,13 +32,13 @@ def main(argv=None):
     ap.add_argument('--cmd', nargs=argparse.REMAINDER, help='run this instead of the watcher (for tests)')
     a = ap.parse_args(argv)
     if not a.cmd:
-        sys.path.insert(0, ROOT)
+        sys.path.insert(0, SRC)
         import symbiote_paths
         symbiote_paths.migrate_legacy()      # SH8: before the log is opened in the data folder
     if not a.cmd:
         import symbiote_supervisor
         symbiote_supervisor.clear_stop(DATA)
-    cmd = a.cmd or [sys.executable, os.path.join(ROOT, 'symbiote_watch.py'), 'serve']      # 'serve': the watcher itself, not the launcher
+    cmd = a.cmd or [sys.executable, os.path.join(SRC, 'symbiote_watch.py'), 'serve']      # 'serve': the watcher itself, not the launcher
     run(cmd, wait=a.wait)
     return 0
 

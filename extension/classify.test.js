@@ -1,4 +1,4 @@
-// Run:  node symbiote-browser/classify.test.js
+// Run:  node extension/classify.test.js
 const { classify } = require('./classify.js');
 const assert = require('assert');
 const t = (url, title, extra) => classify(Object.assign({ url, title }, extra || {}), RULES);

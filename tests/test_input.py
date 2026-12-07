@@ -78,7 +78,7 @@ def test_listener_flushes_when_clock_minute_changes(tmp_path):
 
 def test_measure_puts_input_in_clock_minute_slots_and_marks_missing(tmp_path):
     import sys
-    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'learning'))
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'src', 'learning'))
     import symbiote_measure as sm
     a = si.Aggregator()
     feed(a, 0x41); feed(a, 0x08); a.wheel(-120, False, False, 1.0)
@@ -94,7 +94,7 @@ def test_measure_puts_input_in_clock_minute_slots_and_marks_missing(tmp_path):
 
 def test_measure_joins_file_events_and_file_in_front(tmp_path):
     import sys
-    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'learning'))
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'src', 'learning'))
     import symbiote_measure as sm
     d = tmp_path / 'places' / 'p1'
     d.mkdir(parents=True)

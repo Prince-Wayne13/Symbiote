@@ -1,5 +1,5 @@
 import os, sys, json, time
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'learning'))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'src', 'learning'))
 import symbiote_clues as sc
 import symbiote_guess as sg
 import symbiote_learn as ln

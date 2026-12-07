@@ -26,12 +26,12 @@ import symbiote_device
 
 VERSION = '0.3.0-milestone1'
 HERE = os.path.dirname(os.path.abspath(__file__))
-VIEWER = os.path.join(HERE, 'symbiote-brain.html')
-SETUP_PAGE = os.path.join(HERE, 'symbiote-setup.html')
-AGREEMENT_PAGE = os.path.join(HERE, 'symbiote-agreement.html')
-HABITS_PAGE = os.path.join(HERE, 'symbiote-habits.html')
+VIEWER = os.path.join(HERE, 'web', 'symbiote-brain.html')
+SETUP_PAGE = os.path.join(HERE, 'web', 'symbiote-setup.html')
+AGREEMENT_PAGE = os.path.join(HERE, 'web', 'symbiote-agreement.html')
+HABITS_PAGE = os.path.join(HERE, 'web', 'symbiote-habits.html')
 SETUP_FILE = os.path.join(symbiote_paths.data_dir(), 'setup.json')       # same place the mascot reads it (SH8)
-THREE = os.path.join(HERE, 'vendor', 'three.min.js')
+THREE = os.path.join(HERE, 'web', 'vendor', 'three.min.js')
 
 
 def checkin_code():
@@ -778,7 +778,7 @@ def discover(registry, cfg):
             if os.path.isdir(p) and not os.path.islink(p):
                 stack.append((p, depth + 1))
     dropin = HERE
-    if not (os.path.isdir(os.path.join(HERE, 'tests')) and os.path.isdir(os.path.join(HERE, 'vendor'))):
+    if not (os.path.isdir(os.path.join(os.path.dirname(HERE), 'tests')) and os.path.isdir(os.path.join(HERE, 'web', 'vendor'))):
         add(dropin, os.path.basename(dropin), 'Symbiote is inside this folder, so it is suggested as the place.', 'dropin', propose_profile(dropin))
     cwd = os.getcwd()
     if os.path.realpath(cwd) not in (os.path.realpath(home), os.path.realpath(HERE), os.path.sep) and not is_excluded(cwd):

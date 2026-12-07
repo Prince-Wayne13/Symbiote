@@ -1,4 +1,4 @@
-// Runs background.js against a fake browser. Run:  node symbiote-browser/background.test.js
+// Runs background.js against a fake browser. Run:  node extension/background.test.js
 const fs = require('fs'), path = require('path'), assert = require('assert'), vm = require('vm');
 const sent = [];
 let TABS = [], FOCUSED = true, store = {}, pdfTabs = {};

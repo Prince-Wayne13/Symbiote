@@ -1,7 +1,7 @@
 import os, sys, json, time, datetime, tempfile, pytest
 # SH8: the data folder defaults to the user's real ~/.symbiote; tests must never touch it.
 os.environ.setdefault('SYMBIOTE_HOME', tempfile.mkdtemp(prefix='symbiote_test_home_'))
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'src'))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import symbiote_watch as sw
 
