@@ -128,8 +128,11 @@ body.brainonly #reveal{display:block}
 body.brainonly #iso{top:calc(10px + env(safe-area-inset-top,0px))}
 @media (max-width:700px){#iso{top:calc(8px + env(safe-area-inset-top,0px))}#isoList{max-height:28vh}}
 body.brainonly #top,body.brainonly #ask,body.brainonly #hint,body.brainonly #frame{display:none}
+/* glimpse: the setup page shows the brain alone, behind glass, with nothing to press */
+body.glimpse #top,body.glimpse #ask,body.glimpse #hint,body.glimpse #frame,body.glimpse #cols,body.glimpse #float,body.glimpse #dock,body.glimpse #reveal,body.glimpse #iso,body.glimpse #lb,body.glimpse #tip,body.glimpse #down{display:none!important}
+body.glimpse canvas{pointer-events:none}
 </style></head><body>
-<canvas id="c"></canvas><div id="frame"><i></i><i></i><i></i><i></i></div><div id="lb"></div><div id="tip"></div>
+<script>if(/[?&]glimpse=1/.test(location.search))document.body.classList.add('glimpse')</script><canvas id="c"></canvas><div id="frame"><i></i><i></i><i></i><i></i></div><div id="lb"></div><div id="tip"></div>
 <div id="top"><span id="brand">SYMBIOTE</span><select id="placeSel" aria-label="Place"></select><button id="addBtn">+ Add folder</button><button id="findBtn">Find places</button>
  <input id="goto" list="gl" placeholder="Go to note…" autocomplete="off" aria-label="Go to note" style="width:170px"><datalist id="gl"></datalist><button id="resetView">Reset view</button><button id="layBtn" title="Change the layout: Brain, Stars or Clusters (L)">Layout</button><button id="dimBtn" title="Switch between a 3D and a flat 2D brain (D)">2D</button><button id="brainBtn" title="Hide everything except the brain (H)">Brain only</button><button onclick="location.href='/habits'">Habits</button><button onclick="location.href='/setup'">Setup</button></div><button id="reveal" title="Show windows (H)">Show panels</button>
 <div id="iso" hidden><div id="isoBar"><button id="isoBack" title="Back (Esc)">← Back</button><span id="isoPath"></span><span id="isoN"></span><button id="isoListBtn" class="sm" title="Show these as a list">List</button></div><div id="isoList" hidden></div></div>
