@@ -13,7 +13,7 @@ Every number below is a STARTING GUESS (Design 5.16, stage C). Your answers chan
 """
 import json
 
-CLUES_VERSION = 'gu1-3'
+CLUES_VERSION = 'gu1-4'
 OPTIONS = ('learning', 'doing', 'resting', 'stuck')
 BROWSERS = {'chrome.exe', 'msedge.exe', 'brave.exe', 'opera.exe', 'vivaldi.exe', 'firefox.exe', 'chromium.exe'}
 
@@ -292,6 +292,24 @@ def app_label(slot, ctx):
     return exe, n, full, (L(doing=1.0, resting=-0.3) if on[0] == 'doing' else L(learning=1.0, resting=-0.3))
 
 
+def browser_tag_mine(slot, ctx):
+    """Your own tag on the page in front (set in the extension's Options) matches one of your setup labels, e.g. a site
+    you tagged \"Studying\" when you have a label of that name. The page then leans toward that label's kind. A tag that
+    matches no label, or a name used under two different kinds, says nothing. Nothing is matched loosely."""
+    kinds = (ctx or {}).get('tag_kinds') or {}
+    n, full = _browser_n(slot)
+    tag = (slot.get('top_tag') or '').strip().lower()
+    if not kinds or n == 0 or not tag:
+        return None, 0, full, None
+    on = kinds.get(tag) or []
+    if len(on) != 1:
+        return tag, n, full, None
+    k = on[0]
+    lean = {'learning': L(learning=0.9, resting=-0.3), 'doing': L(doing=0.9, resting=-0.3),
+            'resting': L(resting=0.9, learning=-0.3, doing=-0.3), 'stuck': L(stuck=0.6)}[k]
+    return tag, n, full, lean
+
+
 def pdf_reader(slot, ctx):
     """The program you said you read PDFs in (setup) is in front. A browser is left to page_pdf."""
     want = ((ctx or {}).get('pdf_program') or '').lower()
@@ -362,6 +380,7 @@ CLUES = {
     'front_file_loop':   ('File history', 0.3, front_file_loop),
     'co_edit_group':     ('File history', 0.25, co_edit_group),
     'pdf_reader':        ('Program',    0.7, pdf_reader),
+    'browser_tag_mine':  ('My tags',    0.6, browser_tag_mine),
     'layout_split':      ('Browser',    0.3, layout_split),
     'mouse_heavy':       ('Clicking',   0.2, mouse_heavy),
     'time_of_day':       ('Habit',      0.3, time_of_day),
@@ -370,9 +389,7 @@ CLUES = {
 CONTEXT_CLUES = ('time_of_day',)     # they describe the moment, not the work: never count as data on their own
 
 # Designed but not built yet (and why), so nothing is silently missing:
-NOT_BUILT = {
-    'browser_tag_mine': 'needs your own site tags in setup; the browser extension sends a tag but setup cannot write one yet',
-}
+NOT_BUILT = {}
 
 
 def load_weights(path=None):

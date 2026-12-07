@@ -4,8 +4,19 @@
 
 
 Newest first. One entry per change set: what changed, why, how it was checked.
-!!!!!!!!
-python tools/s0_measure.py --no-pull --model qwen3:4b-instruct-2507-q4_K_M --words 600 this is the script of the model that worked
+## 2026-12-07 (Phase 2 closed; registers cleaned)
+
+**Why:** you asked to finish Phase 2 and make the decision documents clean, so a week of testing with several people can start.
+
+**Changed**
+- Last clue built: `browser_tag_mine` (R-24). A page tagged with the same word as one of your setup labels leans to that label's kind. Clue table is now `gu1-4`, 29 clues, nothing left in `NOT_BUILT`.
+- Decision Register: 24 entries become 15 live ones plus an index of all 24. Nine closed ones moved to `archive/Decision Register - closed (7 Dec 2026).md`. Stale OPEN lines corrected against the code (R-8, R-10, R-15, R-16, R-14, R-9).
+- Design Document: status lines that said "not built" or "not connected" now point to the tracker.
+- `patches/` deleted (all applied, git has them). The model-run command that was loose at the top of this file moved to README.
+
+**Checked:** 199 Python tests pass. The daily loop ran on a copy of `results/first_real_data` (device data and 4 answers only): measure, learn and guess all ok, 17 rows, no guess because no front data.
+
+**Not checked:** anything on Windows; learning from real answers.
 
 ## 2026-12-07 (Phase 2 finished in code; docs cleaned)
 

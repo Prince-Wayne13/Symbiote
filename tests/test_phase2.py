@@ -202,3 +202,35 @@ def test_daily_loop_logs_a_failed_step_and_tries_again(tmp_path):
 def test_damaged_weights_fall_back_to_the_rules(tmp_path):
     (tmp_path / 'weights.json').write_text('{broken')
     assert sg.model_for(str(tmp_path))['version'] == 'start'
+
+
+# ---- browser_tag_mine: your own page tag matches one of your setup labels
+def test_browser_tag_mine_leans_to_the_label_kind():
+    ctx = {'tag_kinds': ck.tag_kinds({'labels': [{'name': 'Studying', 'kind': 'learning', 'apps': []},
+                                                 {'name': 'Coding', 'kind': 'doing', 'apps': []}]})}
+    r = clue(slot(browser_n=2, top_tag='studying'), 'browser_tag_mine', ctx)
+    assert r['fired'] and r['lean']['learning'] > 0 and r['strength'] > 0
+    r = clue(slot(browser_n=2, top_tag='Coding'), 'browser_tag_mine', ctx)
+    assert r['fired'] and r['lean']['doing'] > 0
+
+
+def test_browser_tag_mine_silent_without_a_match_or_data():
+    ctx = {'tag_kinds': {'studying': ['learning']}}
+    assert not clue(slot(browser_n=2, top_tag='music'), 'browser_tag_mine', ctx)['fired']       # no label of that name
+    r = clue(slot(browser_n=0, top_tag='studying'), 'browser_tag_mine', ctx)                     # no browser data
+    assert r['measure'] is None and r['strength'] == 0
+    r = clue(slot(browser_n=2, top_tag=None), 'browser_tag_mine', ctx)
+    assert r['measure'] is None
+    assert clue(slot(browser_n=2, top_tag='studying'), 'browser_tag_mine', None)['measure'] is None   # no setup at all
+
+
+def test_browser_tag_mine_two_kinds_for_one_name_says_nothing():
+    kinds = ck.tag_kinds({'labels': [{'name': 'Reading', 'kind': 'learning', 'apps': []},
+                                     {'name': 'reading', 'kind': 'resting', 'apps': []}]})
+    r = clue(slot(browser_n=2, top_tag='reading'), 'browser_tag_mine', {'tag_kinds': kinds})
+    assert not r['fired']
+    assert all(v == 0 for v in r['lean'].values())
+
+
+def test_nothing_is_left_unbuilt():
+    assert sc.NOT_BUILT == {}

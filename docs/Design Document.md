@@ -10,7 +10,7 @@
 - **Document:** Design (scope, requirements, architecture, schema, algorithms, profiles, build plan)
 - **Version:** 1.7 draft, 6 December 2026 (adds decisions D-47 to D-50: title words, clue strength and groups, the two-sided brain; Decision Register R-16, R-17). Earlier: 1.6 draft, 5 December 2026 (adds the pipeline build specification, section 5.16; decisions D-42 to D-46; build steps DC2b, GU1, CK1, LN1 in 12.1; the browser rows in 5.15). Earlier: 1.5 draft, 4 December 2026 (data catalog, D-39 to D-41, data-first order DC1 to DC5).
 - **Owner:** Prince Msowoya
-- **Status:** design plus built prototypes. Built: the watcher, the brain page, the opens reader, the mascot shell (MC1), and a first learning layer (`symbiote_algos.py`, `symbiote_me.py`) and a window-reading test (`window_probe.py`). The learning layer and the window reading are not yet run on real history and not yet connected to the watcher (5.14). See `WORKLOG.md`.
+- **Status (7 Dec 2026):** this is the long reference; **the state of the build is in `BUILD_TRACKER.md`, not here.** Built beyond what the older notes below say: the live readers, the time table, 29 clues, the check-in bubble, the counting learner, the setup page and the daily loop (`learning/`). Status notes inside this document dated before 7 Dec can be old.
 - **Builds on:** "Requirements, Architecture, Schema and Build Plan" (now v0.2, updated to match), and the merged "Personal Intelligence and Profiles" v0.4. This document is the plan. **Where documents differ, the most recent decision wins (D-46), and `MASTER.md` lists which one that is.**
 - **Companion file:** "What I want to see now" (the acceptance scenarios for the first visible milestone)
 
@@ -547,7 +547,7 @@ question -> route (code) -> hybrid retrieval (8.15) -> evidence gate
 
 ## 5.14 The learning layer and the window reading (built as prototypes, not yet connected)
 
-**Status, 4 December 2026:** `symbiote_algos.py`, `symbiote_me.py` and `window_probe.py` are in the repository. None of them is called by `symbiote_watch.py` or the mascot. They meet the rest of the system only through the activity record (`events.jsonl`). Nothing from the earlier design has been removed.
+**Status, 4 December 2026 (old; see BUILD_TRACKER for today):** `symbiote_algos.py` and `symbiote_me.py` are in `learning/`. The watcher's daily loop (`symbiote_cycle.py`) now runs measure, learn and guess; Algos and Me still meet the rest only through the activity record. `window_probe.py` is in `legacy/` (R-20).
 
 **Update 6 December 2026 (R-17, D-49):** the text below says Algos and Me are about files. That is how they were built, not how they must stay. They are not connected and have not run on real history, so they may be redesigned. Me gets a second job: a second opinion on the four outputs, and habits learned from answered days. The brain page gets a Habits side next to the Files side.
 
@@ -715,7 +715,7 @@ Focus score per minute; confusion detector; exit predictor; peak-window finder; 
 
 ## 5.16 The pipeline build specification (how each stage is made)
 
-**Status, 5 December 2026:** only stage A is built. Stages B to I are planned; names of new files are working names. **Every number below is a guess until your answers change it.** The rules for each layer (what it may and may not do) are in `Algorithm Structure.md`; this section says how each stage will be made, with which file, and how it is tested.
+**Status, 5 December 2026 (old; stages A to I are built as of 7 Dec, see BUILD_TRACKER, Phase 2):** only stage A was built then. File names below were working names; the real ones are in `learning/`. **Every number below is a guess until your answers change it.** The rules for each layer (what it may and may not do) are in `Algorithm Structure.md`; this section says how each stage will be made, with which file, and how it is tested.
 
 ```
 Windows and the browser
@@ -779,7 +779,7 @@ All of this is a **guess**. The "Likely" column says where the clue points; stre
 | `idle_long` | idle seconds | Resting | everything else | Strong, but see pair P2 |
 | `click_burst` | 4 or more clicks on one spot in 1.5 s | Stuck | Doing | Medium |
 | `time_of_day` | the hour | learned habit only | | Weak at first |
-| `mouse_heavy` | lots of clicking and dragging, little typing | Doing | Resting | **Not built:** the live signals have not been checked for drag or pen use (R-14). Needed for graphic work |
+| `mouse_heavy` | lots of clicking and dragging, little typing | Doing | Resting | Built 7 Dec (drags and pixels; pen use is not measured separately) |
 
 Families (one event seen several ways, so only the strongest counts in full): Typing, Stillness, Scrolling, Switching, Sound, Program (app_label and app lists), **Browser** (`page_pdf`, `page_video_sound`, `page_ai_chat`, `page_social`, `page_mail`, `browser_tag_mine`, `layout_split`), Time. **Title words** (`page_title_*`) are not in Browser: their family is OPEN (R-16). A **Files and folders** group (R-17) is new, with proposed clues `file_edited_recently` (Doing) and `file_opened_not_edited` (Learning).
 
@@ -1561,7 +1561,7 @@ symbiote/
   docs/          SPEC.md (written at S7)
 ```
 
-**As built, 6 December 2026:** the repository is small and flat, not the layout above. The program that runs sits at the top level: `symbiote_watch.py` (watcher, API and page server), `symbiote_browser.py` (browser receiver), `symbiote_mascot.py`, `symbiote-brain.html`, the launchers (`symbiote`, `symbiote.bat`, `install.bat`, `install.sh`) and the extension folder `symbiote-browser/`. Beside them: `learning/` (`symbiote_algos.py`, `symbiote_me.py`, `perf_check.py`; the planned measure, clue, combine and learn files of 5.16 go here too), `tools/` (the test programs for Windows data and the model: `window_probe.py`, `windows_tests.py`, `live_signals_test.py`, `s0_measure.py`), `tests/`, `docs/`, `results/`, `patches/`, `assets/`, `vendor/` and `legacy/`. The layout above is the target. The split into `src/symbiote/` happens when the code is reorganised; no step for that is scheduled.
+**As built, 6 December 2026:** the repository is small and flat, not the layout above. The program that runs sits at the top level: `symbiote_watch.py` (watcher, API and page server), `symbiote_browser.py` (browser receiver), `symbiote_mascot.py`, `symbiote-brain.html`, the launchers (`symbiote`, `symbiote.bat`, `install.bat`, `install.sh`) and the extension folder `symbiote-browser/`. Beside them: `learning/` (`symbiote_algos.py`, `symbiote_me.py`, `perf_check.py`; the planned measure, clue, combine and learn files of 5.16 go here too), `tools/` (the test programs: `live_signals_test.py`, `s0_measure.py`; `window_probe.py` and `windows_tests.py` are in `legacy/`), `tests/`, `docs/`, `results/`, `assets/`, `vendor/` and `legacy/`. The layout above is the target. The split into `src/symbiote/` happens when the code is reorganised; no step for that is scheduled.
 
 ---
 

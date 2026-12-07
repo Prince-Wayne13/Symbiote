@@ -19,8 +19,9 @@ Updated in the same change as the code. [x] checked on real data | [~] built and
 - [~] DC4 Me: needs 14 days (had 1)
 - [~] DC5 review: run on 6 Dec only (`results/dc5_review_2026-12-06.md`); rerun on a real week
 
-## Phase 2: guess, ask, learn. Built; waiting for real use
-- [~] **GU1** 28 clues. Added 7 Dec: `file_open_burst`, `study_file`, `front_file_hot`, `front_file_loop`, `co_edit_group`, `pdf_reader`, `layout_split`, `mouse_heavy`, `time_of_day`. File facts use only what happened before each minute. On your 6 Dec data: split fired 1 minute, mouse 3; the file clues had no data (no events file). Not built: your own site tags (`browser_tag_mine`)
+## Phase 2: guess, ask, learn. CLOSED in code (7 Dec); waiting for real use
+Nothing is left to build in Phase 2. What remains is proof on real answers, which comes during the test week.
+- [~] **GU1** 29 clues. Added 7 Dec: `file_open_burst`, `study_file`, `front_file_hot`, `front_file_loop`, `co_edit_group`, `pdf_reader`, `layout_split`, `mouse_heavy`, `time_of_day`. File facts use only what happened before each minute. On your 6 Dec data: split fired 1 minute, mouse 3; the file clues had no data (no events file). Built last: `browser_tag_mine` (a page you tagged with the same word as one of your labels leans to that label's kind; R-24). Open about it: the setup page does not yet list the tags you could use
 - [~] **CK1 / SH4** check-in bubble. Ran on your PC 7 Dec: 3 taps and 1 ignored. None can be learned from: nothing was recorded in the minutes before them, and the guess shown came from 6 Dec 16:45. Fixed: only the last 5 minutes count
 - [~] **LN1** counting learner. A labelled answer counts 1.5 times (R-21). Time-of-day habit learned after 5 answers in that part of the day. Not run on real answers
 - [~] **SH3** setup page: the four choices, your labels, programs per label, study folders, PDF program, answer speed (R-23). Checked in headless Chrome; the programs list was used on your PC
@@ -30,7 +31,8 @@ Updated in the same change as the code. [x] checked on real data | [~] built and
 ## Phase 3: second brain (not started; not needed to ship the habit helper)
 S2a readers and search, PB1 profile brain, MC2 mascot connected and weekly note, S3 graph, S5 update rules, S7 freeze formats, S8 local API and hands.
 
-## Phase 4: shipping (next; needed before other testers)
+## Phase 4: shipping (NEXT; this is what stands between you and several testers)
+Order I suggest: SH8 (data folder, agreement text, send-my-logs), then SH5 and the no-console fixes together with SH2 and SH1 (the installer, built by GitHub), then SH9 on a clean PC. SH6, SH7, SH10, SH11 and SH12 wait until after the first test week.
 - [ ] **SH1** One-step Windows install that starts with Windows, including the mascot (today it is started separately)
 - [ ] **SH2** One program with Python inside (decided). Open: built by hand or by GitHub
 - [ ] **SH5** Watcher restarts itself without a window, and says when it cannot
@@ -39,6 +41,8 @@ S2a readers and search, PB1 profile brain, MC2 mascot connected and weekly note,
 - [ ] **SH8** Data kept in the user's folder, not beside the program; privacy and agreement text; a "send my logs" button
 - [ ] **SH9** First-run check on a clean Windows PC
 - [ ] **SH10** Extension in the Chrome Web Store, unlisted
+- [ ] **SH11** The brain page and the setup page open in a window Symbiote owns (pywebview), not a browser tab. Needs the Windows WebView2 component; falls back to the browser if it cannot open. Not needed for the first test week
+- [ ] **SH12** Ask about programs it does not know: after at least 5 separate uses (closed, then opened again; switching away and back does not count), the check-in asks "Which of your things is this for?" (your labels, Something new, Skip), one program at a time, once per program. Needs a quiet process watcher (no window, no console) that sees programs open and close. Not built; after the first test week
 
 ## Starting numbers (guesses; confirm or change after a week of answers)
 | # | Number | Where |

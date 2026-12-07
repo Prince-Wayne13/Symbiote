@@ -12,6 +12,7 @@ Archived 7 December 2026, so there is one place for each topic.
 | `Requirements and Build Plan.md` | Design Document |
 | `symbiote_meaning_rules.md` | `learning/symbiote_clues.py` (the clues as they run) |
 | `What I want to see now.md` | The first page milestone. The two-sided brain page is R-17 |
+| `Decision Register - closed (7 Dec 2026).md` | Nine decisions that are decided and built (R-1, 7, 9, 11, 14, 19, 20, 22, 23). The live register has an index that points here |
 | `Live Signals Test Cases.md` | Early hand tests of the signals and the extension. Useful again only if a signal looks wrong |
 | `MASTER (before 7 Dec cleanup).md`, `BUILD_TRACKER (before 7 Dec cleanup).md` | The new files of the same name |
 | `Next step note - live signals (old).md` | Nothing |

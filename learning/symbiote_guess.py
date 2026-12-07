@@ -83,7 +83,7 @@ def context_for(data_dir, model=None):
     """What setup told us (program lists, PDF program) and the learned time-of-day habit."""
     import symbiote_checkin as ck
     setup = ck.load_setup(os.path.join(data_dir, 'setup.json'))
-    return {'app_lists': ck.app_lists(setup), 'pdf_program': setup.get('pdf_program') or '',
+    return {'app_lists': ck.app_lists(setup), 'tag_kinds': ck.tag_kinds(setup), 'pdf_program': setup.get('pdf_program') or '',
             'tod': (model or {}).get('tod')}
 
 

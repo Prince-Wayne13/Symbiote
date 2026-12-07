@@ -109,6 +109,17 @@ def app_lists(setup):
     return {k: sorted(v) for k, v in out.items()}
 
 
+def tag_kinds(setup):
+    """The table the clue `browser_tag_mine` reads: {label name in lower case: [kinds]}. A page you tagged with a label's
+    name leans toward that label's kind. A name under two kinds has two entries and the clue then says nothing."""
+    out = {}
+    for lb in setup.get('labels', []):
+        ks = out.setdefault(str(lb['name']).strip().lower(), [])
+        if lb['kind'] not in ks:
+            ks.append(lb['kind'])
+    return out
+
+
 # ---------------------------------------------------------------- the prompt (stage G)
 def build_prompt(guess_order, setup=None, rng=None, swap_chance=SWAP_CHANCE):
     """The first row: the guess first, then the rest in order, no percentages, then Something else and Skip. The first

@@ -1,6 +1,6 @@
 # Symbiote: MASTER (start here)
 
-What is true today. Last cleaned: 7 December 2026.
+What is true today. Last cleaned: 7 December 2026. **Phase 2 (guess, ask, learn) is closed in code; Phase 4 (shipping) is next.**
 
 **Rule (D-46):** the newest decision wins. Decide, write it in the Decision Register, then change the matching row here.
 
@@ -16,7 +16,7 @@ A free, offline helper on your computer. It sees which program is in front, how 
 |---|---|
 | `MASTER.md` (this) | What is true today, open items, how the parts connect |
 | `BUILD_TRACKER.md` | What is built, what is checked, what is next |
-| `Decision Register.md` | Why: each serious decision (R numbers) and what to recheck |
+| `Decision Register.md` | Why: an index of every R number, the recheck list, and the live entries. Closed entries are in `archive/` |
 | `Design Document.md` | The long reference: requirements, D decisions, schema, algorithms. Its status notes may be old; the tracker has the state |
 | `WORKLOG.md` | One entry per change, newest first |
 | `archive/` | Old documents. Not current |
@@ -25,7 +25,7 @@ A free, offline helper on your computer. It sees which program is in front, how 
 
 | Topic | Decided | Where |
 |---|---|---|
-| Meaning rules | Every signal is a **clue**, never a verdict. Clues add up to a spread over four options. Clues have different strengths; no data adds zero | R-12, R-17 |
+| Meaning rules | Every signal is a **clue**, never a verdict. Clues add up to a spread over four options. Clues have different strengths; no data adds zero. A page tag you chose counts when it matches one of your labels | R-12, R-17, R-24 |
 | Options | **Learning, Doing, Resting, Stuck**, then Something else and Skip. Your own labels are a second row in the same bubble | R-13, R-19 |
 | Your answer | Never rejected or averaged with the guess. It teaches the clues that were on. A labelled answer counts more than an unlabelled one | R-17, R-21 |
 | When to ask | About every 10 to 15 minutes, at a program switch when you are not typing; less often if ignored | R-10 |
@@ -66,6 +66,7 @@ Every error goes, with its traceback, to `symbiote_data.log`. From a tester, ask
 - Starting numbers to confirm after a week: the table in `BUILD_TRACKER.md`.
 - What the brain page's Habits side draws (R-17).
 - Whether Phase 3 (search and ask your files) is part of version 1.
+- Away minutes (screen locked or no input) lean Resting and were about half of all minutes in your 6 Dec data. Keep them in the weekly totals as Resting, or leave them out? (Decision Register, recheck list)
 - The unmerged branch `polish-dpi-focus` (sharper mascot menu, a "focused / not focused" stream): merge it, or drop it?
 
 **Not checked on a real PC**

@@ -1,7 +1,7 @@
-# Decision Register: storage, live signals and speed
+# Decision Register
 
-**Started:** 5 December 2026
-**Why this file exists:** The other documents keep growing and may start to disagree with each other. This file keeps one short line per serious question: what was proposed, what was argued, and what we decided. If a document and this file disagree, fix both on the same day.
+**Started:** 5 December 2026. **Cleaned:** 7 December 2026.
+**Why this file exists:** one entry per serious question: what was proposed, what was argued, what we decided. If a document and this file disagree, fix both on the same day. Decisions that are decided, built and have nothing left to recheck were moved to `archive/Decision Register - closed (7 Dec 2026).md`; the index below says where each one went.
 
 ## How to read the status
 
@@ -13,34 +13,56 @@
 | RECHECK | Decided for now. Look at it again on the date given, with real numbers. |
 | OPEN | Raised but not decided yet. |
 
+## Index (every R number, one line)
+
+| R | Topic | Status | Where |
+|---|---|---|---|
+| R-1 | When the calculating programs run | closed: now R-22, the watcher runs the daily loop | archive |
+| R-2 | Where live signals go (file table, time table, check-in prompt) | DECIDED, built; recheck 5-minute length | here |
+| R-3 | Links box vs "what comes after what" box | RECHECK after a real week | here |
+| R-4 | Rebuild from the whole diary or save notes | RECHECK monthly | here |
+| R-5 | Compact memory | PARKED | here |
+| R-6 | What can go wrong once notes are saved | warnings for R-5 | here |
+| R-7 | Which meanings are guesses | closed: answered by R-10 to R-14, R-17 | archive |
+| R-8 | Heat and links calculated in two places | **OPEN, needs your word** | here |
+| R-9 | The mascot's look (C-BOT, with hands) | closed, built | archive |
+| R-10 | When the mascot asks | DECIDED, built; recheck after first day | here |
+| R-11 | Privacy rules dropped | closed: code part removed by R-20; standing line stays | archive |
+| R-12 | Clues, not verdicts | DECIDED, built; recheck after a week | here |
+| R-13 | Four options | DECIDED, built; recheck after a week | here |
+| R-14 | Setup lists the PC's uses and apps | closed, built (list = Windows Start Menu and App Paths plus programs the watcher has seen) | archive |
+| R-15 | Browser extension | DECIDED, built; recheck on real Chrome | here |
+| R-16 | Page kind is a fact, title words a clue | DECIDED, built (title words own family) | here |
+| R-17 | Unequal clues, answers never rejected, two-sided brain | DECIDED direction; **brain page Habits side OPEN** | here |
+| R-18 | Keep the word list now, score later, save what is needed | DECIDED, built | here |
+| R-19 | Labels are a second row in the same bubble | closed, built; recheck is in the list below | archive |
+| R-20 | Sensitive-file feature removed | closed, built | archive |
+| R-21 | A labelled answer counts more | DECIDED, built; recheck B-14 | here |
+| R-22 | The loop runs itself; a guess is only about now | closed, built | archive |
+| R-23 | Setup asks study folders, PDF program, answer speed | closed, built | archive |
+| R-24 | Your own page tag counts when it matches a setup label | DECIDED, built; my choice | here |
+
 ## Recheck list (look here first)
 
 | When | What to recheck | Item |
 |---|---|---|
 | Every month | Run `learning/perf_check.py` on the real diary and add a line to the speed log below | R-4 |
-| After DC5 (real week of data) | Do the "links" box and the "what comes after what" box both help? | R-3 |
-| After DC1 (first real live signals run) | Which signals really showed up, and does each meaning match what you did? Run the tests in `archive/Live Signals Test Cases.md`. | R-7 |
-| After DC1 (first real live signals run) | Is 5 minutes the right length for one row? (test B3) | R-2 |
+| After the first real week | Do the "links" box and the "what comes after what" box both help? | R-3 |
+| After the first real week | Is 5 minutes the right length for one row? (test B3 in `archive/Live Signals Test Cases.md`) | R-2 |
 | When the diary passes 50 MB, or the speed check says TOO SLOW | Time to build the compact memory | R-4, R-5 |
 | Before any saving of notes is built | Read the safety list in R-6 | R-6 |
-| After the first week of real answers | Are clues-not-verdicts working? Check for clues that are really one event, and for "stuck" having too few answers | R-12 |
-| After the first week of real answers | Do Learning / Doing / Resting / Stuck fit you? Is "Doing" too flat? Does Doing vs Resting separate? | R-13 |
-| After the first week of real answers | Does the browser data help at all? For each page kind, count how you answered. PDF mostly Learning and AI chat mostly Doing means it earns its place. Spread evenly means do not build more on it | R-16 |
-| After the first week of real answers | Do the title words help or confuse? Do common site words ("youtube", "claude") get learned as habits and cause trouble? | R-16 |
-| Before building the title-word table (version 2) | Enough answers to teach words without one odd title teaching nonsense? | R-16 |
-| Before any scoring is built | Can the saved data re-score a past day with new weights? Pick one day, score it twice with different weights, and check the receipt holds everything needed | R-18 |
-| After the first week of real answers | Run `python learning/title_words.py browser_tabs.jsonl`. Read every match and every video that matched nothing. Strong phrases must have almost no false matches on your own titles | R-18 |
-| After the first week of real answers | Are the clue strengths right? Is any "obvious" clue too weak, or any weak clue too loud? | R-17 |
-| After the first week of real answers | Does the second opinion from Me beat the counting version on your recent answers? | R-17 |
-| When you first try Brave | Does the extension load, report split view and detect PDFs? | R-16 |
-| After you run the new extension (0.2.0) | Does a PDF in Chrome show as `pdf`, and does split view show `layout: split`? (tests F1 to F4 in `archive/Live Signals Test Cases.md`) | R-15 |
+| After the first week of answers | Are clues-not-verdicts working? Clues that are really one event? "Stuck" with too few answers? | R-12 |
+| After the first week of answers | Do Learning / Doing / Resting / Stuck fit? Is "Doing" too flat? | R-13 |
+| After the first week of answers | Count first-tap answers against ignored bubbles, and how often the second (label) row is skipped | R-10, R-19 |
+| After the first week of answers | Does the browser data help? PDF mostly Learning and AI chat mostly Doing means yes. Spread evenly means build no more on it | R-16 |
+| After the first week of answers | Do title words help or confuse? Run `python learning/title_words.py browser_tabs.jsonl` and read every match and every video that matched nothing | R-16, R-18 |
+| After the first week of answers | Are clue strengths right? Any obvious clue too weak or weak clue too loud? Does a labelled answer at 1.5 times help or tilt? Does your own tag ever fire? | R-17, R-21, R-24 |
+| After the first week of answers | Does the second opinion from Me beat counting? | R-17 |
+| After the first week of answers | Away minutes lean Resting and make up about half of all minutes: keep them in the weekly totals, or leave them out? **Needs your word** | R-12 |
+| Before any scoring change | Can saved data re-score a past day with new weights? | R-18 |
+| On real Chrome and Edge (and Brave once) | Does a PDF show as `pdf`, does split view show `layout: split`? (tests F1 to F4) | R-15, R-16 |
 
-## The register
-
-### R-1: When do the calculating programs run?
-- **Now (R-22, 7 Dec 2026):** the watcher runs measure, learn and guess once a day.
-- **Verdict (FACT):** Only when you start them by hand. The watcher only writes the diary. It never starts them.
-- **Touches:** `symbiote_watch.py`, `symbiote_algos.py`, DC2 and DC3.
+## The register (open and live entries)
 
 ### R-2: Where do live signals go?
 - **Proposed:** Add them under the file table or as extra file columns.
@@ -101,23 +123,10 @@ Remember these before building R-5.
 - A wrong lesson learnt by Me stays even after the note is deleted. Check Me against the recent notes before they go.
 - Do a full rebuild now and then and compare it with the saved version.
 
-### R-7: Which meanings are only guesses?
-- **Now:** designed and built (R-10 to R-14).
-- **Raised by you:** Sound with no typing or mouse could be music, not studying.
-- **Facts from the code:** Live signals does not use the microphone. It asks Windows which program is playing sound. "Sound with no touching" is marked in the code as a medium-confidence guess, and counts as studying only if the program is on your study list.
-- **Verdict (OPEN):** Every guessed meaning must be labelled as a guess until your own answers confirm it. Your wish: ask "what are you doing?" every 10 to 15 minutes with tappable options plus a typed answer, and use the answers to check and train. Not yet designed.
-- **Recheck:** After the first real live signals run (DC1).
-
 ### R-8: Heat and links calculated in two places
 - **From the earlier chat:** The watcher and Algos each computed heat and links, with different numbers. A patch made Algos copy them from the watcher, and a plan was raised to let Algos also keep its own extra columns with different names.
-- **Verdict (OPEN):** Your final word is still needed. The patches are separate files and are not part of `main`. The design document on `main` does not yet record the decision, so the code and the documents may disagree until that is settled.
+- **Verdict (OPEN):** Your final word is still needed. The old patch files are gone (applied or dropped). Today the file-history clues use Algos' heat (BUILD_TRACKER, GU1). Which program owns heat and links is still undecided.
 - **Touches:** `symbiote_algos.py`, `symbiote_watch.py`, Design Document.
-
-### R-9: The mascot's look
-- **Verdict (DECIDED, 5 Dec 2026):** Use the new C-BOT drawing from the check-in mock-up instead of the old one. The wording of the options is fine as it is.
-- **OPEN:** Whether it gets hands or arms, so it can wave hello and do other animations. Its animation speed (5 frames a second by default in `symbiote_mascot.py`) would make a wave look jerky unless it speeds up while waving.
-- **LATER:** An icon for Symbiote and the mascot, which you already have. Not discussed yet.
-- **Touches:** `symbiote_mascot.py`, the `assets` folder.
 
 ### R-10: When the mascot decides to ask
 - **Verdict (DECIDED, 5 Dec 2026):** Three checks, all must say yes:
@@ -128,16 +137,8 @@ Remember these before building R-5.
 - **If you ignore it:** The bubble goes away after about a minute and is saved as "no answer". The next ask comes at a different kind of moment, the next program switch with no typing or scrolling, not the same moment again. After several ignores in a row, it asks less often.
 - **Numbers are guesses:** How long a pause counts, how long to wait, how many ignores. Tune them on real days.
 - **Recheck:** After the first real day of answers, count how many were ignored and at what moments.
-- **Full-screen (OPEN, 5 Dec 2026):** You said full-screen does not mean anything. The `fullscreen_media` rule (30+ s full-screen = video, game or presentation, no nudges, not idle) should be dropped or weakened. Not yet changed in the rules file.
-- **Possible clash:** `archive/symbiote_meaning_rules.md` says nudges are held during deep focus (deep_focus), Focus Assist (focus_assist) and full-screen media (fullscreen_media). Those rules are about nudges. The check-in question is not a nudge, so it is allowed through. Say so in that file so the two documents do not read as contradicting each other.
-
-### R-11: Privacy rules dropped
-- **Now (R-20, 7 Dec 2026):** the code items below are switched off.
-- **You said (5 Dec 2026):** Drop privacy rules entirely from all documents. They will be reviewed later, and the full privacy section (what data not to get, what not to save and why, what not to export) will be written once, in the agreements.
-- **Verdict (DECIDED):** All privacy rules are removed from the documents. Each document starts with the standing line "do not limit yourself on privacy". Safety rules that are not privacy (the API only on this PC with a token, writes only inside `_symbiote/`, path checks) stay.
-- **Still in the code, not yet changed:** the name rules that mark files as sensitive and never open them (`symbiote_watch.py`, `symbiote_algos.py`, their tests and the schema columns), and the window reader that drops titles of non-editor programs. The documents no longer require these. Whether to switch them off in the code is OPEN.
-- **Kept on purpose:** D-41 (the key listener never records which letter). It is a design choice, not a privacy rule.
-- **Touches:** every document in `docs/`; the browser tag receiver (now keeps title and address).
+- **Full-screen (DECIDED, built 7 Dec 2026):** You said full-screen does not mean anything. The `fullscreen_media` rule was removed (tracker 0.3).
+- **Old rules file:** `archive/symbiote_meaning_rules.md` held nudges during deep focus and full-screen. It is archived; the check-in is not a nudge and is allowed through.
 
 ### R-12: Rules are clues, not verdicts
 - **You said (5 Dec 2026):** The reason we collect lots of data is not just to use pairs. We want linked data to build better probability spreads. If a guess is wrong that is fine, it should learn. Check after a week.
@@ -157,25 +158,13 @@ Remember these before building R-5.
 - **Recheck:** after the first week of answers (see the Recheck list).
 - **Touches:** `archive/Symbiote Handoff.md` (Options line), `archive/Algorithm Structure.md`, the check-in mock-up (needs the new words).
 
-### R-14: Setup lists what you use the PC for, and which apps
-- **You said (5 Dec 2026):** Setup should ask what you use your PC for, then which apps you use for each thing; when a program name arrives from the signals it is matched to that list. Searching by typing could do the wrong thing, so let Windows list the apps and you choose. Other people study in Edge, so browsers need a proper fix.
-- **Verdict (DECIDED):**
-  1. Setup asks what you use the PC for, in your own words (these are the labels in R-13).
-  2. For each label you tick apps from a **list**, never free typing. The list is the apps Windows reports as installed plus the programs the watcher has actually seen running (most used first). Typing only filters the list. Nothing is fuzzy-matched.
-  3. A program on a label's list becomes one more clue ("this app belongs to this thing you do"). A program on two labels starts with equal weight for each; your answers shift it. The list is a hint, not a rule.
-  4. Chrome, Edge, Firefox and Brave count as one browser group. A browser starts as "both" (leans neither way). The browser extension (R-15) supplies the real clue.
-  5. Setup stays editable. When a program keeps showing up and is on no list, it asks once "which of your things is this for?".
-- **DECIDED (R-19, 6 Dec 2026):** that question lives inside the normal check-in bubble, as a second row after your first tap.
-- **OPEN (not built):** getting the installed-apps list on your PC. Not tried yet.
-- **OPEN:** mouse-heavy clues (drag, pen) for graphic work. The code has not been checked for whether the live signals measure dragging or pen use.
-
 ### R-15: Browser extension (Symbiote Browser Tag)
 - **You said (5 Dec 2026):** Make a plugin so that when you use Chrome or any browser we get the tab title and the content. You use Chrome for PDFs (to understand), YouTube and Gemini. Then: PDFs you open in Chrome are not read, and split screen should show as split screen in Chrome, not as separate entries. The PDF problem is the real issue.
 - **Built:** `symbiote-browser/` (Chrome and Edge, Firefox not supported) and `symbiote_browser.py` (the watcher's receiver). Per page it sends: kind (video, pdf, ai_chat, docs, mail, social, code, search, other), your own tag, site name, tab title, address, sound playing, browser, and the layout. It saves to `browser_tabs.jsonl` next to `symbiote_watch.py`. Private windows are ignored. Page **text** is not read yet.
 - **PDF fix (0.2.0, checked in a real Chromium 158 against a fake watcher):** a PDF is now recognised four ways: `.pdf` anywhere in the address (also before a `?`), Chrome's own PDF viewer page, a `blob:` address made by a site (WhatsApp Web, mail), and the server saying `application/pdf` for that exact page (the new `webRequest` permission). Local PDFs worked in the test without the "Allow access to file URLs" switch, but if one does not show up on your PC, turn that switch on in the extension's details. Pages the extension cannot classify (not http, https, file or blob) are no longer silent: the Options page says what was skipped.
 - **Split view fix (0.2.0):** each record now has `layout`: `split`, `single` or `unknown`. `unknown` means this Chrome cannot report split view. Chrome only reports it from **version 155** (`tabs.Tab.splitViewId`); older versions cannot say, and nothing in the extension can work around that. Splitting or unsplitting now sends a record straight away (it used to wait up to a minute), and the heartbeat is 30 seconds. In split view the record is the focused page plus `others` (the other pane). The Options page shows your Chrome version and whether it reports split view.
 - **Not checked:** your real Chrome and Edge. In the test the first web PDF writes two records (the title changes from the address to the file name); that is expected.
-- **Still open:** reading page text or PDF text (a separate decision, a separate build); whether the learner uses the tags yet (it does not: DC2 will use them as clues); a Windows-side check of the watcher's own window reader for PDFs opened in non-browser programs.
+- **Still open:** reading page text or PDF text (a separate decision, a separate build); whether the learner uses the tags (it does: title words and your own tags are clues, R-16, R-24); a Windows-side check of the watcher's own window reader for PDFs opened in non-browser programs.
 - **Security kept:** the watcher accepts exactly one outside caller, this extension by its fixed ID, for the session token and the tab route only.
 - **Touches:** `symbiote-browser/*`, `symbiote_browser.py`, `symbiote_watch.py`, `tests/test_browser.py`.
 
@@ -200,9 +189,9 @@ Remember these before building R-5.
 | I Receipt | Yes | The receipt saves which words matched, so a wrong guess can be traced to a bad word. |
 | Algos, Me | Almost none | Algos works on files. Me reads time table columns, so a saved net must be retrained when columns are added (R-6). |
 
-- **OPEN, needs your word: where the title words sit in the families.** I first put them in the Browser family, where only the strongest clue counts in full and the rest count half. That is wrong for them: the page kind says "video" and the title says "music", and they need each other, so the title words would be halved exactly when they matter. Two fixes: **(a)** give title words their own small family so they count in full (my suggestion), or **(b)** make "video page plus music words" a pair, which the pair test already guards.
+- **DECIDED (built, 7 Dec 2026): title words sit in their own small family** (fix a). The page kind says "video" and the title says "music", and they need each other, so inside the Browser family the title words would be halved exactly when they matter.
 - **Risk to watch:** common site words ("claude", "youtube") can be learned as habits. Useful, but it can confuse.
-- **Touches:** Design Document 5.16 (stage B rules and stage C table), Algorithm Structure (new clues), `symbiote_measure.py` (not in the repo yet), MASTER.
+- **Touches:** Design Document 5.16 (stage B rules and stage C table), `learning/symbiote_measure.py`, `learning/symbiote_clues.py`.
 
 ### R-17: Clues are not equal, groups add evidence, your answer is never rejected, and the brain has two sides (6 Dec 2026)
 - **You said:** The four outputs must be clearly defined, so that groups of signals (two, four, or more, as long as they move together) each give a probability over those outputs. The live data includes the browser data. Folder and file data feed the same four outputs if they have anything to say. Then your own input adds weight. Do not give equal chances: some data is obvious and means more than other data. Me must not be only about files. The brain page needs a habits side as well as a files side. Learning must happen at the end of the day.
@@ -236,23 +225,16 @@ Remember these before building R-5.
 - **Not checked:** the list has not been run on your real week of titles. The 11 tests use titles I wrote, plus your 5 Dec YouTube sample.
 - **Touches:** `learning/title_words.json`, `learning/title_words.py`, `tests/test_title_words.py`, Algorithm Structure section 7 (receipt), Design 5.16 stage I.
 
-### R-20: The sensitive-file feature is removed (7 Dec 2026)
-- **You said:** "0.4 sensitive drop."
-- **Verdict (DECIDED, built):** No file is treated differently because of its name: it is shown, searched, read (if it is a note) and compared for duplicates like any other. The Downloads profile still reads no file text. The old window probe that dropped titles moved to `legacy/` (the live reader already kept all titles).
-- **Cost, said plainly:** names such as "passport scan" or "bank statement" now appear on screen. This matters once other people test it (agreement text, SH8).
-
 ### R-21: A labelled answer counts more (7 Dec 2026)
 - **You said:** your idea: an answer with a label should count more than one without.
 - **Verdict (DECIDED, built):** when you tap one of your own labels, that answer counts 1.5 times for the clues that were on. "Other" is not a label. The past rate of each option counts every answer once, so having labels for Doing but not Resting does not tilt it. The 1.5 is a guess (B-14).
 
-### R-22: The loop runs itself, and a guess is only about now (7 Dec 2026)
-- **Found:** nothing ran measure, guess or learn unless started by hand; the check-in ignored what had been learned; on 7 Dec it showed a guess made from data 14 hours old.
-- **Verdict (built; my choice, change if wrong):** the watcher runs the loop once a day. The guess and the learning both use the 5 full minutes before the question. No data there means no guess.
-- **Cost:** an answer given with no data recorded just before it teaches nothing.
-
-### R-23: Setup asks the three blockers (7 Dec 2026)
-- **You said:** the setup page should ask them, so no one has to answer in chat.
-- **Verdict (DECIDED, built):** study folders (path or folder name), the PDF program (or the browser), and how fast answers change Symbiote (slow, normal, fast = 1.5, 3, 6 votes). All optional. This closes B-9 and the "what counts as study" and "PDF program" items for each tester separately.
+### R-24: Your own page tag counts when it matches one of your setup labels (7 Dec 2026)
+- **Why:** the last clue not built (`browser_tag_mine`) needed a place to say what a tag means. Setup already holds your labels and their kind, and the extension already sends your tag per page.
+- **Verdict (built; my choice, change if wrong):** a page whose tag is the same word as one of your labels (not case sensitive, no fuzzy matching) leans toward that label's kind. A tag with no matching label says nothing. A label name used under two kinds says nothing. The clue has its own family ("My tags") so it is not halved against other browser clues.
+- **Cost:** you must type the tag exactly like the label. A mismatch is silent, so the setup page should show the extension tags you could use; not built.
+- **Recheck:** after a week of answers, does it ever fire? If never, tags and labels are not meeting and one of them needs to change.
+- **Touches:** `learning/symbiote_clues.py`, `learning/symbiote_checkin.py` (`tag_kinds`), `learning/symbiote_guess.py` (`context_for`).
 
 ## Monthly speed log
 
@@ -260,15 +242,4 @@ Run `python learning/perf_check.py path/to/events.jsonl` from your Symbiote fold
 
 | Date | Events | Diary size (MB) | Read (s) | Rebuild (s) | Total (s) | Result |
 |---|---|---|---|---|---|---|
-| 2026-12-05 | 100000 | 9.4 | 0.8 | 0.5 | 1.3 | OK (fake diary, my machine, not yours) |### R-19: Labels are choices in the same check-in bubble; Doing means making things (6 Dec 2026)
-- **You said:** Put "which of your things is this for?" in the same bubble (option 1). At setup, explain each option clearly. Subdivide the answer into your own options (studying, work and so on) plus "Other". Studying stays under Learning (your answer "A").
-- **Verdict (DECIDED):**
-  1. **Two taps at most.** First tap: Learning, Doing, Resting or Stuck (R-13). If you have labels of that kind, a second row of buttons appears in the same bubble: your labels of that kind, then "Other". If you have none of that kind, there is no second row and the answer is saved as it is.
-  2. **Every label has a kind.** At setup each label is placed under Learning, Doing, Resting or Stuck. Learning = taking something in (studying, reading, lectures, revision). Doing = making or finishing something (work, invoices, logo design, coding). The same kind decides which apps count as that kind (R-14, clue `app_label`).
-  3. **Setup explains each option** in plain words with examples before you write your labels. The words for the four options do not change.
-  4. **The second tap may be skipped.** If you ignore the second row, the first tap still counts as your answer; the label is saved as "no label". Only a missing first tap is an ignored bubble (R-10).
-  5. **"Other"** saves the pick without a label and counts toward the question "which of your things is this for?" for later setup suggestions.
-- **Supersedes:** R-13 "Your own words ... are not buttons. The prompt stays one tap" and the OPEN item in R-14 about where the label question lives.
-- **Risk:** a busier bubble may be ignored more often (R-10 asks less after ignores). **Recheck** after the first week: count first-tap answers against ignored bubbles, and how often the second row is skipped.
-- **Touches:** `learning/symbiote_checkin.py` (new), the mascot bubble (not built yet), the setup page (not built yet), MASTER section 3.
-
+| 2026-12-05 | 100000 | 9.4 | 0.8 | 0.5 | 1.3 | OK (fake diary, my machine, not yours) |
