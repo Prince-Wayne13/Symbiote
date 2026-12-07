@@ -190,10 +190,13 @@ class Me:
             rows.append(np.r_[h / max(1, h.sum()), math.log1p(len(ev)), math.log1p(len({i for _, i in ev})), math.log1p(len(ss))])
         return days, np.array(rows)
 
-    def unusual_days(self, mads=4.0, epochs=300, top=5):
+    def unusual_days(self, mads=4.0, epochs=300, top=5, live=None):
         """Days the net cannot rebuild well compared with your own other days. Needs ~14 days.
         Returns [(date, score, what_differed)] where what_differed names the 2 most off dimensions."""
-        days, M = self.day_matrix()
+        if live is not None:                    # DC4: days from the live time table (symbiote_timetable.day_matrix), not file events
+            days, M, dims = live
+        else:
+            (days, M), dims = self.day_matrix(), DAY_DIMS
         if len(days) < self.MIN_DAYS:
             return {'enough_data': False, 'days_seen': len(days), 'need': self.MIN_DAYS}
         X = Scaler().fit(M)(M)
@@ -213,7 +216,7 @@ class Me:
         out = []
         for i in np.where((err - med) / mad >= mads)[0]:
             dev = np.abs(recon[i] - X[i])
-            what = [DAY_DIMS[j] for j in np.argsort(-dev)[:2]]
+            what = [dims[j] for j in np.argsort(-dev)[:2]]
             out.append((days[i].isoformat(), round(float((err[i] - med) / mad), 1), what))
         out.sort(key=lambda r: -r[1])
         return {'enough_data': True, 'days_seen': len(days), 'unusual': out[:top]}

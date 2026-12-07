@@ -23,6 +23,10 @@ INPUT_NUMS = ('typing_keys', 'backspaces', 'auto_repeat', 'mouse_px', 'moves', '
 FILE_ACTS = ('create', 'modify', 'delete', 'rename', 'open')   # file events from the watcher (events.jsonl)
 BASELINE_SRC = ('scan', 'index')                               # the first scan and indexing are not you doing something
 USER_SRC = (None, 'edit')                                      # sync, push and download bursts are counted apart
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import title_words as tw
+TITLE_COUNTS = ('resting_strong', 'resting_weak', 'learning_strong', 'learning_weak', 'address')   # match groups kept per slot (R-18)
 KINDS = ('pdf', 'video', 'ai_chat', 'docs', 'mail', 'social', 'code', 'search', 'other')
 
 
@@ -123,11 +127,18 @@ def file_in_front(title, names):
     return best[1] if best else None
 
 
+def tmatch(r, words=None):
+    """Title-word facts for one browser line (learning/title_words.py). Pages Symbiote does not read a title for give None."""
+    if not (r.get('title') or r.get('url')):
+        return None
+    return tw.match(clean_title(r.get('title')), r.get('url') or '', words)
+
+
 def slot_of(t):
     return int(t // 60) * 60
 
 
-def build(front, tabs, lg=None, inp=(), files=None):
+def build(front, tabs, lg=None, inp=(), files=None, dev=(), words=None):
     """Returns {minute_start: slot dict}."""
     slots = defaultdict(lambda: {'front_secs': Counter(), 'away_secs': 0.0, 'front_n': 0, 'switches': 0,
                                   'b_kind': Counter(), 'b_play': 0.0, 'b_split': 0.0, 'b_unknown': 0.0,
@@ -135,7 +146,11 @@ def build(front, tabs, lg=None, inp=(), files=None):
                                   'b_other_pane': Counter(), 'page_changes': 0, 'b_n': 0,
                                   'in_n': 0, 'in_secs': 0.0, 'in_keys': Counter(), 'in_shortcuts': Counter(),
                                   'in_clicks': Counter(), 'in_num': Counter(),
-                                  'f_acts': Counter(), 'f_other': 0, 'f_keys': Counter(), 'f_front': Counter()})
+                                  'f_acts': Counter(), 'f_other': 0, 'f_keys': Counter(), 'f_front': Counter(),
+                                  'd_n': 0, 'd_secs': 0.0, 'd_sound_n': 0, 'd_sound': 0.0, 'd_sound_prog': Counter(),
+                                  'd_locked': 0.0, 'd_plugged': None, 'd_battery': None,
+                                  't_secs': Counter(), 't_match': Counter(), 't_video_nomatch': 0.0,
+                                  't_silenced': Counter(), 't_lean': Counter()})
     fi = intervals(front)
     # front seconds, and a per-second map of "which exe is in front" so browser seconds can be checked
     exe_at = {}
@@ -189,6 +204,19 @@ def build(front, tabs, lg=None, inp=(), files=None):
                     continue
                 sl = slots[slot_of(s)]
                 sl['b_kind'][r.get('kind', 'other')] += w
+                tm = tmatch(r, words)
+                if tm:
+                    for g in TITLE_COUNTS:
+                        if tm[g]:
+                            sl['t_secs'][g] += w
+                            for ph in tm[g]:
+                                sl['t_match'][ph] += w
+                    if tm['silenced']:
+                        sl['t_silenced'][tm['silenced']] += w
+                    if tm['lean'] != 'none':
+                        sl['t_lean'][tm['lean']] += w
+                    if r.get('kind') == 'video' and tm['lean'] == 'none' and not tm['silenced']:
+                        sl['t_video_nomatch'] += w       # a video that matched nothing: the misses to read (R-18)
                 if r.get('playing'):
                     sl['b_play'] += w
                 lay = r.get('layout')
@@ -211,6 +239,20 @@ def build(front, tabs, lg=None, inp=(), files=None):
             sl['f_keys'][key] += 1
         else:
             sl['f_other'] += 1
+    for r in dev:                       # device.jsonl: one line per clock minute, t = start of the minute
+        sl = slots[slot_of(r['t'])]
+        sl['d_n'] += 1
+        sl['d_secs'] += float(r.get('seconds') or 0)
+        if r.get('sound_known') and r.get('sound_secs') is not None:
+            sl['d_sound_n'] += 1
+            sl['d_sound'] += float(r['sound_secs'])
+            for k, v in (r.get('sound_programs') or {}).items():
+                sl['d_sound_prog'][k] += float(v or 0)
+        sl['d_locked'] += float(r.get('locked_secs') or 0)
+        if r.get('plugged_in') is not None:
+            sl['d_plugged'] = bool(r['plugged_in'])
+        if r.get('battery_percent') is not None:
+            sl['d_battery'] = r['battery_percent']
     for r in inp:                       # input.jsonl: one line per clock minute (symbiote_input.py)
         sl = slots[slot_of(r['t'])]
         sl['in_n'] += 1
@@ -241,7 +283,23 @@ def files_out(sl):
             'front_file': top(sl['f_front'])}                # the file whose name was in the window title
 
 
-def slot_out(sl, files_read=False):
+def device_out(sl):
+    # sound None = the sound reader was not available that minute (not the same as silence)
+    return {'n': sl['d_n'], 'seconds': round(sl['d_secs'], 1),
+            'sound_secs': round(sl['d_sound'], 1) if sl['d_sound_n'] else None,
+            'sound_programs': {k: round(v, 1) for k, v in sl['d_sound_prog'].items()},
+            'locked_secs': round(sl['d_locked'], 1), 'plugged_in': sl['d_plugged'], 'battery_percent': sl['d_battery']}
+
+
+def title_out(sl, version):
+    return {'list_version': version, 'secs': {k: round(v, 1) for k, v in sl['t_secs'].items()},
+            'matched': {k: round(v, 1) for k, v in sl['t_match'].items()},
+            'lean_secs': {k: round(v, 1) for k, v in sl['t_lean'].items()},
+            'silenced_secs': {k: round(v, 1) for k, v in sl['t_silenced'].items()},
+            'video_no_match_secs': round(sl['t_video_nomatch'], 1)}
+
+
+def slot_out(sl, files_read=False, dev_read=False, version=None):
     return {
         'front_n': sl['front_n'], 'front_top': top(sl['front_secs']),
         'front_secs': {k: round(v, 1) for k, v in sl['front_secs'].items()},
@@ -255,13 +313,15 @@ def slot_out(sl, files_read=False):
         'input_n': sl['in_n'],          # 0 lines = no data (None below), which is different from zero keys
         'input': input_out(sl) if sl['in_n'] else None,
         'files': files_out(sl) if files_read else None,   # None = no events file was read, which is not the same as no edits
+        'device': (device_out(sl) if sl['d_n'] else None) if dev_read else None,   # None = no device line that minute
+        'title_words': title_out(sl, version) if sl['b_n'] else None,              # None = no browser line that minute
     }
 
 
-def rows(slots, files_read=False):
+def rows(slots, files_read=False, dev_read=False, version=None):
     by5 = defaultdict(dict)
     for m, sl in slots.items():
-        by5[int(m // 300) * 300][str(int((m % 300) // 60))] = slot_out(sl, files_read)
+        by5[int(m // 300) * 300][str(int((m % 300) // 60))] = slot_out(sl, files_read, dev_read, version)
     return [{'t': t, 'slots': by5[t]} for t in sorted(by5)]
 
 
@@ -293,10 +353,13 @@ def main(argv=None):
         front = [r for r in read_lines(os.path.join(a.data_dir, 'front.jsonl'), lg) if r['t'] >= a.since]
         tabs = [r for r in read_lines(os.path.join(a.data_dir, 'browser_tabs.jsonl'), lg) if r['t'] >= a.since]
         inp = [r for r in read_lines(os.path.join(a.data_dir, 'input.jsonl'), lg) if r['t'] >= a.since]
+        dpath = os.path.join(a.data_dir, 'device.jsonl')
+        dev = [r for r in read_lines(dpath, lg) if r['t'] >= a.since] if os.path.exists(dpath) else []
+        words = tw.load_words()
         ev_paths = a.events if a.events is not None else find_events()
         names, acts = read_events(ev_paths, lg)
         acts = [x for x in acts if x[0] >= a.since]
-        table = rows(build(front, tabs, lg, inp, (names, acts)), files_read=bool(ev_paths))
+        table = rows(build(front, tabs, lg, inp, (names, acts), dev, words), files_read=bool(ev_paths), dev_read=bool(dev), version=words['version'])
         out = a.out or os.path.join(a.data_dir, 'time_table.jsonl')
         gaps = find_gaps(front)
         gpath = os.path.join(os.path.dirname(os.path.abspath(out)), 'watcher_gaps.jsonl')
@@ -310,7 +373,7 @@ def main(argv=None):
             for r in table:
                 f.write(json.dumps(r, ensure_ascii=False) + '\n')
         os.replace(tmp, out)
-        msg = '%d front lines, %d browser lines, %d input lines, %d file events from %d files -> %d rows in %s' % (len(front), len(tabs), len(inp), len(acts), len(ev_paths), len(table), out)
+        msg = '%d front lines, %d browser lines, %d input lines, %d device lines, %d file events from %d files -> %d rows in %s' % (len(front), len(tabs), len(inp), len(dev), len(acts), len(ev_paths), len(table), out)
         lg.info(msg)
         print(msg)
         return 0

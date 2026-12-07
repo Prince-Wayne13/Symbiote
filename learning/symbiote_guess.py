@@ -16,7 +16,9 @@ sys.path.insert(0, HERE)
 import symbiote_clues as sc
 import symbiote_combine as sb
 
-RECEIPT_VERSION = 'gu1-0'
+RECEIPT_VERSION = 'gu1-2'
+MIN_SLOTS = 3         # starting guess (B-12): a row needs data in at least 3 of its 5 minutes before it may give a guess; a shorter stretch is noise
+TIE_MARGIN = 0.02     # starting guess (B-10): when the top two chances are closer than this there is no guess, only an order
 
 
 def read_rows(path):
@@ -45,9 +47,10 @@ def guess_row(row, ctx=None, weights=None, weights_version='start', base=None):
     if chances_by_slot:
         row_ch = {o: round(sum(c[o] for c in chances_by_slot) / len(chances_by_slot), 4) for o in sc.OPTIONS}
         order = sorted(row_ch, key=row_ch.get, reverse=True)
-        top = order[0]
+        margin = round(row_ch[order[0]] - row_ch[order[1]], 4)
+        top = order[0] if (margin >= TIE_MARGIN and len(chances_by_slot) >= MIN_SLOTS) else None     # a tie is not a guess (first in the list is not a reason)
     else:
-        row_ch, order, top = None, [], None
+        row_ch, order, top, margin = None, [], None, None
     prog = {}
     for s in row['slots'].values():
         for k, v in (s.get('front_secs') or {}).items():
@@ -57,7 +60,7 @@ def guess_row(row, ctx=None, weights=None, weights_version='start', base=None):
             'program': max(prog, key=prog.get) if prog else None,
             'file': next((s['files']['front_file'] for s in row['slots'].values()
                           if s.get('files') and s['files'].get('front_file')), None),
-            'slots_with_data': len(chances_by_slot), 'chances': row_ch, 'order': order, 'guess': top,
+            'slots_with_data': len(chances_by_slot), 'chances': row_ch, 'order': order, 'margin': margin, 'thin': len(chances_by_slot) < MIN_SLOTS, 'guess': top,
             'slots': slots, 'shown': None, 'answer': None}
 
 
@@ -68,6 +71,9 @@ def run(data_dir, out=None, weights_path=None, lists_path=None, base=None):
     if lists_path:
         with open(lists_path, encoding='utf-8') as f:
             ctx['app_lists'] = json.load(f)
+    if base is None and weights_path:                     # the learner also saves your past rate of each answer
+        with open(weights_path, encoding='utf-8') as f:
+            base = (json.load(f) or {}).get('base')
     receipts = [guess_row(r, ctx, weights, wv, base) for r in rows]
     out = out or os.path.join(data_dir, 'receipts.jsonl')
     tmp = out + '.tmp'
@@ -82,7 +88,7 @@ def explain(rc):
     """Plain words, bottom up (the error ladder): data -> measures -> clues -> families -> chances."""
     L = ['Receipt for the 5 minutes starting at t=%s (program %s, file %s)' % (rc['t'], rc['program'], rc['file']),
          'Versions: clues %s, combine %s, weights %s' % (rc['clues_version'], rc['combine_version'], rc['weights_version'])]
-    if not rc['guess']:
+    if not rc['slots_with_data']:
         return '\n'.join(L + ['No guess: none of the clues had data in these minutes.'])
     for m, s in sorted(rc['slots'].items(), key=lambda kv: int(kv[0])):
         res = s['combine']
@@ -100,7 +106,10 @@ def explain(rc):
         L.append('   quiet (had data, did not fire): %s' % (', '.join(quiet) or 'none'))
         L.append('   no data: %s' % (', '.join(nodata) or 'none'))
         L.append('   family winners: %s; pulled toward base by %d%% (thin data)' % (res['family_winner'], round(100 * (1 - res['pull']))))
-    L.append('Row guess: %s. Order: %s. Chances: %s' % (rc['guess'], ' > '.join(rc['order']), rc['chances']))
+    why = ''
+    if not rc['guess']:
+        why = ' (too little data: %d of 5 minutes, need %d)' % (rc['slots_with_data'], MIN_SLOTS) if rc.get('thin') else ' (too close to call)'
+    L.append('Row guess: %s%s. Order: %s. Chances: %s' % (rc['guess'] or 'none', why, ' > '.join(rc['order']), rc['chances']))
     L.append('Shown to you: %s. Your answer: %s.' % (rc['shown'], rc['answer']))
     return '\n'.join(L)
 

@@ -304,6 +304,8 @@ def guess_order(receipt):
     ch = (receipt or {}).get('chances')
     if not ch or max(ch.values()) - min(ch.values()) < 1e-6:
         return None
+    if receipt.get('margin') is not None and receipt.get('guess') is None:     # the top two are too close to call (B-10)
+        return None
     return receipt.get('order')
 
 

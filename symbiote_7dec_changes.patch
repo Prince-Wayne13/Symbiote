@@ -1,0 +1,1493 @@
+diff --git a/.gitignore b/.gitignore
+index 880b9a8..2eb59e8 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -16,3 +16,12 @@ symbiote_data.log
+ input.jsonl
+ watcher_gaps.jsonl
+ receipts.jsonl
++device.jsonl
++receipts*.jsonl
++weights.json
++weights_history/
++learn_log.jsonl
++answers.jsonl
++checkin_state.json
++setup.json
++review.md
+diff --git a/README.md b/README.md
+index 21d3efc..e3acfb9 100644
+--- a/README.md
++++ b/README.md
+@@ -12,7 +12,8 @@ A free, offline helper that watches how you work on your own computer, learns yo
+ | `symbiote-brain.html` | The page you see (the "living memory"). |
+ | `symbiote_mascot.py`, `assets/` | The floating C-BOT mascot (with hands) and the Symbiote icon (`symbiote-icon*.png`, `symbiote.ico`), also used by the brain page, the browser extension and the shortcuts. |
+ | `symbiote_browser.py`, `symbiote-browser/` | Receiver and the Chrome/Edge extension. Install steps are in `symbiote-browser/README.md`. |
+-| `learning/` | Learning layer prototypes (`symbiote_algos.py` habit facts, `symbiote_me.py` learns you) and `perf_check.py`, the monthly diary speed check. Run by hand; not connected yet. The new measure, clue, combine and learn files go here. |
++| `learning/` | Learning layer prototypes (`symbiote_algos.py` habit facts, `symbiote_me.py` learns you) and `perf_check.py`, the monthly diary speed check. Run by hand; not connected yet. `symbiote_measure.py` (time table), `symbiote_clues.py`, `symbiote_combine.py`, `symbiote_guess.py` (first guess and receipts), `symbiote_checkin.py`, `symbiote_learn.py` (counting learner), `symbiote_review.py` (what looks wrong in a real stretch of data), `symbiote_timetable.py`, `title_words.py` and `title_words.json`. |
++| `requirements.txt` | `numpy`, the one package Symbiote needs. |
+ | `tools/` | `keep_running.py` (starts the watcher again if it stops; `symbiote_keep.bat` on Windows) and test programs for the data Windows gives us and for the model: `window_probe.py`, `windows_tests.py`, `live_signals_test.py`, `s0_measure.py`. Run them from this folder, for example `python tools/windows_tests.py`. |
+ | `tests/` | Automated tests: `python -m pytest tests`. Extension tests: `node symbiote-browser/classify.test.js` and `node symbiote-browser/background.test.js`. |
+ | `docs/` | All design documents. Start with `docs/MASTER.md`. |
+diff --git a/docs/BUILD_TRACKER.md b/docs/BUILD_TRACKER.md
+index e07b062..af6187d 100644
+--- a/docs/BUILD_TRACKER.md
++++ b/docs/BUILD_TRACKER.md
+@@ -7,9 +7,9 @@ Legend: [x] done and checked on real data | [~] done, not yet checked on real da
+ ## Phase 0: housekeeping
+ - [x] 0.1 Why 12 tests failed on Linux with `tools/windows_tests.py --pytest`: not a bug. Running the suite twice in a row leaves the test server's port busy ("no free port near 18701"); waiting about a minute clears it. Checked 6 Dec.
+ - [~] 0.6 Keep the watcher running: `tools/keep_running.py` (Windows: `symbiote_keep.bat`) starts the watcher again if it stops and logs every stop; the measure finds stretches with no front line and writes them to `watcher_gaps.jsonl` and the log (the watcher was off 12:18 to 15:02 and 15:55 to 16:22 on 6 Dec, while patching). Checked: `tests/test_gaps.py`. Not yet run on your PC.
+-- [ ] 0.3 Remove the `fullscreen_media` rule from `tools/live_signals_test.py` (MASTER clash 10)
++- [x] 0.3 Removed the `fullscreen_media` rule from `tools/live_signals_test.py` and struck it in `docs/symbiote_meaning_rules.md` (MASTER clash 10). Checked 7 Dec: the file parses, the suite passes.
+ - [!] 0.4 Switch off the sensitive-file feature and the window reader's title filter? (R-11)
+-- [ ] 0.5 Make `numpy` a declared dependency (Algos and Me need it)
++- [x] 0.5 `numpy` is declared: new `requirements.txt`; `install.bat` and `install.sh` run `pip install --user -r requirements.txt` first. Not run on a clean PC (that is SH9).
+ 
+ ## Phase 1: data pipeline
+ - [x] **DC1** Collect: signals proved in `tools/live_signals_test.py` (earlier; front window and browser ran on your PC)
+@@ -24,17 +24,22 @@ Legend: [x] done and checked on real data | [~] done, not yet checked on real da
+   - Checked: `tests/test_input.py`. Run on your real `input.jsonl` 6 Dec: 52 rows, the typing total matches (1,343), no typing in a minute the front window calls away.
+ - [~] **DC2e** Measure reads file events: `learning/symbiote_measure.py` reads every folder's `events.jsonl` (under the Symbiote home, or `--events`) and adds a `files` block to each slot: your creates, edits and opens, files touched, top file, other-source events (sync, push, download), and the file in front (its name is in the window title). `files: null` when no events file was read.
+   - Checked: `tests/test_input.py`. Not yet run on your real events files.
++- [~] **DC2f** Measure reads `device.jsonl` (7 Dec): a `device` block per 1-minute slot (sound seconds and which programs made it, locked seconds, plugged in, battery). `sound_secs: null` when the sound reader was unavailable that minute (not the same as silence); `device: null` when there was no device line.
++  - Checked: `tests/test_measure_device_title.py`. Run on your real `device.jsonl` 7 Dec: 77 lines; sound heard in 28 minutes (Chrome); the sound reader worked 15:02 to 15:46 and was unavailable 15:47 to 16:46, your clock (cause unknown).
++  - **Found:** the program that writes `device.jsonl` ("device reader" in your log) is **not in the repo**. Your local copy has code the repo does not. Push it, or the next clone loses the sound reader.
++- [~] **DC2g** Measure keeps title-word matches per minute (7 Dec): `title_words` block (seconds per group, which phrases, lean seconds, silenced, videos that matched nothing, the list version), so a past day can be re-scored when the list changes (R-18). Checked on your real browser data: 6 pages matched (all resting), 2 "YouTube" pages matched nothing, no learning word matched anything.
+ - [~] **DC3** Feed Algos: `load_time_table`, `time_table_matrix`, `time_table_facts` in `learning/symbiote_timetable.py` (separate file, not inside `symbiote_algos.py`); CLI `python learning/symbiote_timetable.py facts time_table.jsonl`.
+   - Checked: runs on your real front file; says "not enough yet" (7 active minutes, needs 30). Not yet checked on a full week.
+-- [ ] **DC4** Feed Me: add the time-table columns to Me's fingerprint
+-- [ ] **DC5** Read the results for a real week, list what is wrong, fix data first
++- [~] **DC4** Feed Me (7 Dec): `symbiote_timetable.day_matrix` builds one row per day from the time table (32 columns: 24 hour shares, active minutes, away share, PDF, video, AI-chat and sound shares, typing and switches per hour); `Me.unusual_days(live=...)` reads it. Checked: `tests/test_me_live.py` (a made-up odd day is found among 20 days). On your real data: 1 usable day, so Me says "need 14". Me's file fingerprint is unchanged (no file events in the real data).
++- [~] **DC5** `learning/symbiote_review.py` reads a data folder and lists what looks wrong, fine, and good to know. Run on your 6 Dec data (one day, not a week): see `results/dc5_review_2026-12-06.md`. Findings and what was fixed are in the work log of 7 Dec. Still to do: rerun on a real week.
+ 
+ ## Phase 2: guess, ask, learn
+ - [~] **GU1a** First guess built, saved only, nothing asked: `learning/symbiote_clues.py` (16 clues, every one recorded even when silent or without data), `learning/symbiote_combine.py` (families, thin-data pull), `learning/symbiote_guess.py` (writes `receipts.jsonl`, one per 5-minute row; `explain` prints a receipt in plain words). Not built yet and listed in `NOT_BUILT`: title words, browser tags, split layout, sound, time of day, mouse_heavy, Algos file clues (hot, loop, co-edit).
+   - Checked: `tests/test_guess.py` and a synthetic run measure -> guess -> explain. Not yet run on real `time_table.jsonl`; every strength is a starting guess.
+-- [ ] **GU1** Clues, combine, receipts (four options). Clues include the file side: `file_edit`, `file_open_burst`, `front_file_hot`, `front_file_loop`, `co_edit_group` (read from the time table `files` block and from Algos heat, loops and co-change). See `docs/PIPELINE_MAP.md` section 4b.
++- [~] **GU1 (second part, 7 Dec)** Added `page_title_resting` and `page_title_learning` (own family "Title words", strong words fire alone, weak words need the page playing or sound, no match is silent, never against), `sound_on` (family "Sound": 30+ s of sound and under 10 typed keys leans Resting a little). `page_video_sound` now counts sound from a browser program as playing (the extension's `playing` missed 27 minutes of Chrome sound). A **tie is no guess** (`TIE_MARGIN` 0.02; `guess: null`, `margin` and `order` kept); the check-in already showed ties as no guess. Checked: `tests/test_guess.py`. Still not built: `browser_tag_mine` (needs setup, SH3), `layout_split`, `time_of_day`, `mouse_heavy`, and the file clues (no `events.jsonl` in the real data).
++- [ ] **GU1 (rest)** The file clues. Clues include the file side: `file_edit`, `file_open_burst`, `front_file_hot`, `front_file_loop`, `co_edit_group` (read from the time table `files` block and from Algos heat, loops and co-change). See `docs/PIPELINE_MAP.md` section 4b.
+ - [~] **CK1** Setup labels and the check-in bubble. Logic built 7 Dec: `learning/symbiote_checkin.py` (labels each under Learning, Doing, Resting or Stuck; first row with the guess first and no percentages, first two swapped about 1 in 5; second row of your labels of that kind plus Other, none if you have no labels of that kind; saves `answers.jsonl`; when to ask per R-10; `attach` puts answers beside receipts; a tied guess is shown as no guess), decision R-19. **SH4 (7 Dec): the bubble is in the mascot.** `CheckinFlow` holds the steps (first tap, optional second row, ignored, skipped second row keeps the first tap); `symbiote_mascot.py` draws it in the same look as the report bubble, asks when the scheduler says so (reads the newest `front.jsonl` line every 2 s), walks in first if it is away, and saves `answers.jsonl` and `checkin_state.json`. Switch off with `checkin_enabled: false` in `config.json`; right-click menu "Ask me now"; word `checkin` in `mascot_command.txt`. Checked: `tests/test_checkin.py` (25) and a real Tk window under a virtual display on Linux (first row, second row, label saved, ignored saved). **Not built:** the setup page (SH3: explaining each option, the installed-apps list). Not yet run on your PC.
+-- [ ] **LN1** Counting learner
++- [~] **LN1** Counting learner built 7 Dec: `learning/symbiote_learn.py` (`run` writes `weights.json`, `learn_log.jsonl`, `weights_history/`; `report` prints it in words). Plain counting: a clue's strength = (6 imaginary votes at the rule guess + 3 votes per answer that agreed) / (6 + 3 per answer it was on for); the base chances are your past rate of each answer. Predict first, then learn, so the accuracy is honest; it prints the plain rule guess accuracy beside it, accuracy per week, and says when the net (Me) may switch on (75% over the last 20 answers). Only real answers to the four options count. Checked: `tests/test_learn.py` (10), and a **synthetic** run on your real receipts with made-up answers (the loop runs end to end). **Not run on real answers: there are none yet.** The "3 votes per answer" and the "6 votes" are starting guesses (B-9, needs your word).
+ 
+ ## Phase 3 and later
+ - [ ] MC2 mascot connected, weekly note
+@@ -62,6 +67,10 @@ A user should never open a terminal, apply a patch or read a `.jsonl` file. Each
+ | B-5 | Lock screen counts as away; Symbiote's own page is separate from active time | Claude, from your real data | [ ] |
+ | B-6 | Weekly live-data facts need at least 30 active minutes, else "not enough yet" (FR-55) | Claude | [ ] |
+ | B-7 | First row swaps its first two options about 1 time in 5 and records it; a tied guess is shown as no guess (CK1) | Claude, 7 Dec | [ ] |
++| B-8 | Title words get their own clue family "Title words" (my suggestion in R-16; not in Browser) | Claude, 7 Dec | [ ] |
++| B-9 | Counting learner: the rule guess is worth 6 votes, one real answer 3 votes (so answers count more than the rule guess, as you asked; how much more is OPEN) | Claude, 7 Dec | [ ] |
++| B-10 | When the top two chances are within 2 points there is no guess, only an order | Claude, 7 Dec | [ ] |
++| B-11 | Base chances are learned from your past rate of each answer (2 imaginary answers per option to start), so a clue that leans wrong for you can be outvoted, not only faded | Claude, 7 Dec | [ ] |
+ 
+ ## Open items that block steps (from MASTER section 5)
+ - [!] What counts as "study" (which folders): blocks GU1 `app_label` and Algos study filter
+diff --git a/docs/MASTER.md b/docs/MASTER.md
+index 103255e..53c2855 100644
+--- a/docs/MASTER.md
++++ b/docs/MASTER.md
+@@ -77,14 +77,14 @@ A free, offline helper that lives on your computer. It watches your folders and
+ | 7 | Privacy check timing | Emergent v0.3: privacy check postponed until after DC5 | D-40, R-11 | **Dropped, written later in the agreements** | none |
+ | 8 | "Which habits are off limits to track?" | Emergent Pipeline, decision 5 | R-11 | **Superseded** | none |
+ | 9 | Which document wins | Design Document: "This document is the plan. Where the others differ, this one wins" | D-46 | **The most recent decision wins; this file records it** | none |
+-| 10 | Full-screen | Meaning rules: `fullscreen_media` rule (30+ s full-screen is video, game or presentation). R-10: OPEN | Your words: full-screen means nothing | **Drop the rule** | Not yet removed from `live_signals_test.py` |
++| 10 | Full-screen | Meaning rules: `fullscreen_media` rule (30+ s full-screen is video, game or presentation). R-10: OPEN | Your words: full-screen means nothing | **Drop the rule** | Removed 7 Dec |
+ | 11 | Nudges held in deep focus | Meaning rules: nudges held during deep focus, Focus Assist, full-screen | R-10: the check-in is not a nudge, so it is allowed through | **The check-in is allowed through** | Say so once in the rules file (done in its 5 Dec note) |
+ | 12 | Test counts | Handoff: 42 tests; later notes: 70 | Now: 87 Python tests, plus `classify.test.js` and `background.test.js` for the extension | **The current counts** | Re-count after each change |
+ | 13 | Algorithm Structure | Draft said "8 options" and "program names, never window titles" | R-13, R-15 | **Four options; titles kept for the browser** | Updated 5 Dec |
+ | 14 | Pair layer | Algorithm Structure L3: pairs, at most 5 | R-17 (6 Dec): groups of any size | **Groups** | Rewrite the layer text in Algorithm Structure |
+ | 15 | Me and Algos are about files | Design 5.14: Algos and Me work on files | R-17, D-49 (6 Dec): Me also reads the four outputs and builds habits | **Both jobs** | Note added to 5.14; the code is not changed |
+ | 16 | Equal starting chances | Algorithm Structure section 5: base chance equal at first | R-17: clues have different strengths, no-data groups say nothing | **Strength differs**; whether the start stays equal is OPEN | Decide the starting chance |
+-| 17 | Browser family and title words | Stage C family list: all `page_*` in Browser (half weight) | R-16: title words need their own family or a pair | **Not in Browser**; which fix is OPEN | Your word |
++| 17 | Browser family and title words | Stage C family list: all `page_*` in Browser (half weight) | R-16: title words need their own family or a pair | **Not in Browser**; built as its own family "Title words" (B-8) | Your word to confirm |
+ 
+ ---
+ 
+@@ -119,7 +119,7 @@ A free, offline helper that lives on your computer. It watches your folders and
+ **Known limits**
+ - Chrome older than 155 cannot report split view; the diary says `layout: unknown`, which is not "single"
+ - Firefox is not supported by the extension
+-- numpy: the design says optional, but Algos and Me need it
++- numpy: declared in `requirements.txt` (7 Dec); Algos and Me still have no fallback without it
+ - Every number in the clue table is a guess until your answers change it
+ 
+ ---
+@@ -134,7 +134,8 @@ A free, offline helper that lives on your computer. It watches your folders and
+ | Browser extension 0.2.0 and receiver | Built; run on your PC 5 Dec 2026: PDF, split view and Edge all logged | `symbiote-browser/`, `symbiote_browser.py` |
+ | Front window reading, 58 live signals | Test programs; not connected to the watcher | `tools/window_probe.py`, `tools/live_signals_test.py`, `tools/windows_tests.py` |
+ | Algos (habit facts), Me (learns you) | Prototypes; not connected; not run on real history | `learning/symbiote_algos.py`, `learning/symbiote_me.py` |
+-| Measure, clues, combine, setup, check-in, learner, receipts | **Planned** | Design 5.16 |
++| Measure, clues, combine, receipts (first guess), check-in logic and bubble, counting learner, review | **Built**; first guess run on a real day; check-in and learner not run on real answers yet | `learning/symbiote_measure.py`, `symbiote_clues.py`, `symbiote_combine.py`, `symbiote_guess.py`, `symbiote_checkin.py`, `symbiote_learn.py`, `symbiote_review.py` |
++| Setup page (SH3), installed-apps list | **Planned** | Design 5.16 stage F |
+ | Model wording, weekly note, search, chat | Later (after the data works) | Emergent Pipeline |
+ 
+ ---
+diff --git a/docs/WORKLOG.md b/docs/WORKLOG.md
+index a22319e..8b61382 100644
+--- a/docs/WORKLOG.md
++++ b/docs/WORKLOG.md
+@@ -7,6 +7,32 @@ Newest first. One entry per change set: what changed, why, how it was checked.
+ !!!!!!!!
+ python tools/s0_measure.py --no-pull --model qwen3:4b-instruct-2507-q4_K_M --words 600 this is the script of the model that worked
+ 
++## 2026-12-07: clean-up, sound and title words in the measure, counting learner (LN1), review tool (DC5)
++
++**Why:** you asked to continue the unfinished items and check what is not done against the real files (`device.zip`, 6 Dec).
++
++**Found in the real data (6 Dec, one day)**
++- The watcher was off 192 minutes (12:18 to 15:02 and 15:55 to 16:22, your clock). Those minutes have no data.
++- `device.jsonl` exists and has real sound (Chrome, 28 minutes), but **its writer is not in the repo**. The sound reader worked 15:02 to 15:46 and was unavailable 15:47 to 16:46 (your clock).
++- The extension said "playing" for 1 of the 28 minutes in which Chrome made sound. Fixed in the `page_video_sound` clue (browser sound counts as playing).
++- Half of all rows (26 of 52) are you being away; all got a guess "resting". Not changed: this needs your word (keep as Resting, or no guess and out of the totals).
++- 128 program switches per active hour. Probably Explorer, Task Manager and the folder dialog; the `switch_many` clue may fire on tool windows. Not changed.
++- Minutes where no clue fired came out as four equal 25% chances but were labelled "learning" (first in the list). Fixed: a tie is no guess (B-10).
++- The `_run_picker` crash in `symbiote_data.log` (16:42) is already fixed in the repo (the function exists now).
++- Input and device lines carry the **start** of their minute, so the measure's minute slots are right (checked in `symbiote_input.py` and the tests; I first suspected an off-by-one and it was not).
++
++**Changed**
++- 0.3 `fullscreen_media` removed; 0.5 `requirements.txt` and installers.
++- `learning/symbiote_measure.py`: reads `device.jsonl` (DC2f) and keeps title-word matches per minute (DC2g).
++- `learning/symbiote_clues.py` (gu1-1): `page_title_resting`, `page_title_learning`, `sound_on`; video clue uses browser sound.
++- `learning/symbiote_guess.py` (gu1-1): tie is no guess, `margin` saved; `--weights` also loads the learned base chances. `symbiote_checkin.py`: `guess_order` respects the tie.
++- `learning/symbiote_learn.py` (new, LN1), `learning/symbiote_review.py` (new, DC5), `symbiote_timetable.day_matrix` and `Me.unusual_days(live=...)` (DC4).
++- Decisions B-8 to B-11 in the tracker.
++
++**Checked:** 175 tests pass (was 151): `test_learn.py` (10), `test_me_live.py` (4), `test_measure_device_title.py` (4), new cases in `test_guess.py`. The full pipeline (measure, guess, review) ran on your real 6 Dec files; the output is in `results/dc5_review_2026-12-06.md`. The learner ran on made-up answers only.
++
++**Not checked:** the learner and the check-in on real answers (none exist), a real week, the file clues (no `events.jsonl` in the data), the sound reader after 13:46.
++
+ ## 2026-12-07: the check-in bubble in the mascot (SH4)
+ 
+ **Why:** you started the shipping list at SH4. The check-in logic (CK1) existed but nothing showed it on screen.
+diff --git a/docs/symbiote_meaning_rules.md b/docs/symbiote_meaning_rules.md
+index 146716e..4c5a842 100644
+--- a/docs/symbiote_meaning_rules.md
++++ b/docs/symbiote_meaning_rules.md
+@@ -56,7 +56,7 @@ Every rule is a hypothesis until the user's own self-report taps (focused / tire
+ - timeout_lock (medium): lock after long idle -> walked away -> treat as break; recap on return only if gone 10+ min.
+ - wake_cost (low): median 30+ s from wake to first input -> slow restart -> offer "where were you?".
+ - passive_watch (medium): 30+ s sound from a program with no input -> watching/listening -> not idle; passive study if on study list, else leisure.
+-- fullscreen_media (high): 30+ s fullscreen per Windows -> video/game/presentation -> no nudges; not idle.
++- ~~fullscreen_media~~: dropped 7 Dec 2026 (your words: full-screen means nothing; R-10; removed from `tools/live_signals_test.py`).
+ - focus_assist (high): 30+ s Focus Assist on -> deliberate quiet time -> queue every nudge until off.
+ - late_night (medium): active work after 23:00 or before 05:00 -> late-night work -> mention sleep once; suggest a shorter next session.
+ - low_battery (high): 20% or less and not charging -> session may end -> save log; suggest plugging in.
+diff --git a/install.bat b/install.bat
+index de63b7e..2077678 100644
+--- a/install.bat
++++ b/install.bat
+@@ -2,6 +2,7 @@
+ rem Symbiote installer: creates a Desktop shortcut and a Start Menu entry. Double-click to run.
+ where python >nul 2>nul || (echo Python 3 is needed. Install it from python.org, tick "Add to PATH", then run this again. & pause & exit /b 1)
+ set "HERE=%~dp0"
++python -m pip install --user -r "%HERE%requirements.txt" || (echo Could not install numpy. Run: python -m pip install numpy & pause)
+ powershell -NoProfile -Command "$s=(New-Object -ComObject WScript.Shell);foreach($d in @([Environment]::GetFolderPath('Desktop'),[Environment]::GetFolderPath('Programs'))){$l=$s.CreateShortcut($d+'\Symbiote.lnk');$l.TargetPath='pythonw.exe';$l.Arguments='\"%HERE%symbiote_watch.py\"';$l.WorkingDirectory='%HERE%';$l.Description='Symbiote';$l.IconLocation='%HERE%assets\symbiote.ico';$l.Save()}"
+ echo.
+ echo Done. Use the "Symbiote" shortcut on your Desktop. It opens in your browser.
+diff --git a/install.sh b/install.sh
+index 01d1e32..e39e6d4 100644
+--- a/install.sh
++++ b/install.sh
+@@ -2,6 +2,7 @@
+ # Symbiote installer for Mac/Linux: puts a "symbiote" command on your PATH.
+ HERE="$(cd "$(dirname "$0")" && pwd)"
+ command -v python3 >/dev/null || { echo "Python 3 is needed."; exit 1; }
++python3 -m pip install --user -r "$HERE/requirements.txt" || echo "Could not install numpy; run: python3 -m pip install numpy"
+ chmod +x "$HERE/symbiote"
+ mkdir -p "$HOME/.local/bin" && ln -sf "$HERE/symbiote" "$HOME/.local/bin/symbiote"
+ echo "Done. Run: symbiote   (add ~/.local/bin to PATH if needed)"
+diff --git a/learning/symbiote_checkin.py b/learning/symbiote_checkin.py
+index 0ce46a5..c1168f5 100644
+--- a/learning/symbiote_checkin.py
++++ b/learning/symbiote_checkin.py
+@@ -304,6 +304,8 @@ def guess_order(receipt):
+     ch = (receipt or {}).get('chances')
+     if not ch or max(ch.values()) - min(ch.values()) < 1e-6:
+         return None
++    if receipt.get('margin') is not None and receipt.get('guess') is None:     # the top two are too close to call (B-10)
++        return None
+     return receipt.get('order')
+ 
+ 
+diff --git a/learning/symbiote_clues.py b/learning/symbiote_clues.py
+index f76bf6c..5dcf1ce 100644
+--- a/learning/symbiote_clues.py
++++ b/learning/symbiote_clues.py
+@@ -13,7 +13,7 @@ Every number below is a STARTING GUESS (Design 5.16, stage C). Your answers chan
+ """
+ import json
+ 
+-CLUES_VERSION = 'gu1-0'
++CLUES_VERSION = 'gu1-1'
+ OPTIONS = ('learning', 'doing', 'resting', 'stuck')
+ BROWSERS = {'chrome.exe', 'msedge.exe', 'brave.exe', 'opera.exe', 'vivaldi.exe', 'firefox.exe', 'chromium.exe'}
+ 
+@@ -75,7 +75,10 @@ def _video(slot, ctx):
+     if n == 0:
+         return None, 0, full, None
+     secs = (slot.get('page_kind_secs') or {}).get('video', 0.0)
+-    play = slot.get('playing_secs', 0.0)
++    # the extension's "playing" misses a lot (real data 6 Dec: 27 minutes of Chrome sound the extension called not playing),
++    # so sound from a browser program counts as playing too
++    snd = ((slot.get('device') or {}).get('sound_programs')) or {}
++    play = max(slot.get('playing_secs', 0.0), sum(v for k, v in snd.items() if k in BROWSERS))
+     if secs < 20.0 or play < 20.0:
+         return secs, n, full, None
+     return secs, n, full, L(learning=0.3, resting=0.3)     # a lecture and music look the same; answers decide
+@@ -187,6 +190,39 @@ def app_label(slot, ctx):
+     return exe, n, full, None
+ 
+ 
++def _second_clue(slot):
++    """A weak title word only counts when something else agrees: the page is playing, or the sound reader hears sound (R-18)."""
++    d = slot.get('device') or {}
++    return (slot.get('playing_secs') or 0.0) >= 20.0 or (d.get('sound_secs') or 0.0) >= 20.0
++
++
++def _title(side, lean_strong, lean_weak, need=20.0):
++    def f(slot, ctx):
++        n, full = _browser_n(slot)
++        tw = slot.get('title_words')
++        if n == 0 or tw is None:
++            return None, 0, full, None
++        lean = tw.get('lean_secs') or {}
++        strong, weak = lean.get(side, 0.0), lean.get(side + '_needs_second_clue', 0.0)
++        if strong >= need:
++            return strong, n, full, dict(lean_strong)
++        if weak >= need and _second_clue(slot):
++            return weak, n, full, dict(lean_weak)
++        return max(strong, weak), n, full, None          # no match, or a weak word alone: says nothing, never against
++    return f
++
++
++def sound_on(slot, ctx):
++    """Sound from any program with nobody typing: watching or listening (rule passive_watch). Alone it is a weak clue."""
++    d = slot.get('device')
++    if not d or d.get('sound_secs') is None:
++        return None, 0, 45.0, None                          # no device line, or the sound reader was unavailable
++    n = d.get('seconds') or 0.0
++    secs = d['sound_secs']
++    k = _typing(slot)
++    return secs, n, 45.0, (L(resting=0.4, learning=0.2) if secs >= 30.0 and (k is None or k < 10) else None)
++
++
+ # name -> (family, base strength, function). Strength is higher for obvious facts, lower for weak clues (R-17.3).
+ CLUES = {
+     'app_label':         ('Program',    1.0, app_label),
+@@ -195,6 +231,9 @@ CLUES = {
+     'page_ai_chat':      ('Browser',    0.5, _page('ai_chat', L(learning=0.4, doing=0.4, resting=-0.6))),
+     'page_social':       ('Browser',    0.6, _page('social', L(resting=0.8, learning=-0.5))),
+     'page_mail':         ('Browser',    0.6, _page('mail', L(doing=0.6, learning=-0.4))),
++    'page_title_resting':  ('Title words', 0.4, _title('resting', L(resting=0.7, learning=-0.3), L(resting=0.4))),
++    'page_title_learning': ('Title words', 0.4, _title('learning', L(learning=0.7, resting=-0.3), L(learning=0.4))),
++    'sound_on':          ('Sound',      0.3, sound_on),
+     'typing_share':      ('Typing',     0.8, typing_share),
+     'backspace_heavy':   ('Typing',     0.4, backspace_heavy),
+     'scroll_slow':       ('Scrolling',  0.4, scroll_slow),
+@@ -209,14 +248,11 @@ CLUES = {
+ 
+ # Designed but not built yet (and why), so nothing is silently missing:
+ NOT_BUILT = {
+-    'page_title_learning': 'needs the page title; title words come after scoring is built (R-16, R-18)',
+-    'page_title_music': 'same',
+-    'browser_tag_mine': 'needs setup tags (stage F, CK1)',
+-    'layout_split': 'adds both pages\' clues; wait for the first real split-screen data',
+-    'sound_on': 'no sound reader yet (DC2f)',
++    'browser_tag_mine': 'needs setup tags (stage F, SH3)',
++    'layout_split': 'adds both pages\' clues; only one split stretch in the real data so far, wait for a week',
+     'time_of_day': 'a learned habit only; comes with the learner (LN1)',
+     'mouse_heavy': 'live signals not checked for drag or pen use (R-14)',
+-    'front_file_hot / front_file_loop / co_edit_group': 'need Algos heat, loops and groups connected (after GU1)',
++    'front_file_hot / front_file_loop / co_edit_group': 'need file events: no events.jsonl was in the real data of 6 Dec, so nothing to test against',
+ }
+ 
+ 
+diff --git a/learning/symbiote_guess.py b/learning/symbiote_guess.py
+index a3f16f8..a4f8d7e 100644
+--- a/learning/symbiote_guess.py
++++ b/learning/symbiote_guess.py
+@@ -16,7 +16,8 @@ sys.path.insert(0, HERE)
+ import symbiote_clues as sc
+ import symbiote_combine as sb
+ 
+-RECEIPT_VERSION = 'gu1-0'
++RECEIPT_VERSION = 'gu1-1'
++TIE_MARGIN = 0.02     # starting guess (B-10): when the top two chances are closer than this there is no guess, only an order
+ 
+ 
+ def read_rows(path):
+@@ -45,9 +46,10 @@ def guess_row(row, ctx=None, weights=None, weights_version='start', base=None):
+     if chances_by_slot:
+         row_ch = {o: round(sum(c[o] for c in chances_by_slot) / len(chances_by_slot), 4) for o in sc.OPTIONS}
+         order = sorted(row_ch, key=row_ch.get, reverse=True)
+-        top = order[0]
++        margin = round(row_ch[order[0]] - row_ch[order[1]], 4)
++        top = order[0] if margin >= TIE_MARGIN else None     # a tie is not a guess (first in the list is not a reason)
+     else:
+-        row_ch, order, top = None, [], None
++        row_ch, order, top, margin = None, [], None, None
+     prog = {}
+     for s in row['slots'].values():
+         for k, v in (s.get('front_secs') or {}).items():
+@@ -57,7 +59,7 @@ def guess_row(row, ctx=None, weights=None, weights_version='start', base=None):
+             'program': max(prog, key=prog.get) if prog else None,
+             'file': next((s['files']['front_file'] for s in row['slots'].values()
+                           if s.get('files') and s['files'].get('front_file')), None),
+-            'slots_with_data': len(chances_by_slot), 'chances': row_ch, 'order': order, 'guess': top,
++            'slots_with_data': len(chances_by_slot), 'chances': row_ch, 'order': order, 'margin': margin, 'guess': top,
+             'slots': slots, 'shown': None, 'answer': None}
+ 
+ 
+@@ -68,6 +70,9 @@ def run(data_dir, out=None, weights_path=None, lists_path=None, base=None):
+     if lists_path:
+         with open(lists_path, encoding='utf-8') as f:
+             ctx['app_lists'] = json.load(f)
++    if base is None and weights_path:                     # the learner also saves your past rate of each answer
++        with open(weights_path, encoding='utf-8') as f:
++            base = (json.load(f) or {}).get('base')
+     receipts = [guess_row(r, ctx, weights, wv, base) for r in rows]
+     out = out or os.path.join(data_dir, 'receipts.jsonl')
+     tmp = out + '.tmp'
+diff --git a/learning/symbiote_learn.py b/learning/symbiote_learn.py
+new file mode 100644
+index 0000000..c3fc039
+--- /dev/null
++++ b/learning/symbiote_learn.py
+@@ -0,0 +1,260 @@
++"""Stage H, LEARN (LN1): the counting learner (Algorithm Structure 6, stage 1; R-17, D-48).
++
++Your answers teach the clue strengths. It is plain counting, so every number can be explained:
++
++  strength(clue) = (PRIOR_N * start_strength + ANSWER_WEIGHT * hits) / (PRIOR_N + ANSWER_WEIGHT * (hits + misses))
++
++  start_strength  the rule guess for that clue (symbiote_clues.CLUES). It counts as PRIOR_N imaginary votes.
++  hit             the clue was ON in the 5 minutes you answered and it leaned toward your answer.
++  miss            the clue was ON and it leaned away from your answer, or leaned to something else only.
++  ANSWER_WEIGHT   how many votes ONE real answer is worth. Larger than 1 means "your answers count more than the
++                  rule guesses". HOW MUCH MORE IS OPEN (needs your word); 3 is a starting guess, B-9.
++
++Counting also learns the BASE CHANCES, your past rate of each answer (the combiner's starting point, Algorithm
++Structure 5): base(option) = (BASE_PRIOR + your answers of that option) / (4 * BASE_PRIOR + all your answers). Without
++it a clue that leans the wrong way for you could only fade to nothing, never let the right option win.
++
++Only real answers to the four options are used (Learning, Doing, Resting, Stuck) and only when the prompt was shown
++properly. "Something else", Skip and ignored teach nothing about the four. Nothing here touches the readings (L0, L1).
++
++It rebuilds from the whole diary each run (R-4): start at the rule guesses, replay your answers in time order,
++PREDICT FIRST then learn, so the accuracy it prints is honest (it never saw the answer when it guessed).
++
++    python learning/symbiote_learn.py run [data_dir] [--prior 6] [--answer-weight 3] [--keep-days 7]
++        reads receipts.jsonl (from symbiote_guess.py run) and answers.jsonl (from the check-in)
++        writes weights.json (use it with: symbiote_guess.py run --weights weights.json),
++               learn_log.jsonl (one line per run), weights_history/weights_<date>.json (kept for a week)
++    python learning/symbiote_learn.py report [data_dir]     # accuracy per week and per clue, in plain words
++"""
++import os, sys, json, time, argparse, datetime
++
++HERE = os.path.dirname(os.path.abspath(__file__))
++sys.path.insert(0, HERE)
++import symbiote_clues as sc
++import symbiote_combine as sb
++import symbiote_guess as sg
++import symbiote_checkin as ck
++
++LEARN_VERSION = 'ln1-0'
++PRIOR_N = 6.0            # starting guess: how many votes the rule guess itself is worth
++ANSWER_WEIGHT = 3.0      # starting guess (OPEN, B-9): how many votes one real answer is worth
++NET_READY_ACC = 0.75     # your idea: the small net (Me) switches on at about 75% right ...
++NET_READY_N = 20         # ... over at least this many recent answers (starting guess)
++BASE_PRIOR = 2.0         # starting guess: imaginary answers per option before yours, so the base chances start equal
++RECENT = 20
++MIN_STRENGTH, MAX_STRENGTH = 0.0, 1.0
++
++
++# ───────────────────────── rescoring a stored receipt with other weights ─────────────────────────
++def rescore_slot(clues, weights):
++    """Same clue records, new strengths: strength = weight * min(1, n / full_n); no data stays 0. Nothing is re-read,
++    so a past row can be re-scored when the weights change (D-50)."""
++    out = []
++    for c in clues:
++        c = dict(c)
++        w = weights.get(c['name'], c['base_strength'])
++        thin = min(1.0, c['n'] / c['full_n']) if c['full_n'] else 0.0
++        c['base_strength'] = w
++        c['strength'] = round(w * thin, 3) if c['measure'] is not None else 0.0
++        out.append(c)
++    return out
++
++
++def row_spread(receipt, weights, base=None):
++    """The row's spread of chances (mean of the minutes that had data) and its order, with the given weights."""
++    chances = []
++    for m in sorted(receipt['slots'], key=int):
++        res = sb.combine(rescore_slot(receipt['slots'][m]['clues'], weights), base)
++        if res['has_data']:
++            chances.append(res['chances'])
++    if not chances:
++        return None, [], None
++    ch = {o: sum(c[o] for c in chances) / len(chances) for o in sc.OPTIONS}
++    order = sorted(ch, key=ch.get, reverse=True)
++    return ch, order, (order[0] if ch[order[0]] - ch[order[1]] >= sg.TIE_MARGIN else None)   # a tie is no guess
++
++
++def row_marks(receipt, pick):
++    """For each clue that was ON in the row: +1 (hit) if its average lean toward your answer was above zero, else -1
++    (miss). Returns {clue: (+1 or -1)}. A clue counts once per row however many minutes it was on."""
++    leans = {}
++    for s in receipt['slots'].values():
++        for c in s['clues']:
++            if c['fired'] and c['strength'] > 0:
++                leans.setdefault(c['name'], []).append(c['lean'][pick])
++    return {k: (1 if sum(v) / len(v) > 0 else -1) for k, v in leans.items()}
++
++
++# ───────────────────────── the counting state ─────────────────────────
++class Counts:
++    def __init__(self, prior_n=PRIOR_N, answer_weight=ANSWER_WEIGHT, start=None):
++        self.prior_n, self.aw = prior_n, answer_weight
++        self.start = dict(start or {k: v[1] for k, v in sc.CLUES.items()})
++        self.hits = {k: 0 for k in self.start}
++        self.misses = {k: 0 for k in self.start}
++        self.picks = {o: 0 for o in sc.OPTIONS}
++
++    def base(self):
++        n = sum(self.picks.values())
++        return {o: round((BASE_PRIOR + self.picks[o]) / (BASE_PRIOR * len(sc.OPTIONS) + n), 4) for o in sc.OPTIONS}
++
++    def weights(self):
++        out = {}
++        for k, s in self.start.items():
++            v = (self.prior_n * s + self.aw * self.hits[k]) / (self.prior_n + self.aw * (self.hits[k] + self.misses[k]))
++            out[k] = round(min(MAX_STRENGTH, max(MIN_STRENGTH, v)), 4)
++        return out
++
++    def learn(self, marks, pick=None):
++        if pick in self.picks:
++            self.picks[pick] += 1
++        for k, m in marks.items():
++            if k in self.hits:
++                if m > 0:
++                    self.hits[k] += 1
++                else:
++                    self.misses[k] += 1
++
++
++# ───────────────────────── reading the diary ─────────────────────────
++def usable_answers(receipts, answers):
++    """[(receipt, pick, shown)] in time order: real answers to one of the four options, shown properly."""
++    ck.attach_answers(receipts, answers)
++    out = []
++    for r in receipts:
++        a = r.get('answer')
++        if a and a.get('pick') in sc.OPTIONS and r.get('slots_with_data'):
++            out.append((r, a['pick'], r.get('shown') or {}))
++    return sorted(out, key=lambda x: x[0]['answer'].get('at') or x[0]['t'])
++
++
++def replay(receipts, answers, prior_n=PRIOR_N, answer_weight=ANSWER_WEIGHT, start=None):
++    """Predict first, then learn, one answer at a time. Returns (Counts, log) where log has one dict per answer."""
++    cnt = Counts(prior_n, answer_weight, start)
++    base_w = dict(cnt.start)
++    log = []
++    for r, pick, shown in usable_answers(receipts, answers):
++        _, order, guess = row_spread(r, cnt.weights(), cnt.base())
++        _, _, plain = row_spread(r, base_w)                  # what the untouched rule guesses would have said
++        log.append({'t': r['t'], 'at': r['answer']['at'], 'pick': pick, 'label': r['answer'].get('label'), 'guess': guess,
++                    'right': guess == pick, 'plain_guess': plain, 'plain_right': plain == pick,
++                    'swapped': bool(shown.get('swapped')),
++                    'first_shown': (shown.get('list') or [None])[0], 'marks': row_marks(r, pick)})
++        cnt.learn(log[-1]['marks'], pick)
++    return cnt, log
++
++
++# ───────────────────────── reporting ─────────────────────────
++def acc(items, key='right'):
++    return round(sum(1 for x in items if x[key]) / len(items), 3) if items else None
++
++
++def week_of(t):
++    d = datetime.date.fromtimestamp(t)
++    y, w, _ = d.isocalendar()
++    return '%d-W%02d' % (y, w)
++
++
++def summary(log, cnt):
++    weeks = {}
++    for x in log:
++        weeks.setdefault(week_of(x['at'] or x['t']), []).append(x)
++    recent = log[-RECENT:]
++    swaps = [x for x in log if x['swapped'] and x['first_shown']]
++    out = {'answers_used': len(log),
++           'accuracy_learning': acc(log), 'accuracy_plain_rule_guess': acc(log, 'plain_right'),
++           'per_week': {w: {'answers': len(v), 'learning': acc(v), 'plain': acc(v, 'plain_right')} for w, v in sorted(weeks.items())},
++           'recent_accuracy': acc(recent), 'recent_n': len(recent),
++           'net_ready': bool(len(recent) >= NET_READY_N and (acc(recent) or 0) >= NET_READY_ACC),
++           # a swapped list shows the second option first: did you tap whatever was on top? (does position steer you?)
++           'swapped_answers': len(swaps), 'tapped_top_when_swapped': sum(1 for x in swaps if x['pick'] == x['first_shown']),
++           'picks': {o: sum(1 for x in log if x['pick'] == o) for o in sc.OPTIONS}}
++    w, start = cnt.weights(), cnt.start
++    out['base_now'] = cnt.base()
++    out['clues'] = {k: {'start': round(start[k], 3), 'now': w[k], 'hits': cnt.hits[k], 'misses': cnt.misses[k]}
++                    for k in sorted(start, key=lambda k: -(cnt.hits[k] + cnt.misses[k])) if cnt.hits[k] + cnt.misses[k]}
++    return out
++
++
++def words(s):
++    if not s['answers_used']:
++        return 'No answers yet, so nothing has been learned. The clue strengths are still the rule guesses.'
++    L = ['%d answers used. Learning got %s right (predicting first); the plain rule guesses would have got %s.' % (
++        s['answers_used'], pct(s['accuracy_learning']), pct(s['accuracy_plain_rule_guess']))]
++    for w, v in s['per_week'].items():
++        L.append('  %s: %d answers, learning %s, plain %s' % (w, v['answers'], pct(v['learning']), pct(v['plain'])))
++    L.append('Last %d answers: %s right. The small net (Me) %s.' % (
++        s['recent_n'], pct(s['recent_accuracy']),
++        'may switch on now (75%% or more over %d answers)' % NET_READY_N if s['net_ready'] else 'stays off (needs 75%% or more over %d answers)' % NET_READY_N))
++    if s['swapped_answers']:
++        L.append('When the first two options were swapped (%d times) you tapped the one on top %d times.' % (
++            s['swapped_answers'], s['tapped_top_when_swapped']))
++    L.append('Your past rate (base chances): ' + ', '.join('%s %s' % (o, pct(v)) for o, v in s['base_now'].items()))
++    for k, v in list(s['clues'].items())[:8]:
++        L.append('  clue %s: %s -> %s (%d agreed, %d disagreed)' % (k, v['start'], v['now'], v['hits'], v['misses']))
++    return '\n'.join(L)
++
++
++def pct(x):
++    return 'n/a' if x is None else '%d%%' % round(100 * x)
++
++
++# ───────────────────────── saving ─────────────────────────
++def save_weights(data_dir, cnt, summ, keep_days=7, now=None):
++    now = now or time.time()
++    w = cnt.weights()
++    version = 'ln1-%s-%d' % (datetime.date.fromtimestamp(now).isoformat(), summ['answers_used'])
++    doc = {'version': version, 'learn_version': LEARN_VERSION, 'made_at': now, 'prior_n': cnt.prior_n,
++           'answer_weight': cnt.aw, 'base': cnt.base(), 'weights': w, 'hits': cnt.hits, 'misses': cnt.misses}
++    path = os.path.join(data_dir, 'weights.json')
++    hist = os.path.join(data_dir, 'weights_history')
++    os.makedirs(hist, exist_ok=True)
++    if os.path.exists(path):                              # keep the previous weights for a week
++        stamp = datetime.date.fromtimestamp(now).isoformat()
++        prev = os.path.join(hist, 'weights_%s.json' % stamp)
++        if not os.path.exists(prev):
++            with open(path, encoding='utf-8') as f, open(prev, 'w', encoding='utf-8') as g:
++                g.write(f.read())
++    for fn in os.listdir(hist):
++        fp = os.path.join(hist, fn)
++        if os.path.getmtime(fp) < now - keep_days * 86400 and now > 1e9 and abs(now - time.time()) < 86400:
++            os.remove(fp)
++    tmp = path + '.tmp'
++    with open(tmp, 'w', encoding='utf-8') as f:
++        json.dump(doc, f, indent=1)
++    os.replace(tmp, path)
++    with open(os.path.join(data_dir, 'learn_log.jsonl'), 'a', encoding='utf-8') as f:
++        f.write(json.dumps({'t': now, 'type': 'learn', 'version': version, 'answers_used': summ['answers_used'],
++                            'accuracy_learning': summ['accuracy_learning'],
++                            'accuracy_plain_rule_guess': summ['accuracy_plain_rule_guess'],
++                            'net_ready': summ['net_ready']}) + '\n')
++    return doc
++
++
++def run(data_dir, prior_n=PRIOR_N, answer_weight=ANSWER_WEIGHT, keep_days=7, save=True):
++    receipts = ck.read_jsonl(os.path.join(data_dir, 'receipts.jsonl'))
++    answers = ck.read_jsonl(os.path.join(data_dir, 'answers.jsonl'))
++    cnt, log = replay(receipts, answers, prior_n, answer_weight)
++    summ = summary(log, cnt)
++    if save and log:
++        save_weights(data_dir, cnt, summ, keep_days)
++    return cnt, log, summ
++
++
++def main(argv=None):
++    ap = argparse.ArgumentParser()
++    ap.add_argument('cmd', choices=('run', 'report'))
++    ap.add_argument('data_dir', nargs='?', default=os.path.dirname(HERE))
++    ap.add_argument('--prior', type=float, default=PRIOR_N)
++    ap.add_argument('--answer-weight', type=float, default=ANSWER_WEIGHT)
++    ap.add_argument('--keep-days', type=int, default=7)
++    a = ap.parse_args(argv)
++    cnt, log, summ = run(a.data_dir, a.prior, a.answer_weight, a.keep_days, save=(a.cmd == 'run'))
++    print(words(summ))
++    if a.cmd == 'run' and log:
++        print('weights written to %s' % os.path.join(a.data_dir, 'weights.json'))
++    return 0
++
++
++if __name__ == '__main__':
++    sys.exit(main())
+diff --git a/learning/symbiote_me.py b/learning/symbiote_me.py
+index aff8415..8339ca2 100644
+--- a/learning/symbiote_me.py
++++ b/learning/symbiote_me.py
+@@ -190,10 +190,13 @@ class Me:
+             rows.append(np.r_[h / max(1, h.sum()), math.log1p(len(ev)), math.log1p(len({i for _, i in ev})), math.log1p(len(ss))])
+         return days, np.array(rows)
+ 
+-    def unusual_days(self, mads=4.0, epochs=300, top=5):
++    def unusual_days(self, mads=4.0, epochs=300, top=5, live=None):
+         """Days the net cannot rebuild well compared with your own other days. Needs ~14 days.
+         Returns [(date, score, what_differed)] where what_differed names the 2 most off dimensions."""
+-        days, M = self.day_matrix()
++        if live is not None:                    # DC4: days from the live time table (symbiote_timetable.day_matrix), not file events
++            days, M, dims = live
++        else:
++            (days, M), dims = self.day_matrix(), DAY_DIMS
+         if len(days) < self.MIN_DAYS:
+             return {'enough_data': False, 'days_seen': len(days), 'need': self.MIN_DAYS}
+         X = Scaler().fit(M)(M)
+@@ -213,7 +216,7 @@ class Me:
+         out = []
+         for i in np.where((err - med) / mad >= mads)[0]:
+             dev = np.abs(recon[i] - X[i])
+-            what = [DAY_DIMS[j] for j in np.argsort(-dev)[:2]]
++            what = [dims[j] for j in np.argsort(-dev)[:2]]
+             out.append((days[i].isoformat(), round(float((err[i] - med) / mad), 1), what))
+         out.sort(key=lambda r: -r[1])
+         return {'enough_data': True, 'days_seen': len(days), 'unusual': out[:top]}
+diff --git a/learning/symbiote_measure.py b/learning/symbiote_measure.py
+index 2d2c7a4..78e9348 100644
+--- a/learning/symbiote_measure.py
++++ b/learning/symbiote_measure.py
+@@ -23,6 +23,10 @@ INPUT_NUMS = ('typing_keys', 'backspaces', 'auto_repeat', 'mouse_px', 'moves', '
+ FILE_ACTS = ('create', 'modify', 'delete', 'rename', 'open')   # file events from the watcher (events.jsonl)
+ BASELINE_SRC = ('scan', 'index')                               # the first scan and indexing are not you doing something
+ USER_SRC = (None, 'edit')                                      # sync, push and download bursts are counted apart
++HERE = os.path.dirname(os.path.abspath(__file__))
++sys.path.insert(0, HERE)
++import title_words as tw
++TITLE_COUNTS = ('resting_strong', 'resting_weak', 'learning_strong', 'learning_weak', 'address')   # match groups kept per slot (R-18)
+ KINDS = ('pdf', 'video', 'ai_chat', 'docs', 'mail', 'social', 'code', 'search', 'other')
+ 
+ 
+@@ -123,11 +127,18 @@ def file_in_front(title, names):
+     return best[1] if best else None
+ 
+ 
++def tmatch(r, words=None):
++    """Title-word facts for one browser line (learning/title_words.py). Pages Symbiote does not read a title for give None."""
++    if not (r.get('title') or r.get('url')):
++        return None
++    return tw.match(clean_title(r.get('title')), r.get('url') or '', words)
++
++
+ def slot_of(t):
+     return int(t // 60) * 60
+ 
+ 
+-def build(front, tabs, lg=None, inp=(), files=None):
++def build(front, tabs, lg=None, inp=(), files=None, dev=(), words=None):
+     """Returns {minute_start: slot dict}."""
+     slots = defaultdict(lambda: {'front_secs': Counter(), 'away_secs': 0.0, 'front_n': 0, 'switches': 0,
+                                   'b_kind': Counter(), 'b_play': 0.0, 'b_split': 0.0, 'b_unknown': 0.0,
+@@ -135,7 +146,11 @@ def build(front, tabs, lg=None, inp=(), files=None):
+                                   'b_other_pane': Counter(), 'page_changes': 0, 'b_n': 0,
+                                   'in_n': 0, 'in_secs': 0.0, 'in_keys': Counter(), 'in_shortcuts': Counter(),
+                                   'in_clicks': Counter(), 'in_num': Counter(),
+-                                  'f_acts': Counter(), 'f_other': 0, 'f_keys': Counter(), 'f_front': Counter()})
++                                  'f_acts': Counter(), 'f_other': 0, 'f_keys': Counter(), 'f_front': Counter(),
++                                  'd_n': 0, 'd_secs': 0.0, 'd_sound_n': 0, 'd_sound': 0.0, 'd_sound_prog': Counter(),
++                                  'd_locked': 0.0, 'd_plugged': None, 'd_battery': None,
++                                  't_secs': Counter(), 't_match': Counter(), 't_video_nomatch': 0.0,
++                                  't_silenced': Counter(), 't_lean': Counter()})
+     fi = intervals(front)
+     # front seconds, and a per-second map of "which exe is in front" so browser seconds can be checked
+     exe_at = {}
+@@ -189,6 +204,19 @@ def build(front, tabs, lg=None, inp=(), files=None):
+                     continue
+                 sl = slots[slot_of(s)]
+                 sl['b_kind'][r.get('kind', 'other')] += w
++                tm = tmatch(r, words)
++                if tm:
++                    for g in TITLE_COUNTS:
++                        if tm[g]:
++                            sl['t_secs'][g] += w
++                            for ph in tm[g]:
++                                sl['t_match'][ph] += w
++                    if tm['silenced']:
++                        sl['t_silenced'][tm['silenced']] += w
++                    if tm['lean'] != 'none':
++                        sl['t_lean'][tm['lean']] += w
++                    if r.get('kind') == 'video' and tm['lean'] == 'none' and not tm['silenced']:
++                        sl['t_video_nomatch'] += w       # a video that matched nothing: the misses to read (R-18)
+                 if r.get('playing'):
+                     sl['b_play'] += w
+                 lay = r.get('layout')
+@@ -211,6 +239,20 @@ def build(front, tabs, lg=None, inp=(), files=None):
+             sl['f_keys'][key] += 1
+         else:
+             sl['f_other'] += 1
++    for r in dev:                       # device.jsonl: one line per clock minute, t = start of the minute
++        sl = slots[slot_of(r['t'])]
++        sl['d_n'] += 1
++        sl['d_secs'] += float(r.get('seconds') or 0)
++        if r.get('sound_known') and r.get('sound_secs') is not None:
++            sl['d_sound_n'] += 1
++            sl['d_sound'] += float(r['sound_secs'])
++            for k, v in (r.get('sound_programs') or {}).items():
++                sl['d_sound_prog'][k] += float(v or 0)
++        sl['d_locked'] += float(r.get('locked_secs') or 0)
++        if r.get('plugged_in') is not None:
++            sl['d_plugged'] = bool(r['plugged_in'])
++        if r.get('battery_percent') is not None:
++            sl['d_battery'] = r['battery_percent']
+     for r in inp:                       # input.jsonl: one line per clock minute (symbiote_input.py)
+         sl = slots[slot_of(r['t'])]
+         sl['in_n'] += 1
+@@ -241,7 +283,23 @@ def files_out(sl):
+             'front_file': top(sl['f_front'])}                # the file whose name was in the window title
+ 
+ 
+-def slot_out(sl, files_read=False):
++def device_out(sl):
++    # sound None = the sound reader was not available that minute (not the same as silence)
++    return {'n': sl['d_n'], 'seconds': round(sl['d_secs'], 1),
++            'sound_secs': round(sl['d_sound'], 1) if sl['d_sound_n'] else None,
++            'sound_programs': {k: round(v, 1) for k, v in sl['d_sound_prog'].items()},
++            'locked_secs': round(sl['d_locked'], 1), 'plugged_in': sl['d_plugged'], 'battery_percent': sl['d_battery']}
++
++
++def title_out(sl, version):
++    return {'list_version': version, 'secs': {k: round(v, 1) for k, v in sl['t_secs'].items()},
++            'matched': {k: round(v, 1) for k, v in sl['t_match'].items()},
++            'lean_secs': {k: round(v, 1) for k, v in sl['t_lean'].items()},
++            'silenced_secs': {k: round(v, 1) for k, v in sl['t_silenced'].items()},
++            'video_no_match_secs': round(sl['t_video_nomatch'], 1)}
++
++
++def slot_out(sl, files_read=False, dev_read=False, version=None):
+     return {
+         'front_n': sl['front_n'], 'front_top': top(sl['front_secs']),
+         'front_secs': {k: round(v, 1) for k, v in sl['front_secs'].items()},
+@@ -255,13 +313,15 @@ def slot_out(sl, files_read=False):
+         'input_n': sl['in_n'],          # 0 lines = no data (None below), which is different from zero keys
+         'input': input_out(sl) if sl['in_n'] else None,
+         'files': files_out(sl) if files_read else None,   # None = no events file was read, which is not the same as no edits
++        'device': (device_out(sl) if sl['d_n'] else None) if dev_read else None,   # None = no device line that minute
++        'title_words': title_out(sl, version) if sl['b_n'] else None,              # None = no browser line that minute
+     }
+ 
+ 
+-def rows(slots, files_read=False):
++def rows(slots, files_read=False, dev_read=False, version=None):
+     by5 = defaultdict(dict)
+     for m, sl in slots.items():
+-        by5[int(m // 300) * 300][str(int((m % 300) // 60))] = slot_out(sl, files_read)
++        by5[int(m // 300) * 300][str(int((m % 300) // 60))] = slot_out(sl, files_read, dev_read, version)
+     return [{'t': t, 'slots': by5[t]} for t in sorted(by5)]
+ 
+ 
+@@ -293,10 +353,13 @@ def main(argv=None):
+         front = [r for r in read_lines(os.path.join(a.data_dir, 'front.jsonl'), lg) if r['t'] >= a.since]
+         tabs = [r for r in read_lines(os.path.join(a.data_dir, 'browser_tabs.jsonl'), lg) if r['t'] >= a.since]
+         inp = [r for r in read_lines(os.path.join(a.data_dir, 'input.jsonl'), lg) if r['t'] >= a.since]
++        dpath = os.path.join(a.data_dir, 'device.jsonl')
++        dev = [r for r in read_lines(dpath, lg) if r['t'] >= a.since] if os.path.exists(dpath) else []
++        words = tw.load_words()
+         ev_paths = a.events if a.events is not None else find_events()
+         names, acts = read_events(ev_paths, lg)
+         acts = [x for x in acts if x[0] >= a.since]
+-        table = rows(build(front, tabs, lg, inp, (names, acts)), files_read=bool(ev_paths))
++        table = rows(build(front, tabs, lg, inp, (names, acts), dev, words), files_read=bool(ev_paths), dev_read=bool(dev), version=words['version'])
+         out = a.out or os.path.join(a.data_dir, 'time_table.jsonl')
+         gaps = find_gaps(front)
+         gpath = os.path.join(os.path.dirname(os.path.abspath(out)), 'watcher_gaps.jsonl')
+@@ -310,7 +373,7 @@ def main(argv=None):
+             for r in table:
+                 f.write(json.dumps(r, ensure_ascii=False) + '\n')
+         os.replace(tmp, out)
+-        msg = '%d front lines, %d browser lines, %d input lines, %d file events from %d files -> %d rows in %s' % (len(front), len(tabs), len(inp), len(acts), len(ev_paths), len(table), out)
++        msg = '%d front lines, %d browser lines, %d input lines, %d device lines, %d file events from %d files -> %d rows in %s' % (len(front), len(tabs), len(inp), len(dev), len(acts), len(ev_paths), len(table), out)
+         lg.info(msg)
+         print(msg)
+         return 0
+diff --git a/learning/symbiote_review.py b/learning/symbiote_review.py
+new file mode 100644
+index 0000000..c53b346
+--- /dev/null
++++ b/learning/symbiote_review.py
+@@ -0,0 +1,231 @@
++"""DC5: read the results of a real stretch of data and list what looks wrong, data first (Emergent Pipeline DC5).
++
++    python learning/symbiote_review.py [data_dir] [--out review.md]
++
++Reads what the other steps already wrote in data_dir: front.jsonl, browser_tabs.jsonl, input.jsonl, device.jsonl,
++time_table.jsonl, receipts.jsonl, answers.jsonl, watcher_gaps.jsonl. It changes nothing. It prints plain words and
++writes the same text to a file. Each finding says what was seen, so you can check it yourself.
++
++The checks go bottom up like the error ladder (Algorithm Structure 7): is the data there, do the sources agree with each
++other, then what the clues and guesses did with it.
++"""
++import os, sys, json, argparse, datetime
++from collections import Counter
++
++HERE = os.path.dirname(os.path.abspath(__file__))
++sys.path.insert(0, HERE)
++import symbiote_measure as sm
++import symbiote_guess as sg
++import symbiote_clues as sc
++import symbiote_timetable as tt
++import title_words as tw
++
++BROWSERS = sm.BROWSERS
++
++
++def jl(path):
++    if not os.path.exists(path):
++        return []
++    out = []
++    with open(path, encoding='utf-8') as f:
++        for ln in f:
++            try:
++                r = json.loads(ln)
++            except ValueError:
++                continue
++            if isinstance(r, dict):
++                out.append(r)
++    return out
++
++
++def stamp(t):
++    return datetime.datetime.fromtimestamp(t).strftime('%d %b %H:%M')
++
++
++def span(rows):
++    ts = [r['t'] for r in rows if isinstance(r.get('t'), (int, float))]
++    return (min(ts), max(ts)) if ts else None
++
++
++def review(d):
++    F, B, I, D = (jl(os.path.join(d, n)) for n in ('front.jsonl', 'browser_tabs.jsonl', 'input.jsonl', 'device.jsonl'))
++    gaps = jl(os.path.join(d, 'watcher_gaps.jsonl'))
++    rows = sg.read_rows(os.path.join(d, 'time_table.jsonl')) if os.path.exists(os.path.join(d, 'time_table.jsonl')) else []
++    rcs = jl(os.path.join(d, 'receipts.jsonl'))
++    ans = jl(os.path.join(d, 'answers.jsonl'))
++    good, bad, note = [], [], []          # findings: fine, looks wrong, to know
++
++    # ── 1. is the data there? ───────────────────────────────────────────────────────────────────────
++    L = ['# Data review', '', '## 1. What data there is']
++    for name, rs in (('front.jsonl (front window)', F), ('browser_tabs.jsonl (extension)', B), ('input.jsonl (keys, mouse)', I),
++                     ('device.jsonl (sound, lock, battery)', D)):
++        s = span(rs)
++        L.append('- %s: %d lines%s' % (name, len(rs), ', %s to %s' % (stamp(s[0]), stamp(s[1])) if s else ' (none)'))
++    ev = sm.find_events()
++    L.append('- file events (events.jsonl under the Symbiote home): %d file(s)' % len(ev))
++    if not ev:
++        bad.append('No `events.jsonl` was found, so every minute has `files: null` and the five file clues (`file_edit`, `file_open_no_edit`, '
++                   'and the three Algos clues) had no data at all. The file side of the guess cannot be judged yet.')
++    if gaps:
++        tot = sum(g.get('seconds', 0) for g in gaps)
++        bad.append('The watcher was not running for %d minutes in %d stretch(es): %s. Those minutes have no data and are not "away".' % (
++            round(tot / 60), len(gaps), '; '.join('%s to %s' % (stamp(g['start']), stamp(g['end'])) for g in gaps[:5])))
++    if F and not B:
++        note.append('Front data without any browser data.')
++    L.append('')
++
++    # ── 2. do the sources agree? ────────────────────────────────────────────────────────────────────
++    L.append('## 2. Do the sources agree with each other?')
++    fi = sm.intervals(sorted(F, key=lambda r: r['t']))
++
++    def front_at(t):
++        for a, b, r in fi:
++            if a <= t < b:
++                return r
++        return None
++    # typing while the front window says you are away
++    typ_away = [r for r in I if (r.get('typing_keys') or 0) >= 5 and (lambda f: f and (f.get('away') or f.get('exe') in sm.LOCKED))(front_at(r['t'] + 30))]
++    typ_all = [r for r in I if (r.get('typing_keys') or 0) >= 5]
++    if typ_all:
++        (bad if len(typ_away) > 0.1 * len(typ_all) else good).append(
++            'Typing minutes where the front window said "away": %d of %d.' % (len(typ_away), len(typ_all)))
++    # browser lines while a non-browser program was in front
++    nb = [r for r in B if (lambda f: f and f.get('exe') not in BROWSERS and not f.get('away'))(front_at(r['t']))]
++    if B and F:
++        fr = [r for r in B if front_at(r['t'])]
++        if fr:
++            (note if len(nb) > 0.5 * len(fr) else good).append(
++                'Browser lines while another program was in front: %d of %d (the measure ignores those seconds, so this is expected).' % (len(nb), len(fr)))
++    # sound vs the extension's "playing"
++    snd = {int(r['t'] // 60): r for r in D if r.get('sound_known') and r.get('sound_secs') is not None}
++    play = Counter()
++    for a, b, r in sm.intervals(sorted(B, key=lambda r: r['t'])):
++        if r.get('playing'):
++            s = int(a)
++            while s < b:
++                play[int(s // 60)] += min(b, s + 1) - max(a, s)
++                s += 1
++    if snd:
++        both = [m for m in snd if play.get(m, 0) >= 20 and snd[m]['sound_secs'] >= 20]
++        only_sound = [m for m in snd if snd[m]['sound_secs'] >= 20 and play.get(m, 0) < 20]
++        only_play = [m for m in snd if play.get(m, 0) >= 20 and snd[m]['sound_secs'] < 20]
++        browser_sound = sum(1 for m in only_sound if any(k in BROWSERS for k in snd[m]['sound_programs']))
++        L.append('- Sound minutes (device) vs "playing" pages (extension): both %d, sound only %d, playing only %d.' % (len(both), len(only_sound), len(only_play)))
++        if only_sound:
++            note.append('%d minutes had sound but the extension said nothing was playing (%d of them from a browser). That is normal for a tab '
++                        'in the background, or when the extension had no line for that minute; the sound reader is the better source for "sound".' % (len(only_sound), browser_sound))
++        unavailable = sum(1 for r in D if not r.get('sound_known'))
++        if unavailable:
++            bad.append('The sound reader was unavailable in %d of %d device minutes. Those minutes say "no data", not silence.' % (unavailable, len(D)))
++    # switching rate
++    act_s = sum(sum(v for k, v in (s.get('front_secs') or {}).items() if k != '(symbiote)') for r in rows for s in r['slots'].values())
++    sw = sum(s.get('switches', 0) for r in rows for s in r['slots'].values())
++    if act_s >= 600:
++        per_h = sw / (act_s / 3600)
++        (bad if per_h > 60 else good).append('Program switches per active hour: %.0f.%s' % (
++            per_h, ' That is a lot (more than one a minute). Short visits to Explorer, Task Manager or the file dialog probably count as switches; '
++                   'the `switch_many` clue (4 or more in a minute) may be firing on tool windows rather than on you being stuck.' if per_h > 60 else ''))
++    # front lines that have no program
++    nameless = sum(1 for r in F if not r.get('exe'))
++    if nameless:
++        bad.append('%d front lines have no program name.' % nameless)
++    L.append('')
++
++    # ── 3. what the clues did ──────────────────────────────────────────────────────────────────────
++    L.append('## 3. Clues')
++    fired, nodata, quiet = Counter(), Counter(), Counter()
++    slots_n = 0
++    for r in rcs:
++        for s in r['slots'].values():
++            slots_n += 1
++            for c in s['clues']:
++                (fired if c['fired'] else (nodata if c['measure'] is None else quiet))[c['name']] += 1
++    if slots_n:
++        L.append('%d minutes scored. Per clue: fired / quiet / no data' % slots_n)
++        for name in sc.CLUES:
++            L.append('- `%s`: %d / %d / %d' % (name, fired[name], quiet[name], nodata[name]))
++        never = [n for n in sc.CLUES if fired[n] == 0]
++        if never:
++            note.append('Clues that never fired in this data: %s. Either nothing in this stretch triggered them, or they had no data (see the counts).' % ', '.join(never))
++        allno = [n for n in sc.CLUES if nodata[n] == slots_n]
++        if allno:
++            bad.append('Clues with no data in every minute: %s. They are not working yet in this stretch.' % ', '.join(allno))
++    L.append('')
++
++    # ── 4. guesses ───────────────────────────────────────────────────────────────────────────────────
++    L.append('## 4. Guesses')
++    if rcs:
++        g = Counter(r['guess'] for r in rcs)
++        L.append('%d five-minute rows: %s' % (len(rcs), ', '.join('%s %d' % (k or 'no guess', v) for k, v in g.most_common())))
++        away_rows = [r for r in rcs if r['slots'] and all(s['combine']['has_data'] and
++                                                         any(c['name'] == 'idle_long' and c['fired'] for c in s['clues']) for s in r['slots'].values())]
++        if away_rows:
++            bad.append('%d of %d rows are away the whole time, and %d of those got a guess (%s). "Away" is not one of the four options; '
++                       'these rows swamp the totals (they are %d%% of all rows) and would count as "Resting" in any weekly summary. '
++                       'Decision for you: keep them as Resting, or give them no guess and leave them out of the totals.' % (
++                           len(away_rows), len(rcs), sum(1 for r in away_rows if r['guess']), Counter(r['guess'] for r in away_rows).most_common(1)[0][0],
++                           round(100 * len(away_rows) / len(rcs))))
++        weak = [r for r in rcs if r['guess'] and (r.get('margin') or 0) < 0.05]
++        if weak:
++            note.append('%d guesses have a margin under 5 points between first and second (close calls).' % len(weak))
++    if ans:
++        n_ok = sum(1 for a in ans if a.get('type') == 'answer')
++        L.append('%d lines in answers.jsonl (%d real answers).' % (len(ans), n_ok))
++    else:
++        bad.append('No answers yet (`answers.jsonl` is empty or missing), so nothing can be learned and guess accuracy cannot be measured. '
++                   'The check-in bubble has not run on this PC.')
++    L.append('')
++
++    # ── 5. title words ────────────────────────────────────────────────────────────────────────────────
++    L.append('## 5. Title words (list %s)' % tw.load_words()['version'])
++    seen, tags, miss = set(), Counter(), []
++    for r in B:
++        key = (r.get('title'), r.get('url'))
++        if key in seen or sm.own_page(r):
++            continue
++        seen.add(key)
++        m = tw.match(sm.clean_title(r.get('title')), r.get('url') or '')
++        tags[m['silenced'] and 'silenced' or m['lean']] += 1
++        if r.get('kind') == 'video' and m['lean'] == 'none' and not m['silenced']:
++            miss.append(sm.clean_title(r.get('title')))
++    L.append('%d different pages: %s' % (len(seen), ', '.join('%s %d' % kv for kv in tags.most_common())))
++    if miss:
++        L.append('Videos that matched nothing: ' + '; '.join(miss[:10]))
++    if tags.get('learning', 0) == 0 and tags.get('learning_needs_second_clue', 0) == 0:
++        note.append('No page title matched a learning word in this stretch, so the learning side of the list is untested on real data.')
++    L.append('')
++
++    # ── 6. habit facts ───────────────────────────────────────────────────────────────────────────────
++    L.append('## 6. Habit facts from the time table')
++    slots = tt.load_time_table(os.path.join(d, 'time_table.jsonl')) if rows else []
++    facts = tt.time_table_facts(slots)
++    for k, v in facts.items():
++        L.append('- %s: %s' % (k, v))
++    days = tt.day_matrix(slots)[0] if slots else []
++    L.append('- days with enough activity for Me: %d (needs 14 for unusual-day checks)' % len(days))
++    if len(days) < 7:
++        note.append('Only %d usable day(s): too few for habits, weekly facts or unusual days. This review is a check that the data is sound, not a read of your week.' % len(days))
++    L.append('')
++
++    out = ['# Data review: what looks wrong, what looks fine', '']
++    out += ['## Looks wrong (fix data first)'] + (['- ' + x for x in bad] or ['- nothing found']) + ['']
++    out += ['## Looks fine'] + (['- ' + x for x in good] or ['- nothing checked']) + ['']
++    out += ['## Good to know'] + (['- ' + x for x in note] or ['- nothing']) + ['']
++    return '\n'.join(out + L[1:])
++
++
++def main(argv=None):
++    ap = argparse.ArgumentParser()
++    ap.add_argument('data_dir', nargs='?', default=os.path.dirname(HERE))
++    ap.add_argument('--out', default=None)
++    a = ap.parse_args(argv)
++    text = review(a.data_dir)
++    print(text)
++    if a.out:
++        with open(a.out, 'w', encoding='utf-8') as f:
++            f.write(text + '\n')
++    return 0
++
++
++if __name__ == '__main__':
++    sys.exit(main())
+diff --git a/learning/symbiote_timetable.py b/learning/symbiote_timetable.py
+index b0a3098..a69e7ff 100644
+--- a/learning/symbiote_timetable.py
++++ b/learning/symbiote_timetable.py
+@@ -5,7 +5,7 @@
+ Reads time_table.jsonl (written by symbiote_measure.py): one numeric row per minute, and plain weekly
+ facts from the live data. Says "not enough yet" under 30 active minutes (FR-55). Needs numpy.
+ """
+-import json, sys, datetime
++import json, sys, datetime, math
+ import numpy as np
+ 
+ DAY = 86400.0
+@@ -84,6 +84,45 @@ def time_table_facts(slots, week_end=None, min_minutes=30):
+     }
+ 
+ 
++# ───────────────────────── DC4: one row per day for Me ─────────────────────────
++LIVE_DAY_DIMS = [f'hour_{h}' for h in range(24)] + ['active_min', 'away_share', 'pdf_share', 'video_share', 'ai_chat_share',
++                                                    'typing_per_hour', 'switches_per_hour', 'sound_share']
++
++
++def day_matrix(slots, min_active_s=300.0):
++    """One row per calendar day from the live data, the same idea as Me's file-event day matrix but from the time
++    table: when you were active (24 hour shares), how long, how much of the day you were away, the share of active
++    time on PDFs, videos and AI chats, typing and switching per active hour, and the share of active time with sound.
++    Days with under `min_active_s` of active time are left out (a day of 40 seconds says nothing about you).
++    Returns (days, matrix, dims). Minutes with no input line or no device line add nothing to those columns."""
++    by = {}
++    for t, sl in slots:
++        by.setdefault(datetime.date.fromtimestamp(t), []).append((t, sl))
++    days, rows = [], []
++    for d in sorted(by):
++        h = np.zeros(24)
++        act = away = pdf = vid = ai = keys = sw = snd = 0.0
++        for t, sl in by[d]:
++            fs = sl.get('front_secs') or {}
++            a = sum(v for k, v in fs.items() if k != '(symbiote)')
++            h[datetime.datetime.fromtimestamp(t).hour] += a
++            act += a
++            away += sl.get('away_secs', 0.0)
++            pk = sl.get('page_kind_secs') or {}
++            pdf += pk.get('pdf', 0.0); vid += pk.get('video', 0.0); ai += pk.get('ai_chat', 0.0)
++            keys += (sl.get('input') or {}).get('typing_keys', 0)
++            sw += sl.get('switches', 0)
++            snd += min(a, (sl.get('device') or {}).get('sound_secs') or 0.0)
++        if act < min_active_s:
++            continue
++        hrs = act / 3600.0
++        days.append(d)
++        rows.append(np.r_[h / max(h.sum(), 1e-9), math.log1p(act / 60), away / max(act + away, 1e-9),
++                          min(1.0, pdf / act), min(1.0, vid / act), min(1.0, ai / act),
++                          math.log1p(keys / hrs), math.log1p(sw / hrs), min(1.0, snd / act)])
++    return days, np.array(rows).reshape(-1, len(LIVE_DAY_DIMS)), LIVE_DAY_DIMS
++
++
+ if __name__ == '__main__':
+     if len(sys.argv) >= 3 and sys.argv[1] == 'facts':
+         print(json.dumps(time_table_facts(load_time_table(sys.argv[2])), indent=2, ensure_ascii=False))
+diff --git a/requirements.txt b/requirements.txt
+new file mode 100644
+index 0000000..5020e62
+--- /dev/null
++++ b/requirements.txt
+@@ -0,0 +1,4 @@
++# Symbiote needs Python 3.10+ and one package. Everything else is the standard library or bundled in vendor/.
++numpy>=1.24
++# Optional, Windows only (sound reader, window reader extras):
++# pycaw
+diff --git a/results/dc5_review_2026-12-06.md b/results/dc5_review_2026-12-06.md
+new file mode 100644
+index 0000000..1cb5be8
+--- /dev/null
++++ b/results/dc5_review_2026-12-06.md
+@@ -0,0 +1,77 @@
++# Data review: what looks wrong, what looks fine
++
++## Looks wrong (fix data first)
++- No `events.jsonl` was found, so every minute has `files: null` and the five file clues (`file_edit`, `file_open_no_edit`, and the three Algos clues) had no data at all. The file side of the guess cannot be judged yet.
++- The watcher was not running for 192 minutes in 2 stretch(es): 06 Dec 12:18 to 06 Dec 15:02; 06 Dec 15:55 to 06 Dec 16:22. Those minutes have no data and are not "away".
++- The sound reader was unavailable in 34 of 77 device minutes. Those minutes say "no data", not silence.
++- Program switches per active hour: 128. That is a lot (more than one a minute). Short visits to Explorer, Task Manager or the file dialog probably count as switches; the `switch_many` clue (4 or more in a minute) may be firing on tool windows rather than on you being stuck.
++- 3 front lines have no program name.
++- Clues with no data in every minute: app_label, file_edit, file_open_no_edit. They are not working yet in this stretch.
++- 26 of 52 rows are away the whole time, and 26 of those got a guess (resting). "Away" is not one of the four options; these rows swamp the totals (they are 50% of all rows) and would count as "Resting" in any weekly summary. Decision for you: keep them as Resting, or give them no guess and leave them out of the totals.
++- No answers yet (`answers.jsonl` is empty or missing), so nothing can be learned and guess accuracy cannot be measured. The check-in bubble has not run on this PC.
++
++## Looks fine
++- Typing minutes where the front window said "away": 0 of 23.
++- Browser lines while another program was in front: 11 of 102 (the measure ignores those seconds, so this is expected).
++
++## Good to know
++- 27 minutes had sound but the extension said nothing was playing (27 of them from a browser). That is normal for a tab in the background, or when the extension had no line for that minute; the sound reader is the better source for "sound".
++- Clues that never fired in this data: app_label, page_social, page_mail, page_title_learning, file_edit, file_open_no_edit. Either nothing in this stretch triggered them, or they had no data (see the counts).
++- 2 guesses have a margin under 5 points between first and second (close calls).
++- No page title matched a learning word in this stretch, so the learning side of the list is untested on real data.
++- Only 1 usable day(s): too few for habits, weekly facts or unusual days. This review is a check that the data is sound, not a read of your week.
++
++
++## 1. What data there is
++- front.jsonl (front window): 601 lines, 06 Dec 09:52 to 06 Dec 16:47
++- browser_tabs.jsonl (extension): 137 lines, 05 Dec 19:59 to 06 Dec 16:46
++- input.jsonl (keys, mouse): 79 lines, 06 Dec 15:02 to 06 Dec 16:46
++- device.jsonl (sound, lock, battery): 77 lines, 06 Dec 15:02 to 06 Dec 16:46
++- file events (events.jsonl under the Symbiote home): 0 file(s)
++
++## 2. Do the sources agree with each other?
++- Sound minutes (device) vs "playing" pages (extension): both 1, sound only 27, playing only 0.
++
++## 3. Clues
++242 minutes scored. Per clue: fired / quiet / no data
++- `app_label`: 0 / 0 / 242
++- `page_pdf`: 7 / 38 / 197
++- `page_video_sound`: 1 / 44 / 197
++- `page_ai_chat`: 23 / 22 / 197
++- `page_social`: 0 / 45 / 197
++- `page_mail`: 0 / 45 / 197
++- `page_title_resting`: 3 / 42 / 197
++- `page_title_learning`: 0 / 45 / 197
++- `sound_on`: 22 / 21 / 199
++- `typing_share`: 20 / 57 / 165
++- `backspace_heavy`: 1 / 76 / 165
++- `scroll_slow`: 14 / 63 / 165
++- `scroll_back`: 9 / 68 / 165
++- `cursor_still`: 10 / 67 / 165
++- `idle_long`: 139 / 84 / 19
++- `switch_many`: 15 / 208 / 19
++- `click_burst`: 2 / 75 / 165
++- `file_edit`: 0 / 0 / 242
++- `file_open_no_edit`: 0 / 0 / 242
++
++## 4. Guesses
++52 five-minute rows: resting 31, no guess 10, doing 6, learning 3, stuck 2
++
++## 5. Title words (list title_words_v1)
++20 different pages: none 14, resting 6
++Videos that matched nothing: YouTube; YouTube
++
++## 6. Habit facts from the time table
++- enough: True
++- active_minutes: 66.6
++- away_minutes: 139.3
++- own_page_minutes: 19.1
++- top_programs_min: [('chrome.exe', 31.8), ('explorer.exe', 9.7), ('taskmgr.exe', 9.6), ('code.exe', 8.7), ('windowsterminal.exe', 2.2)]
++- pdf_minutes: 8.0
++- video_minutes: 3.6
++- ai_chat_minutes: 24.4
++- split_minutes: 0.4
++- switches_per_active_hour: 127.9
++- peak_active_hour: 15
++- days with enough activity for Me: 1 (needs 14 for unusual-day checks)
++
+diff --git a/tests/test_guess.py b/tests/test_guess.py
+index 8bc99eb..90dcf5c 100644
+--- a/tests/test_guess.py
++++ b/tests/test_guess.py
+@@ -91,3 +91,55 @@ def test_run_writes_one_receipt_per_row_and_explains(tmp_path):
+     assert len(rc['slots']['0']['clues']) == len(sc.CLUES)                  # silent and no-data clues are saved too
+     text = sg.explain(rc)
+     assert 'typing_share' in text and 'Minute 1: no data' in text and 'Row guess: doing' in text
++
++
++# ───────────── GU1 second part: title words and sound (7 Dec) ─────────────
++def tw(**lean):
++    return {'list_version': 'title_words_v1', 'secs': {}, 'matched': {}, 'lean_secs': lean, 'silenced_secs': {}, 'video_no_match_secs': 0.0}
++
++
++def test_title_strong_resting_fires_in_its_own_family():
++    r = by(sc.evaluate(slot(browser_n=3, title_words=tw(resting=40.0))))
++    assert r['page_title_resting']['fired'] and r['page_title_resting']['family'] == 'Title words'
++    assert r['page_title_resting']['lean']['resting'] > 0 and not r['page_title_learning']['fired']
++
++
++def test_weak_title_word_needs_a_second_clue():
++    alone = by(sc.evaluate(slot(browser_n=3, title_words=tw(learning_needs_second_clue=40.0))))
++    assert not alone['page_title_learning']['fired']
++    with_sound = by(sc.evaluate(slot(browser_n=3, playing_secs=30.0, title_words=tw(learning_needs_second_clue=40.0))))
++    assert with_sound['page_title_learning']['fired']
++
++
++def test_no_title_match_is_silent_never_against_and_no_browser_is_no_data():
++    r = by(sc.evaluate(slot(browser_n=3, title_words=tw())))
++    assert r['page_title_resting']['measure'] == 0.0 and not r['page_title_resting']['fired']
++    r = by(sc.evaluate(slot(browser_n=0, title_words=None)))
++    assert r['page_title_resting']['measure'] is None and r['page_title_resting']['strength'] == 0.0
++
++
++def test_sound_with_nobody_typing_leans_resting_and_missing_reader_is_no_data():
++    dev = {'n': 1, 'seconds': 60.0, 'sound_secs': 55.0, 'sound_programs': {'chrome.exe': 55.0}}
++    r = by(sc.evaluate(slot(device=dev, input=inp(typing_keys=0), input_n=1)))
++    assert r['sound_on']['fired'] and r['sound_on']['lean']['resting'] > 0
++    r = by(sc.evaluate(slot(device=dev, input=inp(typing_keys=40), input_n=1)))
++    assert not r['sound_on']['fired']                                  # music while typing says nothing
++    r = by(sc.evaluate(slot(device={'n': 1, 'seconds': 60.0, 'sound_secs': None})))
++    assert r['sound_on']['measure'] is None                            # reader unavailable is not silence
++    assert by(sc.evaluate(slot()))['sound_on']['measure'] is None
++
++
++def test_a_tie_is_not_a_guess_but_keeps_its_order():
++    rc = sg.guess_row({'t': 0, 'slots': {'0': slot()}})            # front data only, no clue fired: all four equal
++    assert rc['guess'] is None and rc['margin'] < sg.TIE_MARGIN and len(rc['order']) == 4
++    rc = sg.guess_row({'t': 0, 'slots': {'0': slot(input=inp(typing_keys=40), input_n=1)}})
++    assert rc['guess'] == 'doing' and rc['margin'] >= sg.TIE_MARGIN
++
++
++def test_video_counts_as_playing_when_a_browser_makes_sound_even_if_the_extension_says_not():
++    dev = {'n': 1, 'seconds': 60.0, 'sound_secs': 50.0, 'sound_programs': {'chrome.exe': 50.0}}
++    r = by(sc.evaluate(slot(browser_n=3, page_kind_secs={'video': 55.0}, playing_secs=0.0, device=dev)))
++    assert r['page_video_sound']['fired']
++    dev2 = {'n': 1, 'seconds': 60.0, 'sound_secs': 50.0, 'sound_programs': {'spotify.exe': 50.0}}
++    r = by(sc.evaluate(slot(browser_n=3, page_kind_secs={'video': 55.0}, playing_secs=0.0, device=dev2)))
++    assert not r['page_video_sound']['fired']              # sound from another program is not this page
+diff --git a/tests/test_learn.py b/tests/test_learn.py
+new file mode 100644
+index 0000000..c60f826
+--- /dev/null
++++ b/tests/test_learn.py
+@@ -0,0 +1,114 @@
++import os, sys, json, time
++sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'learning'))
++import symbiote_clues as sc
++import symbiote_guess as sg
++import symbiote_learn as ln
++from test_guess import slot, inp
++
++
++def receipt(t, **kw):
++    row = {'t': t, 'slots': {'0': slot(**kw)}}
++    return sg.guess_row(row)
++
++
++def answer(rc, pick, shown_at=None, swapped=False, order=None):
++    return {'type': 'answer', 'shown_ok': True, 'shown_at': shown_at or rc['t'] + 10, 'answered_at': (shown_at or rc['t'] + 10) + 5,
++            'pick': pick, 'label': None, 'list': order or list(sc.OPTIONS), 'order': order or list(sc.OPTIONS), 'swapped': swapped}
++
++
++def typing_rows(n, t0=1_000_000):
++    return [receipt(t0 + 300 * i, input=inp(typing_keys=40), input_n=1) for i in range(n)]
++
++
++def test_no_answers_means_nothing_learned():
++    cnt, log = ln.replay(typing_rows(3), [])
++    assert log == [] and cnt.weights() == {k: v[1] for k, v in sc.CLUES.items()}
++
++
++def test_clue_that_agrees_with_your_answers_gets_stronger_and_one_that_disagrees_weaker():
++    rows = typing_rows(6)
++    # typing_share leans Doing. You say Doing: it gains. You say Resting: it loses.
++    cnt, _ = ln.replay(rows, [answer(r, 'doing') for r in rows])
++    assert cnt.weights()['typing_share'] > sc.CLUES['typing_share'][1]
++    rows = typing_rows(6)
++    cnt, _ = ln.replay(rows, [answer(r, 'resting') for r in rows])
++    assert cnt.weights()['typing_share'] < sc.CLUES['typing_share'][1]
++
++
++def test_answers_count_more_than_the_rule_guess_and_the_numbers_are_countable():
++    rows = typing_rows(1)
++    cnt, _ = ln.replay(rows, [answer(rows[0], 'doing')], prior_n=6, answer_weight=3)
++    s0 = sc.CLUES['typing_share'][1]
++    assert cnt.hits['typing_share'] == 1
++    assert abs(cnt.weights()['typing_share'] - (6 * s0 + 3) / (6 + 3)) < 1e-3
++    cnt2, _ = ln.replay(typing_rows(1), [answer(rows[0], 'doing')], prior_n=6, answer_weight=6)
++    assert cnt2.weights()['typing_share'] > cnt.weights()['typing_share']      # a heavier answer moves it further
++
++
++def test_predicts_first_then_learns():
++    rows = typing_rows(8)
++    _, log = ln.replay(rows, [answer(r, 'resting') for r in rows])
++    # the first guess is made before it has seen any answer, so it equals the plain rule guess and is wrong
++    assert log[0]['guess'] == log[0]['plain_guess'] == 'doing' and not log[0]['right']
++    # the plain rule guess never changes, so it stays wrong on identical rows; learning must end up better than it
++    assert all(not x['plain_right'] for x in log)
++    assert sum(x['right'] for x in log) > 0 and log[-1]['guess'] == 'resting'
++
++
++def test_only_real_answers_to_the_four_options_are_used():
++    rows = typing_rows(4)
++    ans = [answer(rows[0], 'something_else'), {'type': 'skip', 'shown_ok': True, 'shown_at': rows[1]['t'] + 5, 'pick': 'skip'},
++           {'type': 'ignored', 'shown_ok': True, 'shown_at': rows[2]['t'] + 5, 'pick': None}]
++    bad = answer(rows[3], 'doing'); bad['shown_ok'] = False
++    cnt, log = ln.replay(rows, ans + [bad])
++    assert log == []
++
++
++def test_a_silent_clue_is_not_marked():
++    rows = [receipt(1_000_000, input=inp(typing_keys=0), input_n=1)]
++    marks = ln.row_marks(rows[0], 'learning')
++    assert 'typing_share' not in marks
++
++
++def test_rescoring_changes_strength_but_not_what_was_measured():
++    rc = typing_rows(1)[0]
++    recs = rc['slots']['0']['clues']
++    new = ln.rescore_slot(recs, {'typing_share': 0.1})
++    a = {r['name']: r for r in recs}['typing_share']; b = {r['name']: r for r in new}['typing_share']
++    assert b['measure'] == a['measure'] and b['fired'] == a['fired'] and b['strength'] < a['strength']
++
++
++def test_run_saves_weights_history_and_log_and_guess_can_use_them(tmp_path):
++    rows = typing_rows(6)
++    d = str(tmp_path)
++    with open(os.path.join(d, 'receipts.jsonl'), 'w') as f:
++        for r in rows:
++            f.write(json.dumps(r) + '\n')
++    with open(os.path.join(d, 'answers.jsonl'), 'w') as f:
++        for r in rows:
++            f.write(json.dumps(answer(r, 'doing')) + '\n')
++    cnt, log, summ = ln.run(d)
++    assert summ['answers_used'] == 6 and os.path.exists(os.path.join(d, 'weights.json')) and os.path.exists(os.path.join(d, 'learn_log.jsonl'))
++    ln.run(d)                                                  # second run keeps yesterday's copy, does not double count
++    assert os.path.isdir(os.path.join(d, 'weights_history'))
++    w, version = sc.load_weights(os.path.join(d, 'weights.json'))
++    assert w['typing_share'] > sc.CLUES['typing_share'][1] and version.startswith('ln1-')
++    assert 'No answers' not in ln.words(summ)
++
++
++def test_net_ready_needs_75_percent_over_enough_answers():
++    rows = typing_rows(25)
++    _, log = ln.replay(rows, [answer(r, 'doing') for r in rows])
++    s = ln.summary(log, ln.Counts())
++    assert s['net_ready'] is True and s['recent_n'] == 20
++    _, log = ln.replay(rows[:5], [answer(r, 'doing') for r in rows[:5]])
++    assert ln.summary(log, ln.Counts())['net_ready'] is False       # too few answers
++
++
++def test_swap_is_reported():
++    rows = typing_rows(3)
++    order = ['resting', 'doing', 'learning', 'stuck']
++    ans = [answer(r, 'resting', swapped=True, order=order) for r in rows]
++    _, log = ln.replay(rows, ans)
++    s = ln.summary(log, ln.Counts())
++    assert s['swapped_answers'] == 3 and s['tapped_top_when_swapped'] == 3
+diff --git a/tests/test_me_live.py b/tests/test_me_live.py
+new file mode 100644
+index 0000000..7eaa538
+--- /dev/null
++++ b/tests/test_me_live.py
+@@ -0,0 +1,50 @@
++import os, sys, datetime
++sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'learning'))
++import numpy as np
++import symbiote_timetable as tt
++import symbiote_me as me
++
++
++def day_slots(date, hour=14, minutes=60, pdf=0.0, keys=0, sound=0.0):
++    out = []
++    base = datetime.datetime.combine(date, datetime.time(hour)).timestamp()
++    for m in range(minutes):
++        out.append((base + 60 * m, {'front_secs': {'code.exe': 60.0}, 'away_secs': 0.0, 'switches': 1,
++                                    'page_kind_secs': {'pdf': pdf}, 'input': {'typing_keys': keys},
++                                    'device': {'sound_secs': sound}}))
++    return out
++
++
++def test_day_matrix_has_one_row_per_busy_day_and_skips_tiny_days():
++    d0 = datetime.date(2026, 11, 1)
++    slots = day_slots(d0) + day_slots(d0 + datetime.timedelta(days=1), minutes=2)   # 2 minutes = 120 s, under the floor
++    days, M, dims = tt.day_matrix(slots)
++    assert days == [d0] and M.shape == (1, len(dims)) and abs(M[0, :24].sum() - 1.0) < 1e-9
++
++
++def test_minutes_without_input_or_device_add_nothing_to_those_columns():
++    d0 = datetime.date(2026, 11, 1)
++    slots = [(t, {k: v for k, v in sl.items() if k not in ('input', 'device')}) for t, sl in day_slots(d0)]
++    days, M, dims = tt.day_matrix(slots)
++    assert M[0, dims.index('typing_per_hour')] == 0.0 and M[0, dims.index('sound_share')] == 0.0
++
++
++def test_me_reads_live_days_and_says_not_enough_under_14_days():
++    d0 = datetime.date(2026, 11, 1)
++    slots = sum([day_slots(d0 + datetime.timedelta(days=i)) for i in range(5)], [])
++    r = me.Me(None).unusual_days(live=tt.day_matrix(slots))
++    assert r['enough_data'] is False and r['days_seen'] == 5
++
++
++def test_me_finds_a_day_that_is_unlike_your_other_days():
++    d0 = datetime.date(2026, 11, 1)
++    slots = []
++    for i in range(20):
++        rng = np.random.default_rng(i)
++        slots += day_slots(d0 + datetime.timedelta(days=i), hour=14 + int(rng.integers(0, 2)), minutes=int(55 + rng.integers(0, 10)),
++                           pdf=float(rng.integers(0, 5)), keys=int(8 + rng.integers(0, 4)), sound=0.0)
++    odd = d0 + datetime.timedelta(days=20)
++    slots += day_slots(odd, hour=2, minutes=200, pdf=55.0, keys=0, sound=58.0)       # 3 a.m., all PDF and sound, no typing
++    r = me.Me(None).unusual_days(live=tt.day_matrix(slots))
++    assert r['enough_data'] and r['days_seen'] == 21
++    assert r['unusual'] and r['unusual'][0][0] == odd.isoformat()
+diff --git a/tests/test_measure_device_title.py b/tests/test_measure_device_title.py
+new file mode 100644
+index 0000000..63effa6
+--- /dev/null
++++ b/tests/test_measure_device_title.py
+@@ -0,0 +1,47 @@
++import os, sys, json
++sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'learning'))
++import symbiote_measure as sm
++
++T0 = 600.0      # a clock minute start
++
++
++def front(t, exe='chrome.exe'):
++    return {'t': t, 'type': 'front', 'exe': exe, 'title': 'x', 'idle': 0, 'away': False}
++
++
++def tab(t, title, url='https://www.youtube.com/watch?v=1', kind='video', playing=True):
++    return {'t': t, 'kind': kind, 'tag': '', 'playing': playing, 'browser': 'chrome', 'domain': 'youtube.com',
++            'title': title, 'url': url, 'layout': 'single'}
++
++
++def test_device_line_lands_in_its_minute_and_unavailable_sound_is_none_not_zero():
++    dev = [{'t': T0, 'seconds': 60.0, 'sound_known': True, 'sound_secs': 55.0, 'sound_programs': {'chrome.exe': 55.0},
++            'locked_secs': 0.0, 'plugged_in': True, 'battery_percent': 90},
++           {'t': T0 + 60, 'seconds': 60.0, 'sound_known': False, 'sound_secs': None, 'sound_programs': {},
++            'locked_secs': 0.0, 'plugged_in': True, 'battery_percent': 90}]
++    table = sm.rows(sm.build([front(T0), front(T0 + 120)], [], None, (), None, dev), dev_read=True)
++    s = table[0]['slots']
++    assert s['0']['device']['sound_secs'] == 55.0 and s['0']['device']['sound_programs'] == {'chrome.exe': 55.0}
++    assert s['1']['device']['sound_secs'] is None                      # reader unavailable: not the same as silence
++    assert s['0']['device']['battery_percent'] == 90
++
++
++def test_no_device_file_means_device_none():
++    table = sm.rows(sm.build([front(T0), front(T0 + 60)], [], None), dev_read=False)
++    assert table[0]['slots']['0']['device'] is None
++
++
++def test_title_words_are_counted_per_minute_with_seconds_and_the_misses_are_kept():
++    tabs = [tab(T0, 'Adele - Someone Like You (Official Music Video) - YouTube', 'https://www.youtube.com/watch?v=a'),
++            tab(T0 + 30, 'Quantum field theory, part 3 - YouTube', 'https://www.youtube.com/watch?v=b')]
++    fr = [front(T0), front(T0 + 60)]
++    table = sm.rows(sm.build(fr, tabs, None), version='title_words_v1')
++    tw = table[0]['slots']['0']['title_words']
++    assert tw['list_version'] == 'title_words_v1'
++    assert round(tw['lean_secs']['resting']) == 30 and tw['matched']['official music video'] > 29
++    assert round(tw['video_no_match_secs']) == 30                      # the video that matched nothing is saved to read later
++
++
++def test_minute_without_browser_has_title_words_none():
++    table = sm.rows(sm.build([front(T0, 'code.exe'), front(T0 + 60, 'code.exe')], [], None))
++    assert table[0]['slots']['0']['title_words'] is None
+diff --git a/tools/live_signals_test.py b/tools/live_signals_test.py
+index bdbe071..6d2da61 100644
+--- a/tools/live_signals_test.py
++++ b/tools/live_signals_test.py
+@@ -1002,8 +1002,6 @@ RULES = [
+     _rule('passive_watch', '30+ s of sound from a program with no keyboard or mouse input', 'Watching or listening without touching the computer',
+           'Do not call it idle. Label passive study if the program is on the study list, otherwise leisure.', 'medium', ['audio'],
+           lambda M, D, c: f"{D['audio']['audio_with_no_input_s']}s of sound with no input, programs {D['audio']['seconds_by_program']}" if D['audio']['audio_with_no_input_s'] >= 30 else None),
+-    _rule('fullscreen_media', '30+ s fullscreen as confirmed by Windows', 'Fullscreen video, game or presentation', 'No nudges. Do not read it as idle.', 'high', ['notif'],
+-          lambda M, D, c: f"{D['fullscreen_confirmed_by_windows_s']}s" if D['fullscreen_confirmed_by_windows_s'] >= 30 else None),
+     _rule('focus_assist', '30+ s with Focus Assist (quiet time) on', 'You silenced notifications on purpose', 'Respect it: queue every nudge until it is off.', 'high', ['notif'],
+           lambda M, D, c: f"{D['notification_state']['seconds_by_state'].get('quiet_time_focus_assist')}s" if (D['notification_state']['seconds_by_state'].get('quiet_time_focus_assist') or 0) >= 30 else None),
+     # ---- context

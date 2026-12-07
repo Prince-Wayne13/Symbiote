@@ -16,3 +16,12 @@ symbiote_data.log
 input.jsonl
 watcher_gaps.jsonl
 receipts.jsonl
+device.jsonl
+receipts*.jsonl
+weights.json
+weights_history/
+learn_log.jsonl
+answers.jsonl
+checkin_state.json
+setup.json
+review.md

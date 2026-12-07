@@ -5,7 +5,7 @@
 Reads time_table.jsonl (written by symbiote_measure.py): one numeric row per minute, and plain weekly
 facts from the live data. Says "not enough yet" under 30 active minutes (FR-55). Needs numpy.
 """
-import json, sys, datetime
+import json, sys, datetime, math
 import numpy as np
 
 DAY = 86400.0
@@ -82,6 +82,45 @@ def time_table_facts(slots, week_end=None, min_minutes=30):
         'switches_per_active_hour': round(float(M[:, c['switches']].sum()) / max(active_min / 60, 1e-9), 1),
         'peak_active_hour': int(hours.argmax()) if hours.sum() else None,
     }
+
+
+# ───────────────────────── DC4: one row per day for Me ─────────────────────────
+LIVE_DAY_DIMS = [f'hour_{h}' for h in range(24)] + ['active_min', 'away_share', 'pdf_share', 'video_share', 'ai_chat_share',
+                                                    'typing_per_hour', 'switches_per_hour', 'sound_share']
+
+
+def day_matrix(slots, min_active_s=300.0):
+    """One row per calendar day from the live data, the same idea as Me's file-event day matrix but from the time
+    table: when you were active (24 hour shares), how long, how much of the day you were away, the share of active
+    time on PDFs, videos and AI chats, typing and switching per active hour, and the share of active time with sound.
+    Days with under `min_active_s` of active time are left out (a day of 40 seconds says nothing about you).
+    Returns (days, matrix, dims). Minutes with no input line or no device line add nothing to those columns."""
+    by = {}
+    for t, sl in slots:
+        by.setdefault(datetime.date.fromtimestamp(t), []).append((t, sl))
+    days, rows = [], []
+    for d in sorted(by):
+        h = np.zeros(24)
+        act = away = pdf = vid = ai = keys = sw = snd = 0.0
+        for t, sl in by[d]:
+            fs = sl.get('front_secs') or {}
+            a = sum(v for k, v in fs.items() if k != '(symbiote)')
+            h[datetime.datetime.fromtimestamp(t).hour] += a
+            act += a
+            away += sl.get('away_secs', 0.0)
+            pk = sl.get('page_kind_secs') or {}
+            pdf += pk.get('pdf', 0.0); vid += pk.get('video', 0.0); ai += pk.get('ai_chat', 0.0)
+            keys += (sl.get('input') or {}).get('typing_keys', 0)
+            sw += sl.get('switches', 0)
+            snd += min(a, (sl.get('device') or {}).get('sound_secs') or 0.0)
+        if act < min_active_s:
+            continue
+        hrs = act / 3600.0
+        days.append(d)
+        rows.append(np.r_[h / max(h.sum(), 1e-9), math.log1p(act / 60), away / max(act + away, 1e-9),
+                          min(1.0, pdf / act), min(1.0, vid / act), min(1.0, ai / act),
+                          math.log1p(keys / hrs), math.log1p(sw / hrs), min(1.0, snd / act)])
+    return days, np.array(rows).reshape(-1, len(LIVE_DAY_DIMS)), LIVE_DAY_DIMS
 
 
 if __name__ == '__main__':
