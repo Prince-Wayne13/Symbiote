@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Symbiote: before you start</title>
+<style>
+:root{--bg:#07080a;--glass:rgba(255,255,255,.04);--edge:rgba(255,255,255,.16);--text:#e8eaed;--dim:#9aa0a6;--accent:#7fd4ff;--bad:#ff6b6b;--ok:#7be0a0}
+@media (prefers-color-scheme: light){:root{--bg:#f3f4f6;--glass:rgba(0,0,0,.04);--edge:rgba(0,0,0,.18);--text:#15181c;--dim:#5b6168;--accent:#0b6fa8;--bad:#b3261e;--ok:#17743a}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 system-ui,Segoe UI,Arial,sans-serif}
+main{max-width:760px;margin:0 auto;padding:28px 18px 90px}
+h1{font:600 13px/1 ui-monospace,Consolas,monospace;letter-spacing:.18em;text-transform:uppercase;color:var(--dim);margin:0 0 22px}
+h2{font-size:20px;margin:30px 0 6px}
+p,li{color:var(--text)}
+li{margin:4px 0}
+.lead{font-size:18px}
+.card{background:var(--glass);border:1px solid var(--edge);padding:12px 16px;margin:10px 0}
+code{font:14px ui-monospace,Consolas,monospace;color:var(--accent)}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:15px}
+th,td{border:1px solid var(--edge);padding:8px 10px;text-align:left;vertical-align:top}
+th{font:600 12px/1 ui-monospace,Consolas,monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+label.agree{display:flex;gap:12px;align-items:flex-start;margin:26px 0 12px;cursor:pointer}
+label.agree input{margin-top:6px;width:18px;height:18px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button{font:inherit;padding:11px 18px;background:transparent;color:var(--text);border:1px solid var(--edge);cursor:pointer}
+button:hover:enabled{border-color:var(--accent);color:var(--accent)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+button.primary{border-color:var(--accent);color:var(--accent)}
+button:disabled{opacity:.4;cursor:not-allowed}
+#msg{margin-top:12px;min-height:1.4em}
+#msg.bad{color:var(--bad)} #msg.ok{color:var(--ok)}
+</style>
+</head>
+<body>
+<main>
+<h1>Symbiote &middot; before you start</h1>
+
+<p class="lead">Symbiote watches how you use this computer so it can guess whether you are learning, doing, resting or stuck, and ask you now and then if it guessed right. To do that it records things about your computer use. Please read what, and where it stays. <b>Until you agree below, Symbiote records nothing.</b></p>
+
+<h2>What it records</h2>
+<table>
+<tr><th>What</th><th>Details</th></tr>
+<tr><td>Programs and windows</td><td>Which program is in front, the <b>title of its window</b>, and how long you have been idle. Window titles often contain names of documents, web pages, chats or emails.</td></tr>
+<tr><td>Keyboard and mouse</td><td>One line per minute with counts and timings: how many keys, what kind of key, clicks, scrolls and how far the pointer moved. <b>It does not record which letters you type.</b></td></tr>
+<tr><td>Sound, screen lock, battery</td><td>Which programs were making sound, how long the screen was locked, and battery level and charger changes.</td></tr>
+<tr><td>Folders you choose</td><td>For each folder you add: the <b>names and locations</b> of files and when they were opened, created, changed or moved. Not what is inside them.</td></tr>
+<tr><td>Browser tabs</td><td>Only if you install the Symbiote browser extension: the tab <b>title and address</b>, the site, and whether something is playing.</td></tr>
+<tr><td>Your answers</td><td>Your replies to the check-in questions, your labels from the setup page, and what Symbiote learns from them.</td></tr>
+</table>
+
+<div class="card"><b>Nothing is filtered.</b> Symbiote does not try to hide private, financial, medical or work-related names. If a window title, tab or file is called something private, that name is recorded as it is.</div>
+
+<h2>Where it stays</h2>
+<ul>
+<li>Everything is saved in one folder on this computer: <code>.symbiote</code> inside your user folder (for example <code>C:\Users\your-name\.symbiote</code>).</li>
+<li>Symbiote does not send anything over the internet. The pages you see are served from your own computer only.</li>
+<li>Your data leaves this computer only if you do something yourself. The setup page has a &ldquo;Send my logs&rdquo; button that packs everything Symbiote saved into one password-protected zip file and shows you the password; you then send the file yourself. The zip is not filtered either. Logs and error files can contain program and file names, so look before you send. [EDIT: who receives logs from testers, and how to reach them]</li>
+</ul>
+
+<h2>You stay in control</h2>
+<ul>
+<li>You can stop Symbiote at any time. [EDIT: how to stop it once installed]</li>
+<li>You can delete everything it has recorded by deleting the <code>.symbiote</code> folder. Nothing else is kept anywhere.</li>
+<li>You can switch parts off in <code>config.json</code> inside that folder, for example the keyboard and mouse counts or the sound and battery reader.</li>
+<li>You only see the folders you added, and it never changes, moves or deletes your files.</li>
+</ul>
+
+<h2>What it is not</h2>
+<ul>
+<li>It is test software. It can be wrong, and its guesses are only guesses.</li>
+<li>It is not a way to watch other people. Install it only on a computer you own or are allowed to use this way, and only for yourself. [EDIT: anything you need to add for testers, such as a contact name]</li>
+</ul>
+
+<label class="agree"><input type="checkbox" id="ok"><span>I have read this. I understand what Symbiote records, that nothing is filtered, and that it is kept on this computer.</span></label>
+<div class="row">
+<button class="primary" id="go" disabled>I agree, start Symbiote</button>
+<button id="no">No, do not record anything</button>
+</div>
+<div id="msg" role="status"></div>
+</main>
+<script>
+(function(){
+  var VERSION='1', ok=document.getElementById('ok'), go=document.getElementById('go'), msg=document.getElementById('msg');
+  function say(t,c){msg.textContent=t;msg.className=c||'';}
+  ok.addEventListener('change',function(){go.disabled=!ok.checked;});
+  document.getElementById('no').addEventListener('click',function(){
+    go.disabled=true; ok.disabled=true;
+    say('Nothing is recorded. You can close this window. Open Symbiote again if you change your mind.');
+  });
+  go.addEventListener('click',function(){
+    go.disabled=true; say('One moment...');
+    fetch('/api/session').then(function(r){return r.json();}).then(function(s){
+      return fetch('/api/agreement',{method:'POST',headers:{'Content-Type':'application/json','X-Symbiote-Token':s.token},
+        body:JSON.stringify({accept:true,version:VERSION})});
+    }).then(function(r){
+      if(!r.ok) throw new Error('not saved');
+      say('Thank you. Symbiote has started.','ok');
+      setTimeout(function(){location.href='/setup';},900);
+    }).catch(function(){say('That did not work. Close this page and try again.','bad'); go.disabled=!ok.checked;});
+  });
+})();
+</script>
+</body>
+</html>

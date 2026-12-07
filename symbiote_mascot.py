@@ -28,6 +28,8 @@ MC1 shows placeholder report text. Real reports and "you are in folder X" arrive
 import os, sys, json, math, time, struct, random, threading, webbrowser, urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import symbiote_paths
+import symbiote_supervisor
 import symbiote_front        # for the shared log (symbiote_data.log)
 
 # Settings (design 5.13). Read from the same config.json as the daemon; these are the fallbacks.
@@ -47,7 +49,7 @@ WALK_STEP, WALK_MS, WALK_PAUSE_MS = 6, 45, 1500   # pixels per step, ms per step
 RANDOM_EVERY = (25, 60)   # seconds between animations it picks by itself
 CHECKIN_POLL_SECONDS = 2  # how often it looks at the front-window line to see whether it is time to ask
 CHECKIN_SECOND_SECONDS = 30   # time to give for the second row once the first tap is made
-DATA_DIR = os.path.dirname(os.path.abspath(__file__))     # where front.jsonl, setup.json and answers.jsonl live
+DATA_DIR = symbiote_paths.data_dir()     # where front.jsonl, setup.json and answers.jsonl live (SH8: the user's folder)
 
 # Animations built from pictures: name -> frames as (picture, window lift in pixels; negative is up) and ms per frame.
 _JUMP = [('c-bot-jump-1', 0), ('c-bot-jump-2', -10), ('c-bot-jump-3', -22), ('c-bot-jump-2', -10)]
@@ -195,18 +197,36 @@ def clamp_position(x, y, w, h, screen_w, screen_h):
     return max(0, min(x, max(0, screen_w - w))), max(0, min(y, max(0, screen_h - h)))
 
 
-def bubble_content(health, hello=False):
-    """What the bubble shows. MC1 placeholder; MC2 puts the real report for the folder you are in in `note`."""
+def status_to_announce(status, already_told):
+    """The time of a 'could not restart' note the mascot has not spoken about yet, else None (it speaks once per note)."""
+    if status and status.get('state') == 'gave_up' and status.get('t') != already_told:
+        return status.get('t')
+    return None
+
+
+def bubble_content(health, hello=False, status=None):
+    """What the bubble shows. MC1 placeholder; MC2 puts the real report for the folder you are in in `note`.
+    `status` is watcher_status.json: when the watcher cannot answer, it says why (SH5)."""
     n = health.get('places') if health else None
-    rows = [('STATUS', 'RUNNING' if health else 'NOT RUNNING', C['ok'] if health else C['bad'])]
+    state = (status or {}).get('state') if not health else None
+    if state == 'restarting' and time.time() - status.get('t', time.time()) > 120:
+        state = None                      # an old note nobody updated: the supervisor is gone, so it is not "restarting"
+    label, colour = ('RUNNING', C['ok']) if health else ('NOT RUNNING', C['bad'])
+    note, hint = 'Placeholder text. Real reports arrive in the next step.', None
+    if state == 'restarting':
+        label, colour, note = 'RESTARTING', C['text'], status.get('message') or symbiote_supervisor.RESTARTING_TEXT
+    elif state == 'gave_up':
+        label, note = 'STOPPED', status.get('message') or symbiote_supervisor.GAVE_UP_TEXT
+        hint = '> open Symbiote again'
+    rows = [('STATUS', label, colour)]
     if isinstance(n, int):
         rows.append(('FOLDERS', str(n), C['text']))
     return {'title': 'HELLO' if hello else 'REPORT',
             'greeting': 'Hello.' if hello else '',
             'online': bool(health),
             'rows': rows,
-            'note': 'Placeholder text. Real reports arrive in the next step.',
-            'hint': '> click C-BOT to open the brain' if health else '> start Symbiote, then click C-BOT'}
+            'note': note,
+            'hint': '> click C-BOT to open the brain' if health else (hint or '> start Symbiote, then click C-BOT')}
 
 
 def bob_offset(frame, steps=8, amplitude=2):
@@ -417,6 +437,7 @@ class Mascot:
         c = self.canvas
         self.check_commands()
         self.poll_checkin()
+        self.poll_watcher()
         if (self.animate and not self.busy and not self.away and self.cfg['mascot_random_animations']
                 and self.img_open is not None and time.time() >= self.next_anim_at):
             self.next_anim_at = time.time() + random.uniform(*RANDOM_EVERY)
@@ -636,7 +657,7 @@ class Mascot:
         tk = self.tk
         import tkinter.font as tkfont
         self.hide_bubble()
-        content = bubble_content(get_health(read_session()), hello)
+        content = bubble_content(get_health(read_session()), hello, symbiote_supervisor.read_status(DATA_DIR))
         mx, my = self.root.winfo_x(), self.root.winfo_y()
         sw_, sh_ = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
         tail = TAIL if self.on_windows else 0                  # the tail sits in a see-through margin, Windows only
@@ -741,6 +762,21 @@ class Mascot:
         except Exception:                 # no check-in logic here: the mascot still works without it
             self.log_error('the check-in could not start')
             self.checkin_mod = self.sched = None
+
+    next_status_poll = 0
+    told_gave_up = None
+
+    def poll_watcher(self):
+        """Every few seconds: if Symbiote's watcher stopped and could not start itself again, say so (SH5)."""
+        now = time.time()
+        if now < self.next_status_poll:
+            return
+        self.next_status_poll = now + 5
+        t = status_to_announce(symbiote_supervisor.read_status(DATA_DIR), self.told_gave_up)
+        if t is not None and not self.busy:
+            self.told_gave_up = t
+            self.wake()
+            self.show_bubble(seconds=BUBBLE_SECONDS)
 
     def poll_checkin(self):
         """Every couple of seconds: read the newest front-window line and let the scheduler say whether it is time (R-10)."""
@@ -914,6 +950,8 @@ class Mascot:
 
 
 def main():
+    symbiote_supervisor.quiet_streams()
+    symbiote_paths.migrate_legacy()
     symbiote_front.log_uncaught('mascot')
     cfg = load_settings()
     try:

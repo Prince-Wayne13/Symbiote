@@ -12,6 +12,7 @@ The receipt keeps the raw measure of EVERY clue (silent ones and no-data ones to
 import os, sys, json, time, argparse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+_DATA = os.environ.get('SYMBIOTE_HOME') or os.path.join(os.path.expanduser('~'), '.symbiote')     # the data folder (SH8)
 sys.path.insert(0, HERE)
 import symbiote_clues as sc
 import symbiote_combine as sb
@@ -153,7 +154,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest='cmd', required=True)
     r = sub.add_parser('run')
-    r.add_argument('data_dir', nargs='?', default=os.path.dirname(HERE))
+    r.add_argument('data_dir', nargs='?', default=_DATA)
     r.add_argument('--out')
     r.add_argument('--weights')
     r.add_argument('--app-lists')

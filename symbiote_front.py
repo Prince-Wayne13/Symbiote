@@ -6,8 +6,10 @@ Settings (config.json): front_enabled, front_poll_seconds, front_heartbeat_secon
 """
 import os, sys, time, json, threading, logging
 
+import symbiote_paths
+
 HERE = os.path.dirname(os.path.abspath(__file__))
-LOG_DIR = HERE
+LOG_DIR = symbiote_paths.data_dir()      # SH8: the user's folder, not beside the program
 
 
 def get_logger():

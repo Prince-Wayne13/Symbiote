@@ -14,39 +14,15 @@ import os, sys, time, logging, argparse, subprocess
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
+DATA = os.environ.get('SYMBIOTE_HOME') or os.path.join(os.path.expanduser('~'), '.symbiote')     # SH8: the data folder
 
 
-def run(cmd, wait=5.0, quick=20.0, max_quick=5, max_runs=None, log_dir=ROOT, sleep=time.sleep):
-    """Run `cmd` over and over. A run shorter than `quick` seconds counts as a quick crash; after `max_quick`
-    quick crashes in a row it stops and says so. Returns the number of runs made."""
-    lg = logging.getLogger('symbiote_keep')
-    if not lg.handlers:
-        lg.setLevel(logging.INFO)
-        try:
-            h = logging.FileHandler(os.path.join(log_dir, 'symbiote_data.log'), encoding='utf-8')
-            h.setFormatter(logging.Formatter('%(asctime)s %(levelname)s keep_running: %(message)s'))
-            lg.addHandler(h)
-        except OSError:
-            pass
-        lg.addHandler(logging.StreamHandler())
-    runs, bad = 0, 0
-    while max_runs is None or runs < max_runs:
-        runs += 1
-        t0 = time.time()
-        lg.info('starting the watcher (run %d)', runs)
-        try:
-            rc = subprocess.call(cmd)
-        except KeyboardInterrupt:
-            lg.info('stopped by you (Ctrl+C); not restarting')
-            return runs
-        took = time.time() - t0
-        lg.warning('the watcher stopped after %.0f s (exit code %s)', took, rc)
-        bad = bad + 1 if took < quick else 0
-        if bad >= max_quick:
-            lg.error('the watcher crashed %d times in a row within %.0f s each; not restarting. Look at the log above.', bad, quick)
-            return runs
-        sleep(wait)
-    return runs
+def run(cmd, wait=5.0, quick=20.0, max_quick=5, max_runs=None, log_dir=DATA, sleep=time.sleep):
+    """The restart loop now lives in symbiote_supervisor.py (it is what the background start uses); same behaviour."""
+    sys.path.insert(0, ROOT)
+    import symbiote_supervisor
+    return symbiote_supervisor.supervise(cmd, wait=wait, quick=quick, max_quick=max_quick, max_runs=max_runs,
+                                         log_dir=log_dir, sleep=sleep)
 
 
 def main(argv=None):
@@ -54,7 +30,14 @@ def main(argv=None):
     ap.add_argument('--wait', type=float, default=5.0)
     ap.add_argument('--cmd', nargs=argparse.REMAINDER, help='run this instead of the watcher (for tests)')
     a = ap.parse_args(argv)
-    cmd = a.cmd or [sys.executable, os.path.join(ROOT, 'symbiote_watch.py')]
+    if not a.cmd:
+        sys.path.insert(0, ROOT)
+        import symbiote_paths
+        symbiote_paths.migrate_legacy()      # SH8: before the log is opened in the data folder
+    if not a.cmd:
+        import symbiote_supervisor
+        symbiote_supervisor.clear_stop(DATA)
+    cmd = a.cmd or [sys.executable, os.path.join(ROOT, 'symbiote_watch.py'), 'serve']      # 'serve': the watcher itself, not the launcher
     run(cmd, wait=a.wait)
     return 0
 

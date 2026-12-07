@@ -1,4 +1,6 @@
 # Symbiote needs Python 3.10+ and these packages. Everything else is the standard library or bundled in vendor/.
 numpy>=1.24
+# Makes the password-protected zip for "Send my logs" (pure Python, AES). Without it no zip is made.
+pyzipper>=0.3.6
 # Windows only: lets the device reader hear which program is making sound. Without it, sound is recorded as "no data".
 pycaw; sys_platform == "win32"

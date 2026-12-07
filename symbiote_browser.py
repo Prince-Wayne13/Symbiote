@@ -5,12 +5,13 @@ site name, tab title and address (decision R-11: no privacy limits), and the lay
 with the other pages on screen when split. Unknown fields are still dropped, so the file stays a known shape.
 """
 import os, re, json, threading
+import symbiote_paths
 
 EXTENSION_ID = 'hkpgfimpkaepekakfeilhlnnbbpnpaco'          # fixed by the "key" in symbiote-browser/manifest.json
 KINDS = ('video', 'ai_chat', 'docs', 'mail', 'social', 'code', 'search', 'pdf', 'other')
 BROWSERS = ('chrome', 'edge', 'other')
 HERE = os.path.dirname(os.path.abspath(__file__))   # the folder symbiote_watch.py lives in
-LOG_DIR = HERE                                        # tests point this somewhere else
+LOG_DIR = symbiote_paths.data_dir()                  # SH8: the user's folder; tests point this somewhere else
 _lock = threading.Lock()
 
 

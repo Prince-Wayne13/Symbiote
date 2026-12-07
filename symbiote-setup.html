@@ -33,7 +33,7 @@ button.x{padding:4px 10px;color:var(--dim)}
 .item .btns{display:flex;gap:6px;align-items:center}
 .item .count{color:var(--dim);font-size:14px;margin-left:8px}
 .panel{border:1px solid var(--edge);border-top:0;padding:12px;margin:-6px 0 6px}
-.panel .info{color:var(--dim);font-size:14px;margin:0 0 8px}
+.card .info,.panel .info{color:var(--dim);font-size:14px;margin:0 0 8px}
 .panel .apps{max-height:320px;overflow:auto;margin-top:8px;border:1px solid var(--edge)}
 .panel label{display:flex;gap:10px;align-items:center;padding:7px 10px;border-bottom:1px solid var(--edge);cursor:pointer}
 .panel label:last-child{border-bottom:0}
@@ -86,6 +86,19 @@ button.x{padding:4px 10px;color:var(--dim)}
   <b>How fast should your answers change Symbiote?</b>
   <span>Symbiote starts with its own rules. Each answer you give moves them toward you.</span>
   <div class="row" id="speed" role="group" aria-label="How fast your answers change Symbiote"></div>
+</div>
+
+<h2>4. Send my logs</h2>
+<div class="card">
+  <b>Everything Symbiote has recorded, in one zip</b>
+  <span>This packs all the files Symbiote has saved on this computer (what you did, the guesses, your answers, the logs) into one zip file with a password. <b>Nothing is hidden or filtered in it</b>: window titles, file names and tab addresses are there as recorded. Nothing is sent for you. You send the file yourself.</span>
+  <div class="row"><button class="primary" id="exportGo">Make my zip</button></div>
+  <div id="exportOut" hidden>
+    <p class="info">Your zip is ready: <span id="exportInfo"></span></p>
+    <p class="info">Password (shown only now, write it down or copy it):</p>
+    <div class="row"><code id="exportPw" style="font-size:20px;letter-spacing:.08em"></code><button id="exportCopy">Copy password</button><button id="exportOpen">Show the file</button></div>
+    <p class="info"><b>Send the zip and the password by two different ways</b> (for example the zip by email and the password by message). Sent together, the password protects nothing.</p>
+  </div>
 </div>
 
 <div id="msg" role="status" aria-live="polite"></div>
@@ -252,6 +265,22 @@ function add(){
   save('Added.');
 }
 $('add').onclick=add;
+$('exportGo').onclick=async function(){
+  var b=$('exportGo');b.disabled=true;say('Making the zip...');
+  try{
+    var r=await api('/api/export',{method:'POST',body:{}});
+    $('exportInfo').textContent=r.path+' ('+r.files+' files, '+Math.max(1,Math.round(r.bytes/1024))+' KB)';
+    $('exportPw').textContent=r.password;$('exportOut').hidden=false;say('');
+  }catch(e){say('Could not make the zip: '+e.message,'bad')}
+  b.disabled=false;
+};
+$('exportCopy').onclick=function(){
+  var t=$('exportPw').textContent;
+  (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){say('Password copied.','ok')},function(){say('Could not copy. Select the password and copy it by hand.','bad')});
+};
+$('exportOpen').onclick=async function(){
+  try{var r=await api('/api/export/open',{method:'POST',body:{}});say(r.opened?'':'Could not open the folder. Look in the exports folder inside .symbiote.',r.opened?'':'bad')}catch(e){say(e.message,'bad')}
+};
 $('name').addEventListener('keydown',function(e){if(e.key==='Enter')add()});
 (async function boot(){
   try{

@@ -110,8 +110,11 @@ def test_preflight_only_for_our_extension(srv):
     assert opt(EXT, '/api/config')[0] == 403
 
 
-def test_default_folder_is_the_one_symbiote_watch_lives_in():
-    assert os.path.dirname(sb.log_path()) == os.path.dirname(os.path.abspath(sw.__file__))
+def test_default_folder_is_the_data_folder_not_the_program_folder():
+    # SH8: browser_tabs.jsonl sits in the user's data folder, beside front.jsonl
+    import symbiote_paths
+    assert os.path.dirname(sb.log_path()) == symbiote_paths.data_dir()
+    assert os.path.dirname(sb.log_path()) != os.path.dirname(os.path.abspath(sw.__file__))
     assert os.path.basename(sb.log_path()) == 'browser_tabs.jsonl'
 
 

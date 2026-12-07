@@ -352,3 +352,56 @@ Newest first. One entry per change set: what changed, why, how it was checked.
 
 **Not checked:** the page on your PC. **Not built:** ticking apps for each label (SH3 part 2).
 
+## 2026-12-07: SH8 part a, data folder
+
+**Changed**
+- `symbiote_paths.py` (new): one place that says where data lives (`~/.symbiote`, or `$SYMBIOTE_HOME`), and `migrate_legacy()`, which moves files an older version wrote beside the program (front, browser, input, device, setup, answers, learning files, log) into it. It never overwrites a file already there and never touches program files.
+- Front, browser, mascot, watcher (`setup.json`), the learning scripts' default folder and `tools/keep_running.py` now use that folder. The watcher, the mascot and `keep_running` call the move at start.
+- `tests/conftest.py` points `SYMBIOTE_HOME` at a temporary folder so tests never touch a real one. `tests/test_paths.py` (new, 5 tests); one old browser test changed because it checked the old place.
+
+**Checked:** 204 tests pass.
+**Not checked:** on your Dell. Your own data from before 7 Dec was already moved out by hand, so on your PC the first start may move nothing; look in `C:\Users\<you>\.symbiote` for `front.jsonl` after it runs.
+**Next:** 8b agreement text, 8c send-my-logs.
+
+## 2026-12-07: SH8 part b, agreement before recording
+
+**Changed**
+- `symbiote-agreement.html` (new): says what is recorded (window titles, key and mouse counts without letters, sound, lock and battery, file names in chosen folders, browser tab titles and addresses, your answers), that nothing is filtered, that it stays in `~/.symbiote` and is not sent anywhere, and how to stop and delete. A tick box enables "I agree, start Symbiote"; "No" records nothing. Three `[EDIT]` places are left for you.
+- `symbiote_paths.py`: `agreement_accepted()` and `accept_agreement()`; the answer is saved with a version in `agreement.json`.
+- `symbiote_watch.py`: `Daemon.start_recording()` now starts everything that watches (folders, front, input, device, daily loop), and only if the agreement is accepted; `POST /api/agreement` accepts and starts it without a restart. `/` and `/setup` redirect to `/agreement` until then; browser tabs and adding folders answer 403. Starting from the command line opens the agreement first.
+- `tests/test_agreement.py` (new, 8 tests); the `home` fixture now stands for someone who already agreed.
+
+**Checked:** 212 tests pass. The page was driven in headless Chromium: redirect to the agreement, button off until the box is ticked, accept leads to the setup page, recording starts, no script errors.
+**Checked in the code:** nothing in the program makes a request outside `127.0.0.1` (the text says nothing is sent, so this had to be true).
+**Not checked:** on your Dell. **Not legal advice:** have someone qualified read the text before it goes to people you do not know.
+**Next:** 8c send-my-logs.
+
+## 2026-12-07: SH8 part c, send my logs
+
+**Decided with you:** the zip holds everything in the data folder, unfiltered (all json and jsonl files, logs, answers, guesses, learning files, folder events) so you can graph and review. The privacy filter comes in months; until then the screen and the agreement say plainly that nothing is filtered. The password is made by Symbiote and shown on screen.
+
+**Changed**
+- `symbiote_export.py` (new): collects the data folder, writes `exports/symbiote-logs-<date>.zip` with AES-256 (`pyzipper`), password like `HV67-HMZD-888J-99QE` (16 characters, about 80 bits, no look-alike letters). Leaves out `session.json`, `.tmp` files and earlier exports. Refuses to write a zip if `pyzipper` is missing; it never falls back to weak zip encryption.
+- `symbiote_watch.py`: `POST /api/export` (makes the zip, returns path, password, file count) and `POST /api/export/open` (shows the folder); both need the session token.
+- `symbiote-setup.html`: section 4, "Make my zip", the password with Copy, "Show the file", and the advice to send the zip and the password by two different ways.
+- `symbiote-agreement.html`: one sentence about the zip. `requirements.txt`: `pyzipper`.
+- `tests/test_export.py` (new, 10 tests): contents, wrong or missing password refused, data not readable in the raw file, password not stored anywhere, API needs the token.
+
+**Checked:** 221 tests pass. In headless Chromium the button made a zip, showed the password, and the zip opened with that password.
+**Not checked:** on your Dell (the "Show the file" button uses `os.startfile`, which only exists on Windows). `pyzipper` inside the bundled installer (SH2).
+**Open:** the zip can get large after weeks (front.jsonl grows); nothing trims it yet.
+
+## 2026-12-07: SH5, the watcher restarts itself and says when it cannot
+
+**Changed**
+- `symbiote_supervisor.py` (new): `self_command()` (how the program starts itself: from source, or `Symbiote.exe <command>` once bundled), `quiet_streams()`, `supervise()` (the restart loop moved here from `tools/keep_running.py`, which now calls it), `watcher_status.json` and the `stop_requested` marker.
+- `symbiote_watch.py`: the background start launches `run` (the supervisor), which runs `serve` hidden and sends its output to `daemon.log`. `stop` and `/api/shutdown` write `stop_requested` first, so a deliberate stop is not undone. `pick-folder <file>` is a new command: the Tk folder dialog runs as a Symbiote process and writes the answer to a file (no `python -c`, no stdout). `main()` calls `quiet_streams()`.
+- `symbiote_mascot.py`: the bubble shows STOPPED (with the reason and "open Symbiote again") or RESTARTING; the mascot opens the bubble once when a "could not restart" note appears.
+- `tools/keep_running.py`: it started `symbiote_watch.py` with no command, which only launches a background copy and exits, so the loop would have counted quick "crashes". It now starts `serve`.
+- `tests/test_supervisor.py` (new, 15 tests).
+
+**Corrected:** the earlier plan said about 27 `print` calls could crash a program with no window. They cannot: `print()` with no stdout does nothing in Python. What does crash is a direct `sys.stderr.write()` (argparse errors, some libraries), so `quiet_streams()` stays as cheap insurance, but it was not a large risk. No `print` call was edited.
+
+**Checked:** 236 tests pass. Live on Linux: started in the background (supervisor plus watcher), killed the watcher and it came back with a new process in about 5 s, `stop` ended both and it stayed stopped, a watcher that fails at once was tried 5 times (about 15 s with the 5 s waits cut by startup) and then recorded `gave_up` and ended.
+**Not checked:** Windows (hidden child windows via `CREATE_NO_WINDOW`, the Tk and PowerShell pickers, the mascot bubble on screen). The bundled program (SH2).
+**Found:** a stop while the watcher is mid-start can leave `stop_requested` behind; it is cleared at the next start.

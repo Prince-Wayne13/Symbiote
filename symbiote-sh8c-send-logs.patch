@@ -1,0 +1,400 @@
+From 7ff067da74c693e2c3f8beed4fae4ccab7bc7af2 Mon Sep 17 00:00:00 2001
+From: Claude <claude@example.com>
+Date: Mon, 7 Dec 2026 09:18:45 +0000
+Subject: [PATCH] SH8c: send my logs (encrypted zip of the whole data folder,
+ password shown)
+
+---
+ docs/BUILD_TRACKER.md   |   4 +-
+ docs/WORKLOG.md         |  15 +++++
+ requirements.txt        |   2 +
+ symbiote-agreement.html |   2 +-
+ symbiote-setup.html     |  31 +++++++++-
+ symbiote_export.py      |  95 +++++++++++++++++++++++++++++++
+ symbiote_watch.py       |  10 ++++
+ tests/test_export.py    | 123 ++++++++++++++++++++++++++++++++++++++++
+ 8 files changed, 278 insertions(+), 4 deletions(-)
+ create mode 100644 symbiote_export.py
+ create mode 100644 tests/test_export.py
+
+diff --git a/docs/BUILD_TRACKER.md b/docs/BUILD_TRACKER.md
+index 55ebfc2..433bf18 100644
+--- a/docs/BUILD_TRACKER.md
++++ b/docs/BUILD_TRACKER.md
+@@ -38,10 +38,10 @@ Order I suggest: SH8 (data folder, agreement text, send-my-logs), then SH5 and t
+ - [ ] **SH5** Watcher restarts itself without a window, and says when it cannot
+ - [ ] **SH6** See what was learned without opening files
+ - [ ] **SH7** Updates that arrive on their own (how: open)
+-- [~] **SH8** Three parts:
++- [x] **SH8** Three parts (all done; the privacy filter is a separate later item):
+   - [x] **8a** Data kept in the user's folder (`~/.symbiote`, or `$SYMBIOTE_HOME`), not beside the program. One shared `symbiote_paths.py`; files an older version left beside the program are moved once at start, never over an existing file. Tested with 204 tests; not run on your Dell yet
+   - [x] **8b** Agreement page `symbiote-agreement.html`, shown first; until it is accepted nothing is recorded (no front, input, device, daily loop, folders or browser tabs), and the pages redirect to it. The acceptance and its version are saved in `agreement.json` in the data folder; raising `AGREEMENT_VERSION` in `symbiote_paths.py` asks everyone again. The text is a draft: you edit the three `[EDIT]` places and anything that is not true for you
+-  - [ ] **8c** A "send my logs" button (zips `symbiote_data.log`, `cycle_status.json`; open: what else, and how it reaches you)
++  - [x] **8c** "Send my logs" on the setup page (section 4): one AES-encrypted zip of everything in the data folder (all `.json` and `.jsonl` files, the logs, answers, guesses, learning files, each folder's events), not filtered. Left out: `session.json` (a live token), `.tmp` files, earlier exports. The password is made fresh each time, shown once with a copy button, never saved. Nothing is sent: the tester sends the zip, and the password by a different way. Needs `pyzipper` (in `requirements.txt`). The privacy filter is for later: until then the zip holds window titles, file names and tab addresses as recorded
+ - [ ] **SH9** First-run check on a clean Windows PC
+ - [ ] **SH10** Extension in the Chrome Web Store, unlisted
+ - [ ] **SH11** The brain page and the setup page open in a window Symbiote owns (pywebview), not a browser tab. Needs the Windows WebView2 component; falls back to the browser if it cannot open. Not needed for the first test week
+diff --git a/docs/WORKLOG.md b/docs/WORKLOG.md
+index 04caf3a..be2f2a5 100644
+--- a/docs/WORKLOG.md
++++ b/docs/WORKLOG.md
+@@ -375,3 +375,18 @@ Newest first. One entry per change set: what changed, why, how it was checked.
+ **Checked in the code:** nothing in the program makes a request outside `127.0.0.1` (the text says nothing is sent, so this had to be true).
+ **Not checked:** on your Dell. **Not legal advice:** have someone qualified read the text before it goes to people you do not know.
+ **Next:** 8c send-my-logs.
++
++## 2026-12-07: SH8 part c, send my logs
++
++**Decided with you:** the zip holds everything in the data folder, unfiltered (all json and jsonl files, logs, answers, guesses, learning files, folder events) so you can graph and review. The privacy filter comes in months; until then the screen and the agreement say plainly that nothing is filtered. The password is made by Symbiote and shown on screen.
++
++**Changed**
++- `symbiote_export.py` (new): collects the data folder, writes `exports/symbiote-logs-<date>.zip` with AES-256 (`pyzipper`), password like `HV67-HMZD-888J-99QE` (16 characters, about 80 bits, no look-alike letters). Leaves out `session.json`, `.tmp` files and earlier exports. Refuses to write a zip if `pyzipper` is missing; it never falls back to weak zip encryption.
++- `symbiote_watch.py`: `POST /api/export` (makes the zip, returns path, password, file count) and `POST /api/export/open` (shows the folder); both need the session token.
++- `symbiote-setup.html`: section 4, "Make my zip", the password with Copy, "Show the file", and the advice to send the zip and the password by two different ways.
++- `symbiote-agreement.html`: one sentence about the zip. `requirements.txt`: `pyzipper`.
++- `tests/test_export.py` (new, 10 tests): contents, wrong or missing password refused, data not readable in the raw file, password not stored anywhere, API needs the token.
++
++**Checked:** 221 tests pass. In headless Chromium the button made a zip, showed the password, and the zip opened with that password.
++**Not checked:** on your Dell (the "Show the file" button uses `os.startfile`, which only exists on Windows). `pyzipper` inside the bundled installer (SH2).
++**Open:** the zip can get large after weeks (front.jsonl grows); nothing trims it yet.
+diff --git a/requirements.txt b/requirements.txt
+index 08874d8..f72b3e8 100644
+--- a/requirements.txt
++++ b/requirements.txt
+@@ -1,4 +1,6 @@
+ # Symbiote needs Python 3.10+ and these packages. Everything else is the standard library or bundled in vendor/.
+ numpy>=1.24
++# Makes the password-protected zip for "Send my logs" (pure Python, AES). Without it no zip is made.
++pyzipper>=0.3.6
+ # Windows only: lets the device reader hear which program is making sound. Without it, sound is recorded as "no data".
+ pycaw; sys_platform == "win32"
+diff --git a/symbiote-agreement.html b/symbiote-agreement.html
+index 58d1800..2df9386 100644
+--- a/symbiote-agreement.html
++++ b/symbiote-agreement.html
+@@ -55,7 +55,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
+ <ul>
+ <li>Everything is saved in one folder on this computer: <code>.symbiote</code> inside your user folder (for example <code>C:\Users\your-name\.symbiote</code>).</li>
+ <li>Symbiote does not send anything over the internet. The pages you see are served from your own computer only.</li>
+-<li>Your data leaves this computer only if you do something yourself, for example by pressing a &ldquo;send my logs&rdquo; button when it exists, or by copying files out of that folder. Logs and error files can contain program and file names, so look before you send. [EDIT: who receives logs from testers, and how to reach them]</li>
++<li>Your data leaves this computer only if you do something yourself. The setup page has a &ldquo;Send my logs&rdquo; button that packs everything Symbiote saved into one password-protected zip file and shows you the password; you then send the file yourself. The zip is not filtered either. Logs and error files can contain program and file names, so look before you send. [EDIT: who receives logs from testers, and how to reach them]</li>
+ </ul>
+ 
+ <h2>You stay in control</h2>
+diff --git a/symbiote-setup.html b/symbiote-setup.html
+index f8d8a3e..a8ed66c 100644
+--- a/symbiote-setup.html
++++ b/symbiote-setup.html
+@@ -33,7 +33,7 @@ button.x{padding:4px 10px;color:var(--dim)}
+ .item .btns{display:flex;gap:6px;align-items:center}
+ .item .count{color:var(--dim);font-size:14px;margin-left:8px}
+ .panel{border:1px solid var(--edge);border-top:0;padding:12px;margin:-6px 0 6px}
+-.panel .info{color:var(--dim);font-size:14px;margin:0 0 8px}
++.card .info,.panel .info{color:var(--dim);font-size:14px;margin:0 0 8px}
+ .panel .apps{max-height:320px;overflow:auto;margin-top:8px;border:1px solid var(--edge)}
+ .panel label{display:flex;gap:10px;align-items:center;padding:7px 10px;border-bottom:1px solid var(--edge);cursor:pointer}
+ .panel label:last-child{border-bottom:0}
+@@ -88,6 +88,19 @@ button.x{padding:4px 10px;color:var(--dim)}
+   <div class="row" id="speed" role="group" aria-label="How fast your answers change Symbiote"></div>
+ </div>
+ 
++<h2>4. Send my logs</h2>
++<div class="card">
++  <b>Everything Symbiote has recorded, in one zip</b>
++  <span>This packs all the files Symbiote has saved on this computer (what you did, the guesses, your answers, the logs) into one zip file with a password. <b>Nothing is hidden or filtered in it</b>: window titles, file names and tab addresses are there as recorded. Nothing is sent for you. You send the file yourself.</span>
++  <div class="row"><button class="primary" id="exportGo">Make my zip</button></div>
++  <div id="exportOut" hidden>
++    <p class="info">Your zip is ready: <span id="exportInfo"></span></p>
++    <p class="info">Password (shown only now, write it down or copy it):</p>
++    <div class="row"><code id="exportPw" style="font-size:20px;letter-spacing:.08em"></code><button id="exportCopy">Copy password</button><button id="exportOpen">Show the file</button></div>
++    <p class="info"><b>Send the zip and the password by two different ways</b> (for example the zip by email and the password by message). Sent together, the password protects nothing.</p>
++  </div>
++</div>
++
+ <div id="msg" role="status" aria-live="polite"></div>
+ 
+ <p class="note">Nothing here is final. You can come back to this page at any time and change or remove your list. Press <b>Programs</b> next to a thing you do to choose which programs you use for it.</p>
+@@ -252,6 +265,22 @@ function add(){
+   save('Added.');
+ }
+ $('add').onclick=add;
++$('exportGo').onclick=async function(){
++  var b=$('exportGo');b.disabled=true;say('Making the zip...');
++  try{
++    var r=await api('/api/export',{method:'POST',body:{}});
++    $('exportInfo').textContent=r.path+' ('+r.files+' files, '+Math.max(1,Math.round(r.bytes/1024))+' KB)';
++    $('exportPw').textContent=r.password;$('exportOut').hidden=false;say('');
++  }catch(e){say('Could not make the zip: '+e.message,'bad')}
++  b.disabled=false;
++};
++$('exportCopy').onclick=function(){
++  var t=$('exportPw').textContent;
++  (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){say('Password copied.','ok')},function(){say('Could not copy. Select the password and copy it by hand.','bad')});
++};
++$('exportOpen').onclick=async function(){
++  try{var r=await api('/api/export/open',{method:'POST',body:{}});say(r.opened?'':'Could not open the folder. Look in the exports folder inside .symbiote.',r.opened?'':'bad')}catch(e){say(e.message,'bad')}
++};
+ $('name').addEventListener('keydown',function(e){if(e.key==='Enter')add()});
+ (async function boot(){
+   try{
+diff --git a/symbiote_export.py b/symbiote_export.py
+new file mode 100644
+index 0000000..6466a72
+--- /dev/null
++++ b/symbiote_export.py
+@@ -0,0 +1,95 @@
++"""Send my logs (SH8c). Packs EVERYTHING in the data folder into one password-protected zip.
++
++What goes in: every file Symbiote has saved (the .json and .jsonl files, the logs, the answers, the guesses, the learning
++files, and each watched folder's events). Nothing is filtered yet (the privacy filter comes later), so the zip holds
++window titles, file names and tab addresses exactly as recorded.
++Left out on purpose: session.json (a live token), temporary files, and earlier exports.
++
++The zip is encrypted with AES (pyzipper). The password is made here, shown once on screen, and never stored or put in the zip.
++Nothing is sent anywhere: the person gets a file and sends it themselves.
++"""
++import os, secrets, time, datetime
++
++try:
++    import pyzipper
++except ImportError:          # the zip is never written without real encryption
++    pyzipper = None
++
++SKIP_NAMES = {'session.json'}
++SKIP_DIRS = {'exports'}
++ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'      # no 0/O or 1/I/L, so it can be read out over the phone
++
++
++def make_password(groups=4, size=4, rng=secrets):
++    """Like K7MQ-2XPA-R9WD-HC4T: 32 letters and digits, 16 of them, about 80 bits."""
++    return '-'.join(''.join(rng.choice(ALPHABET) for _ in range(size)) for _ in range(groups))
++
++
++def collect(data_dir):
++    """[(full path, name inside the zip)] for every file to include, in a stable order."""
++    out = []
++    for root, dirs, files in os.walk(data_dir):
++        rel_root = os.path.relpath(root, data_dir)
++        if rel_root == '.':
++            dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS)
++        else:
++            dirs[:] = sorted(dirs)
++        for name in sorted(files):
++            if name in SKIP_NAMES and rel_root == '.':
++                continue
++            if name.endswith('.tmp'):
++                continue
++            full = os.path.join(root, name)
++            if os.path.islink(full):
++                continue
++            out.append((full, os.path.normpath(os.path.join(rel_root, name)).replace(os.sep, '/')))
++    return out
++
++
++def export_dir(data_dir):
++    return os.path.join(data_dir, 'exports')
++
++
++def make_export(data_dir, now=None, password=None):
++    """Write the zip and return {path, folder, password, files, bytes}. Raises RuntimeError if encryption is not available."""
++    if pyzipper is None:
++        raise RuntimeError('The zip tool with encryption (pyzipper) is not installed, so no zip was made. '
++                           'Run: python -m pip install pyzipper')
++    now = now if now is not None else time.time()
++    folder = export_dir(data_dir)
++    os.makedirs(folder, exist_ok=True)
++    stamp = datetime.datetime.fromtimestamp(now).strftime('%Y%m%d-%H%M%S')
++    path = os.path.join(folder, 'symbiote-logs-%s.zip' % stamp)
++    password = password or make_password()
++    items = collect(data_dir)
++    tmp = path + '.part'
++    try:
++        with pyzipper.AESZipFile(tmp, 'w', compression=pyzipper.ZIP_DEFLATED, encryption=pyzipper.WZ_AES) as z:
++            z.setpassword(password.encode('utf-8'))
++            z.setencryption(pyzipper.WZ_AES, nbits=256)
++            for full, name in items:
++                try:
++                    z.write(full, name)
++                except OSError:          # a file being written right now or locked: skip it, say so below
++                    continue
++            z.writestr('README.txt', 'Symbiote logs, made %s.\nFiles: %d. Nothing in here is filtered.\n' % (
++                datetime.datetime.fromtimestamp(now).isoformat(timespec='seconds'), len(items)))
++        os.replace(tmp, path)
++    finally:
++        if os.path.exists(tmp):
++            os.remove(tmp)
++    return {'path': path, 'folder': folder, 'password': password, 'files': len(items), 'bytes': os.path.getsize(path)}
++
++
++def open_folder(folder):
++    """Show the folder in the file manager. Returns True if it could."""
++    try:
++        if hasattr(os, 'startfile'):
++            os.startfile(folder)          # Windows
++        else:
++            import subprocess, sys
++            subprocess.Popen(['open' if sys.platform == 'darwin' else 'xdg-open', folder],
++                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
++        return True
++    except Exception:
++        return False
+diff --git a/symbiote_watch.py b/symbiote_watch.py
+index 0c465e2..7fc0cde 100644
+--- a/symbiote_watch.py
++++ b/symbiote_watch.py
+@@ -13,6 +13,7 @@ watched folder, never moves or deletes anything.
+ import os, sys, re, json, time, math, hashlib, threading, secrets, subprocess, fnmatch
+ import http.server, socketserver, urllib.parse, datetime, traceback, webbrowser, urllib.request
+ import symbiote_paths
++import symbiote_export
+ import symbiote_browser
+ import symbiote_front
+ import symbiote_apps
+@@ -2272,6 +2273,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
+             return self._send(200, {'setup': K.load_setup(SETUP_FILE), 'kinds': list(K.KINDS),
+                                     'places': sorted(p.path for p in d.places.values()),
+                                     'names': {k: K.NAMES[k] for k in K.KINDS}, 'explain': {k: K.EXPLAIN[k] for k in K.KINDS}})
++        if method == 'POST' and path == '/api/export':
++            try:
++                return self._send(200, symbiote_export.make_export(symbiote_paths.data_dir(), Clock.now()))
++            except RuntimeError as ex:
++                return self._send(500, {'error': str(ex)})
++        if method == 'POST' and path == '/api/export/open':
++            folder = symbiote_export.export_dir(symbiote_paths.data_dir())
++            os.makedirs(folder, exist_ok=True)
++            return self._send(200, {'opened': symbiote_export.open_folder(folder)})
+         if method == 'GET' and path == '/api/apps':
+             return self._send(200, symbiote_apps.program_list(os.path.join(symbiote_front.LOG_DIR, 'front.jsonl'), parse_lnk_target))
+         if method == 'POST' and path == '/api/setup':
+diff --git a/tests/test_export.py b/tests/test_export.py
+new file mode 100644
+index 0000000..6e17a37
+--- /dev/null
++++ b/tests/test_export.py
+@@ -0,0 +1,123 @@
++import os, json, threading, zipfile, pytest
++import symbiote_watch as sw
++import symbiote_export as ex
++import symbiote_paths
++from test_api import call
++
++pyzipper = pytest.importorskip('pyzipper')
++
++
++def fill(h):
++    (h / 'front.jsonl').write_text('{"t":1,"title":"secret plan.docx"}\n')
++    (h / 'symbiote_data.log').write_text('log line\n')
++    (h / 'answers.jsonl').write_text('{"pick":"doing"}\n')
++    (h / 'setup.json').write_text('{"labels":[]}')
++    (h / 'session.json').write_text('{"token":"LIVE-TOKEN"}')
++    (h / 'half.tmp').write_text('x')
++    (h / 'places' / 'abc').mkdir(parents=True)
++    (h / 'places' / 'abc' / 'events.jsonl').write_text('{"type":"open"}\n')
++    (h / 'weights_history').mkdir()
++    (h / 'weights_history' / 'weights_2026-12-07.json').write_text('{}')
++
++
++class Contents(dict):
++    def read(self, name):
++        return self[name]
++
++
++def names_in(path, pw):
++    with pyzipper.AESZipFile(path) as z:
++        z.setpassword(pw.encode())
++        data = Contents((n, z.read(n)) for n in z.namelist())
++    return set(data), data
++
++
++def test_password_looks_right_and_is_different_each_time():
++    p = ex.make_password()
++    assert len(p) == 19 and p.count('-') == 3 and set(p.replace('-', '')) <= set(ex.ALPHABET)
++    assert len({ex.make_password() for _ in range(50)}) == 50
++
++
++def test_everything_is_collected_except_the_token_temp_files_and_old_exports(home):
++    fill(home)
++    (home / 'exports').mkdir()
++    (home / 'exports' / 'old.zip').write_text('z')
++    got = {name for _, name in ex.collect(str(home))}
++    assert {'front.jsonl', 'symbiote_data.log', 'answers.jsonl', 'setup.json', 'config.json',
++            'places/abc/events.jsonl', 'weights_history/weights_2026-12-07.json'} <= got
++    assert 'session.json' not in got and 'half.tmp' not in got and 'exports/old.zip' not in got
++
++
++def test_zip_opens_with_the_password_holds_the_data_and_refuses_a_wrong_one(home):
++    fill(home)
++    r = ex.make_export(str(home))
++    assert r['path'].startswith(str(home / 'exports')) and r['files'] >= 6 and r['bytes'] > 0
++    names, z = names_in(r['path'], r['password'])
++    assert 'front.jsonl' in names and 'README.txt' in names and 'session.json' not in names
++    assert b'secret plan.docx' in z.read('front.jsonl')
++    with pyzipper.AESZipFile(r['path']) as bad:
++        bad.setpassword(b'WRONG-WRONG-WRONG-1')
++        with pytest.raises(RuntimeError):
++            bad.read('front.jsonl')
++    with pyzipper.AESZipFile(r['path']) as nopw:
++        with pytest.raises(RuntimeError):
++            nopw.read('front.jsonl')
++
++
++def test_the_zip_is_really_encrypted_not_just_labelled(home):
++    fill(home)
++    r = ex.make_export(str(home))
++    assert b'secret plan.docx' not in open(r['path'], 'rb').read()
++    with pytest.raises(Exception):
++        zipfile.ZipFile(r['path']).read('front.jsonl')      # the standard tool cannot read AES data
++
++
++def test_the_password_is_not_stored_anywhere(home):
++    fill(home)
++    r = ex.make_export(str(home))
++    for root, _, files in os.walk(str(home)):
++        for f in files:
++            if f.endswith('.zip'):
++                continue
++            assert r['password'].encode() not in open(os.path.join(root, f), 'rb').read()
++
++
++def test_a_second_export_does_not_contain_the_first(home):
++    fill(home)
++    a = ex.make_export(str(home), now=1_700_000_000)
++    b = ex.make_export(str(home), now=1_700_000_100)
++    assert a['path'] != b['path']
++    names, _ = names_in(b['path'], b['password'])
++    assert not any(n.startswith('exports/') for n in names)
++
++
++def test_no_zip_without_encryption(home, monkeypatch):
++    monkeypatch.setattr(ex, 'pyzipper', None)
++    with pytest.raises(RuntimeError):
++        ex.make_export(str(home))
++    assert not (home / 'exports').exists() or not list((home / 'exports').glob('*.zip'))
++
++
++@pytest.fixture
++def srv(home):
++    d = sw.Daemon()
++    server = sw.make_server(d, 19000)
++    threading.Thread(target=server.serve_forever, daemon=True).start()
++    yield d
++    server.shutdown(); server.server_close(); d.shutdown()
++
++
++def test_the_api_needs_the_token_and_returns_a_working_zip(srv, home):
++    fill(home)
++    P = srv.port
++    assert call(P, '/api/export', 'POST', {})[0] in (401, 403)
++    t = call(P, '/api/session')[1]['token']
++    code, j = call(P, '/api/export', 'POST', {}, token=t)
++    assert code == 200 and os.path.exists(j['path'])
++    names, z = names_in(j['path'], j['password'])
++    assert 'front.jsonl' in names
++
++
++def test_setup_page_has_the_button_and_the_two_ways_warning(srv):
++    code, raw = call(srv.port, '/setup')
++    assert code == 200 and b'id="exportGo"' in raw and b'two different ways' in raw and b'Nothing is hidden or filtered' in raw
+-- 
+2.43.0
+

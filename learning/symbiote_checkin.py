@@ -16,7 +16,7 @@ Every number is a guess to tune on real days (R-10).
 import os, sys, json, time, random, argparse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
+ROOT = os.environ.get('SYMBIOTE_HOME') or os.path.join(os.path.expanduser('~'), '.symbiote')     # the data folder (SH8), not the program folder
 KINDS = ('learning', 'doing', 'resting', 'stuck')
 NAMES = {'learning': 'Learning', 'doing': 'Doing', 'resting': 'Resting', 'stuck': 'Stuck',
          'something_else': 'Something else', 'skip': 'Skip'}

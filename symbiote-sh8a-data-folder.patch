@@ -1,0 +1,420 @@
+From bd094c5ca54963c5fa4e6f1ae19db73643be409f Mon Sep 17 00:00:00 2001
+From: Claude <claude@example.com>
+Date: Mon, 7 Dec 2026 09:06:57 +0000
+Subject: [PATCH] SH8a: keep data in the user's folder (symbiote_paths), move
+ old data once
+
+---
+ docs/BUILD_TRACKER.md        |  5 +++-
+ docs/WORKLOG.md              | 10 +++++++
+ learning/symbiote_checkin.py |  2 +-
+ learning/symbiote_cycle.py   |  2 +-
+ learning/symbiote_guess.py   |  3 +-
+ learning/symbiote_learn.py   |  3 +-
+ learning/symbiote_review.py  |  3 +-
+ symbiote_browser.py          |  3 +-
+ symbiote_front.py            |  4 ++-
+ symbiote_mascot.py           |  4 ++-
+ symbiote_paths.py            | 55 ++++++++++++++++++++++++++++++++++++
+ symbiote_watch.py            |  4 ++-
+ tests/conftest.py            |  4 ++-
+ tests/test_browser.py        |  7 +++--
+ tests/test_paths.py          | 50 ++++++++++++++++++++++++++++++++
+ tools/keep_running.py        |  7 ++++-
+ 16 files changed, 152 insertions(+), 14 deletions(-)
+ create mode 100644 symbiote_paths.py
+ create mode 100644 tests/test_paths.py
+
+diff --git a/docs/BUILD_TRACKER.md b/docs/BUILD_TRACKER.md
+index 3f5fca6..97c7e67 100644
+--- a/docs/BUILD_TRACKER.md
++++ b/docs/BUILD_TRACKER.md
+@@ -38,7 +38,10 @@ Order I suggest: SH8 (data folder, agreement text, send-my-logs), then SH5 and t
+ - [ ] **SH5** Watcher restarts itself without a window, and says when it cannot
+ - [ ] **SH6** See what was learned without opening files
+ - [ ] **SH7** Updates that arrive on their own (how: open)
+-- [ ] **SH8** Data kept in the user's folder, not beside the program; privacy and agreement text; a "send my logs" button
++- [~] **SH8** Three parts:
++  - [x] **8a** Data kept in the user's folder (`~/.symbiote`, or `$SYMBIOTE_HOME`), not beside the program. One shared `symbiote_paths.py`; files an older version left beside the program are moved once at start, never over an existing file. Tested with 204 tests; not run on your Dell yet
++  - [ ] **8b** Privacy and agreement text, shown and accepted before first use (to be written; you edit it)
++  - [ ] **8c** A "send my logs" button (zips `symbiote_data.log`, `cycle_status.json`; open: what else, and how it reaches you)
+ - [ ] **SH9** First-run check on a clean Windows PC
+ - [ ] **SH10** Extension in the Chrome Web Store, unlisted
+ - [ ] **SH11** The brain page and the setup page open in a window Symbiote owns (pywebview), not a browser tab. Needs the Windows WebView2 component; falls back to the browser if it cannot open. Not needed for the first test week
+diff --git a/docs/WORKLOG.md b/docs/WORKLOG.md
+index 7581ff8..60500a5 100644
+--- a/docs/WORKLOG.md
++++ b/docs/WORKLOG.md
+@@ -352,3 +352,13 @@ Newest first. One entry per change set: what changed, why, how it was checked.
+ 
+ **Not checked:** the page on your PC. **Not built:** ticking apps for each label (SH3 part 2).
+ 
++## 2026-12-07: SH8 part a, data folder
++
++**Changed**
++- `symbiote_paths.py` (new): one place that says where data lives (`~/.symbiote`, or `$SYMBIOTE_HOME`), and `migrate_legacy()`, which moves files an older version wrote beside the program (front, browser, input, device, setup, answers, learning files, log) into it. It never overwrites a file already there and never touches program files.
++- Front, browser, mascot, watcher (`setup.json`), the learning scripts' default folder and `tools/keep_running.py` now use that folder. The watcher, the mascot and `keep_running` call the move at start.
++- `tests/conftest.py` points `SYMBIOTE_HOME` at a temporary folder so tests never touch a real one. `tests/test_paths.py` (new, 5 tests); one old browser test changed because it checked the old place.
++
++**Checked:** 204 tests pass.
++**Not checked:** on your Dell. Your own data from before 7 Dec was already moved out by hand, so on your PC the first start may move nothing; look in `C:\Users\<you>\.symbiote` for `front.jsonl` after it runs.
++**Next:** 8b agreement text, 8c send-my-logs.
+diff --git a/learning/symbiote_checkin.py b/learning/symbiote_checkin.py
+index 8551b73..6cfa3ff 100644
+--- a/learning/symbiote_checkin.py
++++ b/learning/symbiote_checkin.py
+@@ -16,7 +16,7 @@ Every number is a guess to tune on real days (R-10).
+ import os, sys, json, time, random, argparse
+ 
+ HERE = os.path.dirname(os.path.abspath(__file__))
+-ROOT = os.path.dirname(HERE)
++ROOT = os.environ.get('SYMBIOTE_HOME') or os.path.join(os.path.expanduser('~'), '.symbiote')     # the data folder (SH8), not the program folder
+ KINDS = ('learning', 'doing', 'resting', 'stuck')
+ NAMES = {'learning': 'Learning', 'doing': 'Doing', 'resting': 'Resting', 'stuck': 'Stuck',
+          'something_else': 'Something else', 'skip': 'Skip'}
+diff --git a/learning/symbiote_cycle.py b/learning/symbiote_cycle.py
+index 5382463..396c951 100644
+--- a/learning/symbiote_cycle.py
++++ b/learning/symbiote_cycle.py
+@@ -13,7 +13,7 @@ Files in data_dir:  time_table.jsonl, weights.json, receipts.jsonl (written by t
+ import os, sys, json, time, datetime, threading, logging
+ 
+ HERE = os.path.dirname(os.path.abspath(__file__))
+-ROOT = os.path.dirname(HERE)
++ROOT = os.environ.get('SYMBIOTE_HOME') or os.path.join(os.path.expanduser('~'), '.symbiote')     # the data folder (SH8), not the program folder
+ if HERE not in sys.path:
+     sys.path.insert(0, HERE)
+ 
+diff --git a/learning/symbiote_guess.py b/learning/symbiote_guess.py
+index 83043ab..6c6b67c 100644
+--- a/learning/symbiote_guess.py
++++ b/learning/symbiote_guess.py
+@@ -12,6 +12,7 @@ The receipt keeps the raw measure of EVERY clue (silent ones and no-data ones to
+ import os, sys, json, time, argparse
+ 
+ HERE = os.path.dirname(os.path.abspath(__file__))
++_DATA = os.environ.get('SYMBIOTE_HOME') or os.path.join(os.path.expanduser('~'), '.symbiote')     # the data folder (SH8)
+ sys.path.insert(0, HERE)
+ import symbiote_clues as sc
+ import symbiote_combine as sb
+@@ -153,7 +154,7 @@ def main(argv=None):
+     ap = argparse.ArgumentParser()
+     sub = ap.add_subparsers(dest='cmd', required=True)
+     r = sub.add_parser('run')
+-    r.add_argument('data_dir', nargs='?', default=os.path.dirname(HERE))
++    r.add_argument('data_dir', nargs='?', default=_DATA)
+     r.add_argument('--out')
+     r.add_argument('--weights')
+     r.add_argument('--app-lists')
+diff --git a/learning/symbiote_learn.py b/learning/symbiote_learn.py
+index 14072f0..fef647a 100644
+--- a/learning/symbiote_learn.py
++++ b/learning/symbiote_learn.py
+@@ -30,6 +30,7 @@ PREDICT FIRST then learn, so the accuracy it prints is honest (it never saw the
+ import os, sys, json, time, argparse, datetime
+ 
+ HERE = os.path.dirname(os.path.abspath(__file__))
++_DATA = os.environ.get('SYMBIOTE_HOME') or os.path.join(os.path.expanduser('~'), '.symbiote')     # the data folder (SH8)
+ sys.path.insert(0, HERE)
+ import symbiote_clues as sc
+ import symbiote_combine as sb
+@@ -297,7 +298,7 @@ def run(data_dir, prior_n=PRIOR_N, answer_weight=None, keep_days=7, save=True):
+ def main(argv=None):
+     ap = argparse.ArgumentParser()
+     ap.add_argument('cmd', choices=('run', 'report'))
+-    ap.add_argument('data_dir', nargs='?', default=os.path.dirname(HERE))
++    ap.add_argument('data_dir', nargs='?', default=_DATA)
+     ap.add_argument('--prior', type=float, default=PRIOR_N)
+     ap.add_argument('--answer-weight', type=float, default=None)
+     ap.add_argument('--keep-days', type=int, default=7)
+diff --git a/learning/symbiote_review.py b/learning/symbiote_review.py
+index c53b346..732c12b 100644
+--- a/learning/symbiote_review.py
++++ b/learning/symbiote_review.py
+@@ -13,6 +13,7 @@ import os, sys, json, argparse, datetime
+ from collections import Counter
+ 
+ HERE = os.path.dirname(os.path.abspath(__file__))
++_DATA = os.environ.get('SYMBIOTE_HOME') or os.path.join(os.path.expanduser('~'), '.symbiote')     # the data folder (SH8)
+ sys.path.insert(0, HERE)
+ import symbiote_measure as sm
+ import symbiote_guess as sg
+@@ -216,7 +217,7 @@ def review(d):
+ 
+ def main(argv=None):
+     ap = argparse.ArgumentParser()
+-    ap.add_argument('data_dir', nargs='?', default=os.path.dirname(HERE))
++    ap.add_argument('data_dir', nargs='?', default=_DATA)
+     ap.add_argument('--out', default=None)
+     a = ap.parse_args(argv)
+     text = review(a.data_dir)
+diff --git a/symbiote_browser.py b/symbiote_browser.py
+index 57b58e9..1d2756f 100644
+--- a/symbiote_browser.py
++++ b/symbiote_browser.py
+@@ -5,12 +5,13 @@ site name, tab title and address (decision R-11: no privacy limits), and the lay
+ with the other pages on screen when split. Unknown fields are still dropped, so the file stays a known shape.
+ """
+ import os, re, json, threading
++import symbiote_paths
+ 
+ EXTENSION_ID = 'hkpgfimpkaepekakfeilhlnnbbpnpaco'          # fixed by the "key" in symbiote-browser/manifest.json
+ KINDS = ('video', 'ai_chat', 'docs', 'mail', 'social', 'code', 'search', 'pdf', 'other')
+ BROWSERS = ('chrome', 'edge', 'other')
+ HERE = os.path.dirname(os.path.abspath(__file__))   # the folder symbiote_watch.py lives in
+-LOG_DIR = HERE                                        # tests point this somewhere else
++LOG_DIR = symbiote_paths.data_dir()                  # SH8: the user's folder; tests point this somewhere else
+ _lock = threading.Lock()
+ 
+ 
+diff --git a/symbiote_front.py b/symbiote_front.py
+index b56723a..1e3d29b 100644
+--- a/symbiote_front.py
++++ b/symbiote_front.py
+@@ -6,8 +6,10 @@ Settings (config.json): front_enabled, front_poll_seconds, front_heartbeat_secon
+ """
+ import os, sys, time, json, threading, logging
+ 
++import symbiote_paths
++
+ HERE = os.path.dirname(os.path.abspath(__file__))
+-LOG_DIR = HERE
++LOG_DIR = symbiote_paths.data_dir()      # SH8: the user's folder, not beside the program
+ 
+ 
+ def get_logger():
+diff --git a/symbiote_mascot.py b/symbiote_mascot.py
+index dda6530..2ce7c9e 100644
+--- a/symbiote_mascot.py
++++ b/symbiote_mascot.py
+@@ -28,6 +28,7 @@ MC1 shows placeholder report text. Real reports and "you are in folder X" arrive
+ import os, sys, json, math, time, struct, random, threading, webbrowser, urllib.request
+ 
+ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
++import symbiote_paths
+ import symbiote_front        # for the shared log (symbiote_data.log)
+ 
+ # Settings (design 5.13). Read from the same config.json as the daemon; these are the fallbacks.
+@@ -47,7 +48,7 @@ WALK_STEP, WALK_MS, WALK_PAUSE_MS = 6, 45, 1500   # pixels per step, ms per step
+ RANDOM_EVERY = (25, 60)   # seconds between animations it picks by itself
+ CHECKIN_POLL_SECONDS = 2  # how often it looks at the front-window line to see whether it is time to ask
+ CHECKIN_SECOND_SECONDS = 30   # time to give for the second row once the first tap is made
+-DATA_DIR = os.path.dirname(os.path.abspath(__file__))     # where front.jsonl, setup.json and answers.jsonl live
++DATA_DIR = symbiote_paths.data_dir()     # where front.jsonl, setup.json and answers.jsonl live (SH8: the user's folder)
+ 
+ # Animations built from pictures: name -> frames as (picture, window lift in pixels; negative is up) and ms per frame.
+ _JUMP = [('c-bot-jump-1', 0), ('c-bot-jump-2', -10), ('c-bot-jump-3', -22), ('c-bot-jump-2', -10)]
+@@ -914,6 +915,7 @@ class Mascot:
+ 
+ 
+ def main():
++    symbiote_paths.migrate_legacy()
+     symbiote_front.log_uncaught('mascot')
+     cfg = load_settings()
+     try:
+diff --git a/symbiote_paths.py b/symbiote_paths.py
+new file mode 100644
+index 0000000..2c962e5
+--- /dev/null
++++ b/symbiote_paths.py
+@@ -0,0 +1,55 @@
++"""Where Symbiote keeps what it records (SH8).
++
++One folder, never beside the program: ~/.symbiote (on Windows C:\\Users\\<you>\\.symbiote), or $SYMBIOTE_HOME if set.
++The program folder can then be read-only (Program Files) or replaced by an update without touching anyone's data.
++
++migrate_legacy() runs once at start: files an older version left beside the program are moved into the data folder.
++It never overwrites a file that is already there, and it never deletes anything it could not move.
++"""
++import os, shutil
++
++# The files and folders older versions wrote beside the program.
++LEGACY_NAMES = (
++    'front.jsonl', 'browser_tabs.jsonl', 'input.jsonl', 'device.jsonl', 'symbiote_data.log', 'watcher_gaps.jsonl',
++    'setup.json', 'answers.jsonl', 'checkin_state.json', 'mascot_command.txt',
++    'time_table.jsonl', 'receipts.jsonl', 'weights.json', 'learn_log.jsonl', 'cycle_status.json', 'review.md',
++    'weights_history',
++)
++
++
++def data_dir():
++    """The data folder, created if missing."""
++    d = os.environ.get('SYMBIOTE_HOME') or os.path.join(os.path.expanduser('~'), '.symbiote')
++    try:
++        os.makedirs(d, exist_ok=True)
++    except OSError:
++        pass
++    return d
++
++
++def program_dir():
++    return os.path.dirname(os.path.abspath(__file__))
++
++
++def migrate_legacy(src=None, dst=None):
++    """Move old data from beside the program into the data folder. Returns the names moved."""
++    src = src or program_dir()
++    dst = dst or data_dir()
++    moved = []
++    if os.path.realpath(src) == os.path.realpath(dst):
++        return moved
++    names = list(LEGACY_NAMES)
++    try:
++        names += [n for n in os.listdir(src) if n.startswith('receipts') and n.endswith('.jsonl') and n not in names]
++    except OSError:
++        return moved
++    for name in names:
++        a, b = os.path.join(src, name), os.path.join(dst, name)
++        if not os.path.exists(a) or os.path.exists(b):
++            continue
++        try:
++            shutil.move(a, b)
++            moved.append(name)
++        except OSError:
++            pass
++    return moved
+diff --git a/symbiote_watch.py b/symbiote_watch.py
+index 28634ad..c9c5dcf 100644
+--- a/symbiote_watch.py
++++ b/symbiote_watch.py
+@@ -12,6 +12,7 @@ watched folder, never moves or deletes anything.
+ """
+ import os, sys, re, json, time, math, hashlib, threading, secrets, subprocess, fnmatch
+ import http.server, socketserver, urllib.parse, datetime, traceback, webbrowser, urllib.request
++import symbiote_paths
+ import symbiote_browser
+ import symbiote_front
+ import symbiote_apps
+@@ -22,7 +23,7 @@ VERSION = '0.3.0-milestone1'
+ HERE = os.path.dirname(os.path.abspath(__file__))
+ VIEWER = os.path.join(HERE, 'symbiote-brain.html')
+ SETUP_PAGE = os.path.join(HERE, 'symbiote-setup.html')
+-SETUP_FILE = os.path.join(HERE, 'setup.json')       # same place the mascot reads it (SH8 will move both)
++SETUP_FILE = os.path.join(symbiote_paths.data_dir(), 'setup.json')       # same place the mascot reads it (SH8)
+ THREE = os.path.join(HERE, 'vendor', 'three.min.js')
+ 
+ 
+@@ -2405,6 +2406,7 @@ def daemon_alive():
+ 
+ 
+ def serve(foreground=True, extra_paths=()):
++    symbiote_paths.migrate_legacy()      # SH8: move data an older version left beside the program
+     symbiote_front.log_uncaught('watcher')
+     d = Daemon()
+     srv = make_server(d, int(os.environ.get('PORT') or CFG()['port']))
+diff --git a/tests/conftest.py b/tests/conftest.py
+index 5230103..291e546 100644
+--- a/tests/conftest.py
++++ b/tests/conftest.py
+@@ -1,4 +1,6 @@
+-import os, sys, json, time, datetime, pytest
++import os, sys, json, time, datetime, tempfile, pytest
++# SH8: the data folder defaults to the user's real ~/.symbiote; tests must never touch it.
++os.environ.setdefault('SYMBIOTE_HOME', tempfile.mkdtemp(prefix='symbiote_test_home_'))
+ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+ import symbiote_watch as sw
+diff --git a/tests/test_browser.py b/tests/test_browser.py
+index 3e7eefa..b804ae0 100644
+--- a/tests/test_browser.py
++++ b/tests/test_browser.py
+@@ -110,8 +110,11 @@ def test_preflight_only_for_our_extension(srv):
+     assert opt(EXT, '/api/config')[0] == 403
+ 
+ 
+-def test_default_folder_is_the_one_symbiote_watch_lives_in():
+-    assert os.path.dirname(sb.log_path()) == os.path.dirname(os.path.abspath(sw.__file__))
++def test_default_folder_is_the_data_folder_not_the_program_folder():
++    # SH8: browser_tabs.jsonl sits in the user's data folder, beside front.jsonl
++    import symbiote_paths
++    assert os.path.dirname(sb.log_path()) == symbiote_paths.data_dir()
++    assert os.path.dirname(sb.log_path()) != os.path.dirname(os.path.abspath(sw.__file__))
+     assert os.path.basename(sb.log_path()) == 'browser_tabs.jsonl'
+ 
+ 
+diff --git a/tests/test_paths.py b/tests/test_paths.py
+new file mode 100644
+index 0000000..6db5eee
+--- /dev/null
++++ b/tests/test_paths.py
+@@ -0,0 +1,50 @@
++import os, sys, json
++sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
++import symbiote_paths as sp
++
++
++def test_data_dir_follows_env_and_is_created(tmp_path, monkeypatch):
++    target = tmp_path / 'mine' / '.symbiote'
++    monkeypatch.setenv('SYMBIOTE_HOME', str(target))
++    assert sp.data_dir() == str(target)
++    assert target.is_dir()
++
++
++def test_default_is_under_the_user_home_not_the_program(monkeypatch):
++    monkeypatch.delenv('SYMBIOTE_HOME', raising=False)
++    monkeypatch.setattr(sp, 'os', os)
++    monkeypatch.setattr(os.path, 'expanduser', lambda p: '/nonexistent/home' if p == '~' else p)
++    assert sp.data_dir() == os.path.join('/nonexistent/home', '.symbiote')
++
++
++def test_migrate_moves_old_files_and_never_overwrites(tmp_path):
++    src, dst = tmp_path / 'app', tmp_path / 'data'
++    src.mkdir(); dst.mkdir()
++    (src / 'front.jsonl').write_text('old front')
++    (src / 'setup.json').write_text('old setup')
++    (src / 'receipts_test.jsonl').write_text('r')
++    (src / 'weights_history').mkdir()
++    (src / 'weights_history' / 'weights_x.json').write_text('{}')
++    (src / 'symbiote_watch.py').write_text('code stays')
++    (dst / 'setup.json').write_text('NEW setup')
++    moved = sp.migrate_legacy(str(src), str(dst))
++    assert set(moved) == {'front.jsonl', 'receipts_test.jsonl', 'weights_history'}
++    assert (dst / 'front.jsonl').read_text() == 'old front'
++    assert (dst / 'weights_history' / 'weights_x.json').exists()
++    assert (dst / 'setup.json').read_text() == 'NEW setup'      # not overwritten
++    assert (src / 'setup.json').exists()                         # left in place, nothing lost
++    assert (src / 'symbiote_watch.py').exists()                  # program files never touched
++
++
++def test_migrate_does_nothing_when_folders_are_the_same(tmp_path):
++    (tmp_path / 'front.jsonl').write_text('x')
++    assert sp.migrate_legacy(str(tmp_path), str(tmp_path)) == []
++    assert (tmp_path / 'front.jsonl').exists()
++
++
++def test_modules_no_longer_write_beside_the_program():
++    import symbiote_front, symbiote_browser, symbiote_mascot, symbiote_watch
++    program = os.path.dirname(os.path.abspath(symbiote_watch.__file__))
++    for p in (symbiote_front.LOG_DIR, symbiote_browser.LOG_DIR, symbiote_mascot.DATA_DIR, os.path.dirname(symbiote_watch.SETUP_FILE)):
++        assert os.path.realpath(p) != os.path.realpath(program)
++        assert os.path.realpath(p) == os.path.realpath(sp.data_dir())
+diff --git a/tools/keep_running.py b/tools/keep_running.py
+index 23ec973..c42809e 100644
+--- a/tools/keep_running.py
++++ b/tools/keep_running.py
+@@ -14,9 +14,10 @@ import os, sys, time, logging, argparse, subprocess
+ 
+ HERE = os.path.dirname(os.path.abspath(__file__))
+ ROOT = os.path.dirname(HERE)
++DATA = os.environ.get('SYMBIOTE_HOME') or os.path.join(os.path.expanduser('~'), '.symbiote')     # SH8: the data folder
+ 
+ 
+-def run(cmd, wait=5.0, quick=20.0, max_quick=5, max_runs=None, log_dir=ROOT, sleep=time.sleep):
++def run(cmd, wait=5.0, quick=20.0, max_quick=5, max_runs=None, log_dir=DATA, sleep=time.sleep):
+     """Run `cmd` over and over. A run shorter than `quick` seconds counts as a quick crash; after `max_quick`
+     quick crashes in a row it stops and says so. Returns the number of runs made."""
+     lg = logging.getLogger('symbiote_keep')
+@@ -54,6 +55,10 @@ def main(argv=None):
+     ap.add_argument('--wait', type=float, default=5.0)
+     ap.add_argument('--cmd', nargs=argparse.REMAINDER, help='run this instead of the watcher (for tests)')
+     a = ap.parse_args(argv)
++    if not a.cmd:
++        sys.path.insert(0, ROOT)
++        import symbiote_paths
++        symbiote_paths.migrate_legacy()      # SH8: before the log is opened in the data folder
+     cmd = a.cmd or [sys.executable, os.path.join(ROOT, 'symbiote_watch.py')]
+     run(cmd, wait=a.wait)
+     return 0
+-- 
+2.43.0
+

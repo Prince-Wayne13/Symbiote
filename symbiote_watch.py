@@ -12,6 +12,9 @@ watched folder, never moves or deletes anything.
 """
 import os, sys, re, json, time, math, hashlib, threading, secrets, subprocess, fnmatch
 import http.server, socketserver, urllib.parse, datetime, traceback, webbrowser, urllib.request
+import symbiote_paths
+import symbiote_export
+import symbiote_supervisor
 import symbiote_browser
 import symbiote_front
 import symbiote_apps
@@ -22,7 +25,8 @@ VERSION = '0.3.0-milestone1'
 HERE = os.path.dirname(os.path.abspath(__file__))
 VIEWER = os.path.join(HERE, 'symbiote-brain.html')
 SETUP_PAGE = os.path.join(HERE, 'symbiote-setup.html')
-SETUP_FILE = os.path.join(HERE, 'setup.json')       # same place the mascot reads it (SH8 will move both)
+AGREEMENT_PAGE = os.path.join(HERE, 'symbiote-agreement.html')
+SETUP_FILE = os.path.join(symbiote_paths.data_dir(), 'setup.json')       # same place the mascot reads it (SH8)
 THREE = os.path.join(HERE, 'vendor', 'three.min.js')
 
 
@@ -1998,11 +2002,26 @@ $o = New-Object System.Windows.Forms.Form; $o.TopMost = $true
 if ($f.ShowDialog($o) -eq 'OK') { [Console]::Out.Write($f.SelectedPath) }
 """
 
-_TK_PICKER = (
-    "import tkinter as tk\nfrom tkinter import filedialog\n"
-    "r=tk.Tk();r.withdraw();r.attributes('-topmost',True)\n"
-    "print(filedialog.askdirectory(title='Choose a folder for Symbiote to watch',mustexist=True) or '',end='')"
-)
+def pick_folder_tk(outfile):
+    """Runs in its own process (`symbiote_watch.py pick-folder <file>`): a Tk dialog, the answer written to <file>.
+    A file, not stdout, because a program with no window has no stdout; and no `python -c`, because once bundled
+    there is no separate python to ask."""
+    import tkinter as tk
+    from tkinter import filedialog
+    r = tk.Tk()
+    r.withdraw()
+    r.attributes('-topmost', True)
+    chosen = filedialog.askdirectory(title='Choose a folder for Symbiote to watch', mustexist=True) or ''
+    with open(outfile, 'w', encoding='utf-8') as f:
+        f.write(chosen)
+    return 0
+
+
+def _tk_attempt():
+    import tempfile
+    fd, out = tempfile.mkstemp(suffix='.pick')
+    os.close(fd)
+    return out, symbiote_supervisor.self_command('pick-folder', out)
 
 
 def _run_picker(cmd, **kw):
@@ -2021,7 +2040,8 @@ def pick_folder_native():
         with os.fdopen(fd, 'w', encoding='utf-8-sig') as f:
             f.write(_PS_PICKER)
         attempts.append(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-STA', '-File', ps1])
-        attempts.append([sys.executable.replace('pythonw.exe', 'python.exe'), '-c', _TK_PICKER])
+        tk_out, tk_cmd = _tk_attempt()
+        attempts.append(tk_cmd)
         fd2, ps2 = tempfile.mkstemp(suffix='.ps1')
         with os.fdopen(fd2, 'w', encoding='utf-8-sig') as f:
             f.write(_PS_WINFORMS)
@@ -2031,7 +2051,8 @@ def pick_folder_native():
     else:
         attempts.append(['zenity', '--file-selection', '--directory', '--title=Choose a folder for Symbiote to watch'])
         attempts.append(['kdialog', '--getexistingdirectory', os.path.expanduser('~')])
-        attempts.append([sys.executable, '-c', _TK_PICKER])
+        tk_out, tk_cmd = _tk_attempt()
+        attempts.append(tk_cmd)
     last = 'No folder dialog is available on this computer.'
     for cmd in attempts:
         try:
@@ -2039,6 +2060,16 @@ def pick_folder_native():
         except Exception as ex:
             last = str(ex)
             continue
+        if 'pick-folder' in cmd:
+            try:
+                with open(cmd[-1], encoding='utf-8') as f:
+                    out = f.read().strip()
+            except OSError:
+                out = ''
+            try:
+                os.remove(cmd[-1])
+            except OSError:
+                pass
         if rc == 0:
             if len(out) > 1:
                 out = out.rstrip('/\\') if not (os.name == 'nt' and len(out) <= 3) else out
@@ -2059,6 +2090,42 @@ class Daemon:
         self.port = None
         self.started = time.time()
         self.cand_cache = None
+        self.front = self.input = self.device = self.cycle = None
+        self.recording = False
+
+    def start_recording(self, extra_paths=()):
+        """Everything that watches or records starts here, and only after the agreement is accepted (SH8b)."""
+        if self.recording:
+            return
+        if not symbiote_paths.agreement_accepted():
+            symbiote_front.get_logger().info('the agreement is not accepted yet; nothing is recorded')
+            return
+        self.recording = True
+        log = symbiote_front.get_logger()
+        self.start_places()
+        try:
+            self.front = symbiote_front.start(CFG)
+        except Exception:
+            log.exception('could not start front sampler')
+        try:
+            self.input = symbiote_input.start(CFG)
+        except Exception:
+            log.exception('could not start input listener')
+        try:
+            self.device = symbiote_device.start(CFG)
+        except Exception:
+            log.exception('could not start device reader')
+        try:
+            checkin_code()
+            import symbiote_cycle
+            self.cycle = symbiote_cycle.start(CFG, symbiote_front.LOG_DIR)
+        except Exception:
+            log.exception('could not start the daily loop')
+        for p in extra_paths:
+            try:
+                self.add_place(p)
+            except Exception as ex:
+                print('could not add %s: %s' % (p, ex))
 
     def start_places(self):
         for pid, meta in self.registry.data['places'].items():
@@ -2173,6 +2240,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return
         d = self.daemon
         try:
+            if method == 'GET' and path in ('/agreement', '/agreement.html'):
+                with open(AGREEMENT_PAGE, 'rb') as f:
+                    return self._send(200, ctype='text/html', raw=f.read())
+            if method == 'GET' and path in ('/', '/index.html', '/symbiote-brain.html', '/setup', '/setup.html') \
+                    and not symbiote_paths.agreement_accepted():
+                self.send_response(302)          # nothing is shown or recorded until the agreement is accepted
+                self.send_header('Location', '/agreement')
+                self.send_header('Content-Length', '0')
+                self.end_headers()
+                return
             if method == 'GET' and path in ('/', '/index.html', '/symbiote-brain.html'):
                 with open(VIEWER, 'rb') as f:
                     return self._send(200, ctype='text/html', raw=f.read())
@@ -2208,11 +2285,31 @@ class Handler(http.server.BaseHTTPRequestHandler):
                                     'model': {'used': False, 'note': 'No model is used in this milestone.'}})
         if method == 'GET' and path == '/api/config':
             return self._send(200, CFG())
+        if method == 'GET' and path == '/api/agreement':
+            return self._send(200, {'accepted': symbiote_paths.agreement_accepted(), 'version': symbiote_paths.AGREEMENT_VERSION})
+        if method == 'POST' and path == '/api/agreement':
+            b = self._body()
+            if b.get('accept') is not True or b.get('version') != symbiote_paths.AGREEMENT_VERSION:
+                return self._send(400, {'error': 'the agreement was not accepted'})
+            symbiote_paths.accept_agreement(Clock.now())
+            d.start_recording()
+            return self._send(200, {'accepted': True})
+        if not symbiote_paths.agreement_accepted() and (method, path) in (('POST', '/api/browser/tab'), ('POST', '/api/places')):
+            return self._send(403, {'error': 'the agreement has not been accepted, so nothing is recorded'})
         if method == 'GET' and path == '/api/setup':
             K = checkin_code()
             return self._send(200, {'setup': K.load_setup(SETUP_FILE), 'kinds': list(K.KINDS),
                                     'places': sorted(p.path for p in d.places.values()),
                                     'names': {k: K.NAMES[k] for k in K.KINDS}, 'explain': {k: K.EXPLAIN[k] for k in K.KINDS}})
+        if method == 'POST' and path == '/api/export':
+            try:
+                return self._send(200, symbiote_export.make_export(symbiote_paths.data_dir(), Clock.now()))
+            except RuntimeError as ex:
+                return self._send(500, {'error': str(ex)})
+        if method == 'POST' and path == '/api/export/open':
+            folder = symbiote_export.export_dir(symbiote_paths.data_dir())
+            os.makedirs(folder, exist_ok=True)
+            return self._send(200, {'opened': symbiote_export.open_folder(folder)})
         if method == 'GET' and path == '/api/apps':
             return self._send(200, symbiote_apps.program_list(os.path.join(symbiote_front.LOG_DIR, 'front.jsonl'), parse_lnk_target))
         if method == 'POST' and path == '/api/setup':
@@ -2268,6 +2365,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if method == 'GET' and path == '/api/browse':
             return self._send(200, browse(g('path', '')))
         if method == 'POST' and path == '/api/shutdown':
+            symbiote_supervisor.request_stop(symbiote_paths.data_dir())      # a stop on purpose: the supervisor must not restart it
             self._send(200, {'ok': True})
             threading.Thread(target=lambda: (time.sleep(0.2), d.httpd.shutdown()), daemon=True).start()
             return
@@ -2405,34 +2503,12 @@ def daemon_alive():
 
 
 def serve(foreground=True, extra_paths=()):
+    symbiote_paths.migrate_legacy()      # SH8: move data an older version left beside the program
     symbiote_front.log_uncaught('watcher')
     d = Daemon()
     srv = make_server(d, int(os.environ.get('PORT') or CFG()['port']))
     atomic_write(session_path(), json.dumps({'port': d.port, 'token': d.token, 'pid': os.getpid(), 'version': VERSION}))
-    d.start_places()
-    try:
-        d.front = symbiote_front.start(CFG)
-    except Exception:
-        symbiote_front.get_logger().exception('could not start front sampler')
-    try:
-        d.input = symbiote_input.start(CFG)
-    except Exception:
-        symbiote_front.get_logger().exception('could not start input listener')
-    try:
-        d.device = symbiote_device.start(CFG)
-    except Exception:
-        symbiote_front.get_logger().exception('could not start device reader')
-    try:
-        checkin_code()
-        import symbiote_cycle
-        d.cycle = symbiote_cycle.start(CFG, symbiote_front.LOG_DIR)
-    except Exception:
-        symbiote_front.get_logger().exception('could not start the daily loop')
-    for p in extra_paths:
-        try:
-            d.add_place(p)
-        except Exception as ex:
-            print('could not add %s: %s' % (p, ex))
+    d.start_recording(extra_paths)
     print('Symbiote %s listening on http://127.0.0.1:%d/ (home: %s)' % (VERSION, d.port, home_dir()), flush=True)
     try:
         srv.serve_forever()
@@ -2466,13 +2542,15 @@ def start_background():
         kw['creationflags'] = 0x00000008 | 0x00000200  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
     else:
         kw['start_new_session'] = True
-    subprocess.Popen([sys.executable, os.path.abspath(__file__), 'serve'], stdout=log, stderr=log, stdin=subprocess.DEVNULL, cwd=os.getcwd(), **kw)
+    symbiote_supervisor.clear_stop(symbiote_paths.data_dir())
+    subprocess.Popen(symbiote_supervisor.self_command('run'), stdout=log, stderr=log, stdin=subprocess.DEVNULL, cwd=os.getcwd(), **kw)
     for _ in range(60):
         time.sleep(0.25)
         s = daemon_alive()
         if s:
             return s
-    raise RuntimeError('Symbiote did not start; see %s' % os.path.join(home_dir(), 'daemon.log'))
+    st = symbiote_supervisor.read_status(symbiote_paths.data_dir()) or {}
+    raise RuntimeError(st.get('message') or ('Symbiote did not start; see %s' % os.path.join(home_dir(), 'daemon.log')))
 
 
 def viewer_url(s):
@@ -2550,7 +2628,12 @@ def cmd_bench():
 
 
 def main(argv):
+    symbiote_supervisor.quiet_streams()          # no window means no stdout; print() must not crash us
     cmd = argv[0] if argv else ''
+    if cmd == 'run':
+        return symbiote_supervisor.run_watcher()
+    if cmd == 'pick-folder' and len(argv) > 1:
+        return pick_folder_tk(argv[1])
     if cmd == 'serve':
         return serve(True)
     if cmd == 'bench':
@@ -2567,6 +2650,7 @@ def main(argv):
                 print('  %s  [%s]  %s  |  detecting changes: %s' % (p['name'], p['profile'], p['status']['message'], mode))
         return
     if cmd == 'stop':
+        symbiote_supervisor.request_stop(symbiote_paths.data_dir())      # also stops a supervisor that is waiting to restart it
         s = daemon_alive()
         if s:
             api_call(s, '/api/shutdown', 'POST', {})
@@ -2585,10 +2669,13 @@ def main(argv):
         return
     paths = [a for a in argv if not a.startswith('-')]
     s = start_background()
+    accepted = symbiote_paths.agreement_accepted()
     for p in paths:
-        if os.path.isdir(p):
+        if accepted and os.path.isdir(p):
             api_call(s, '/api/places', 'POST', {'path': os.path.abspath(p)})
-    url = viewer_url(s)
+    url = viewer_url(s) + ('' if accepted else 'agreement')
+    if not accepted:
+        print('Read and accept the agreement first. Nothing is recorded until you do.')
     print('Symbiote is running in the background.\nOpen %s' % url)
     if not os.environ.get('SYMBIOTE_NO_BROWSER'):
         webbrowser.open(url)

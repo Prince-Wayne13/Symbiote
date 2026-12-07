@@ -13,6 +13,7 @@ import os, sys, json, argparse, datetime
 from collections import Counter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+_DATA = os.environ.get('SYMBIOTE_HOME') or os.path.join(os.path.expanduser('~'), '.symbiote')     # the data folder (SH8)
 sys.path.insert(0, HERE)
 import symbiote_measure as sm
 import symbiote_guess as sg
@@ -216,7 +217,7 @@ def review(d):
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument('data_dir', nargs='?', default=os.path.dirname(HERE))
+    ap.add_argument('data_dir', nargs='?', default=_DATA)
     ap.add_argument('--out', default=None)
     a = ap.parse_args(argv)
     text = review(a.data_dir)

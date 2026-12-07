@@ -30,6 +30,7 @@ PREDICT FIRST then learn, so the accuracy it prints is honest (it never saw the 
 import os, sys, json, time, argparse, datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+_DATA = os.environ.get('SYMBIOTE_HOME') or os.path.join(os.path.expanduser('~'), '.symbiote')     # the data folder (SH8)
 sys.path.insert(0, HERE)
 import symbiote_clues as sc
 import symbiote_combine as sb
@@ -297,7 +298,7 @@ def run(data_dir, prior_n=PRIOR_N, answer_weight=None, keep_days=7, save=True):
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('cmd', choices=('run', 'report'))
-    ap.add_argument('data_dir', nargs='?', default=os.path.dirname(HERE))
+    ap.add_argument('data_dir', nargs='?', default=_DATA)
     ap.add_argument('--prior', type=float, default=PRIOR_N)
     ap.add_argument('--answer-weight', type=float, default=None)
     ap.add_argument('--keep-days', type=int, default=7)

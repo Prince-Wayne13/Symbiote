@@ -1,0 +1,465 @@
+From ab460ddfbb404ff16d077c1ec381d78dfcb41b98 Mon Sep 17 00:00:00 2001
+From: Claude <claude@example.com>
+Date: Mon, 7 Dec 2026 09:10:18 +0000
+Subject: [PATCH] SH8b: agreement page; nothing is recorded until it is
+ accepted
+
+---
+ docs/BUILD_TRACKER.md   |   2 +-
+ docs/WORKLOG.md         |  13 +++++
+ symbiote-agreement.html | 105 ++++++++++++++++++++++++++++++++++++++++
+ symbiote_paths.py       |  26 +++++++++-
+ symbiote_watch.py       |  90 ++++++++++++++++++++++++----------
+ tests/conftest.py       |   2 +
+ tests/test_agreement.py | 101 ++++++++++++++++++++++++++++++++++++++
+ 7 files changed, 311 insertions(+), 28 deletions(-)
+ create mode 100644 symbiote-agreement.html
+ create mode 100644 tests/test_agreement.py
+
+diff --git a/docs/BUILD_TRACKER.md b/docs/BUILD_TRACKER.md
+index 97c7e67..55ebfc2 100644
+--- a/docs/BUILD_TRACKER.md
++++ b/docs/BUILD_TRACKER.md
+@@ -40,7 +40,7 @@ Order I suggest: SH8 (data folder, agreement text, send-my-logs), then SH5 and t
+ - [ ] **SH7** Updates that arrive on their own (how: open)
+ - [~] **SH8** Three parts:
+   - [x] **8a** Data kept in the user's folder (`~/.symbiote`, or `$SYMBIOTE_HOME`), not beside the program. One shared `symbiote_paths.py`; files an older version left beside the program are moved once at start, never over an existing file. Tested with 204 tests; not run on your Dell yet
+-  - [ ] **8b** Privacy and agreement text, shown and accepted before first use (to be written; you edit it)
++  - [x] **8b** Agreement page `symbiote-agreement.html`, shown first; until it is accepted nothing is recorded (no front, input, device, daily loop, folders or browser tabs), and the pages redirect to it. The acceptance and its version are saved in `agreement.json` in the data folder; raising `AGREEMENT_VERSION` in `symbiote_paths.py` asks everyone again. The text is a draft: you edit the three `[EDIT]` places and anything that is not true for you
+   - [ ] **8c** A "send my logs" button (zips `symbiote_data.log`, `cycle_status.json`; open: what else, and how it reaches you)
+ - [ ] **SH9** First-run check on a clean Windows PC
+ - [ ] **SH10** Extension in the Chrome Web Store, unlisted
+diff --git a/docs/WORKLOG.md b/docs/WORKLOG.md
+index 60500a5..04caf3a 100644
+--- a/docs/WORKLOG.md
++++ b/docs/WORKLOG.md
+@@ -362,3 +362,16 @@ Newest first. One entry per change set: what changed, why, how it was checked.
+ **Checked:** 204 tests pass.
+ **Not checked:** on your Dell. Your own data from before 7 Dec was already moved out by hand, so on your PC the first start may move nothing; look in `C:\Users\<you>\.symbiote` for `front.jsonl` after it runs.
+ **Next:** 8b agreement text, 8c send-my-logs.
++
++## 2026-12-07: SH8 part b, agreement before recording
++
++**Changed**
++- `symbiote-agreement.html` (new): says what is recorded (window titles, key and mouse counts without letters, sound, lock and battery, file names in chosen folders, browser tab titles and addresses, your answers), that nothing is filtered, that it stays in `~/.symbiote` and is not sent anywhere, and how to stop and delete. A tick box enables "I agree, start Symbiote"; "No" records nothing. Three `[EDIT]` places are left for you.
++- `symbiote_paths.py`: `agreement_accepted()` and `accept_agreement()`; the answer is saved with a version in `agreement.json`.
++- `symbiote_watch.py`: `Daemon.start_recording()` now starts everything that watches (folders, front, input, device, daily loop), and only if the agreement is accepted; `POST /api/agreement` accepts and starts it without a restart. `/` and `/setup` redirect to `/agreement` until then; browser tabs and adding folders answer 403. Starting from the command line opens the agreement first.
++- `tests/test_agreement.py` (new, 8 tests); the `home` fixture now stands for someone who already agreed.
++
++**Checked:** 212 tests pass. The page was driven in headless Chromium: redirect to the agreement, button off until the box is ticked, accept leads to the setup page, recording starts, no script errors.
++**Checked in the code:** nothing in the program makes a request outside `127.0.0.1` (the text says nothing is sent, so this had to be true).
++**Not checked:** on your Dell. **Not legal advice:** have someone qualified read the text before it goes to people you do not know.
++**Next:** 8c send-my-logs.
+diff --git a/symbiote-agreement.html b/symbiote-agreement.html
+new file mode 100644
+index 0000000..58d1800
+--- /dev/null
++++ b/symbiote-agreement.html
+@@ -0,0 +1,105 @@
++<!doctype html>
++<html lang="en">
++<head>
++<meta charset="utf-8">
++<meta name="viewport" content="width=device-width, initial-scale=1">
++<title>Symbiote: before you start</title>
++<style>
++:root{--bg:#07080a;--glass:rgba(255,255,255,.04);--edge:rgba(255,255,255,.16);--text:#e8eaed;--dim:#9aa0a6;--accent:#7fd4ff;--bad:#ff6b6b;--ok:#7be0a0}
++@media (prefers-color-scheme: light){:root{--bg:#f3f4f6;--glass:rgba(0,0,0,.04);--edge:rgba(0,0,0,.18);--text:#15181c;--dim:#5b6168;--accent:#0b6fa8;--bad:#b3261e;--ok:#17743a}}
++*{box-sizing:border-box}
++html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 system-ui,Segoe UI,Arial,sans-serif}
++main{max-width:760px;margin:0 auto;padding:28px 18px 90px}
++h1{font:600 13px/1 ui-monospace,Consolas,monospace;letter-spacing:.18em;text-transform:uppercase;color:var(--dim);margin:0 0 22px}
++h2{font-size:20px;margin:30px 0 6px}
++p,li{color:var(--text)}
++li{margin:4px 0}
++.lead{font-size:18px}
++.card{background:var(--glass);border:1px solid var(--edge);padding:12px 16px;margin:10px 0}
++code{font:14px ui-monospace,Consolas,monospace;color:var(--accent)}
++table{border-collapse:collapse;width:100%;margin:8px 0;font-size:15px}
++th,td{border:1px solid var(--edge);padding:8px 10px;text-align:left;vertical-align:top}
++th{font:600 12px/1 ui-monospace,Consolas,monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
++label.agree{display:flex;gap:12px;align-items:flex-start;margin:26px 0 12px;cursor:pointer}
++label.agree input{margin-top:6px;width:18px;height:18px}
++.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
++button{font:inherit;padding:11px 18px;background:transparent;color:var(--text);border:1px solid var(--edge);cursor:pointer}
++button:hover:enabled{border-color:var(--accent);color:var(--accent)}
++button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
++button.primary{border-color:var(--accent);color:var(--accent)}
++button:disabled{opacity:.4;cursor:not-allowed}
++#msg{margin-top:12px;min-height:1.4em}
++#msg.bad{color:var(--bad)} #msg.ok{color:var(--ok)}
++</style>
++</head>
++<body>
++<main>
++<h1>Symbiote &middot; before you start</h1>
++
++<p class="lead">Symbiote watches how you use this computer so it can guess whether you are learning, doing, resting or stuck, and ask you now and then if it guessed right. To do that it records things about your computer use. Please read what, and where it stays. <b>Until you agree below, Symbiote records nothing.</b></p>
++
++<h2>What it records</h2>
++<table>
++<tr><th>What</th><th>Details</th></tr>
++<tr><td>Programs and windows</td><td>Which program is in front, the <b>title of its window</b>, and how long you have been idle. Window titles often contain names of documents, web pages, chats or emails.</td></tr>
++<tr><td>Keyboard and mouse</td><td>One line per minute with counts and timings: how many keys, what kind of key, clicks, scrolls and how far the pointer moved. <b>It does not record which letters you type.</b></td></tr>
++<tr><td>Sound, screen lock, battery</td><td>Which programs were making sound, how long the screen was locked, and battery level and charger changes.</td></tr>
++<tr><td>Folders you choose</td><td>For each folder you add: the <b>names and locations</b> of files and when they were opened, created, changed or moved. Not what is inside them.</td></tr>
++<tr><td>Browser tabs</td><td>Only if you install the Symbiote browser extension: the tab <b>title and address</b>, the site, and whether something is playing.</td></tr>
++<tr><td>Your answers</td><td>Your replies to the check-in questions, your labels from the setup page, and what Symbiote learns from them.</td></tr>
++</table>
++
++<div class="card"><b>Nothing is filtered.</b> Symbiote does not try to hide private, financial, medical or work-related names. If a window title, tab or file is called something private, that name is recorded as it is.</div>
++
++<h2>Where it stays</h2>
++<ul>
++<li>Everything is saved in one folder on this computer: <code>.symbiote</code> inside your user folder (for example <code>C:\Users\your-name\.symbiote</code>).</li>
++<li>Symbiote does not send anything over the internet. The pages you see are served from your own computer only.</li>
++<li>Your data leaves this computer only if you do something yourself, for example by pressing a &ldquo;send my logs&rdquo; button when it exists, or by copying files out of that folder. Logs and error files can contain program and file names, so look before you send. [EDIT: who receives logs from testers, and how to reach them]</li>
++</ul>
++
++<h2>You stay in control</h2>
++<ul>
++<li>You can stop Symbiote at any time. [EDIT: how to stop it once installed]</li>
++<li>You can delete everything it has recorded by deleting the <code>.symbiote</code> folder. Nothing else is kept anywhere.</li>
++<li>You can switch parts off in <code>config.json</code> inside that folder, for example the keyboard and mouse counts or the sound and battery reader.</li>
++<li>You only see the folders you added, and it never changes, moves or deletes your files.</li>
++</ul>
++
++<h2>What it is not</h2>
++<ul>
++<li>It is test software. It can be wrong, and its guesses are only guesses.</li>
++<li>It is not a way to watch other people. Install it only on a computer you own or are allowed to use this way, and only for yourself. [EDIT: anything you need to add for testers, such as a contact name]</li>
++</ul>
++
++<label class="agree"><input type="checkbox" id="ok"><span>I have read this. I understand what Symbiote records, that nothing is filtered, and that it is kept on this computer.</span></label>
++<div class="row">
++<button class="primary" id="go" disabled>I agree, start Symbiote</button>
++<button id="no">No, do not record anything</button>
++</div>
++<div id="msg" role="status"></div>
++</main>
++<script>
++(function(){
++  var VERSION='1', ok=document.getElementById('ok'), go=document.getElementById('go'), msg=document.getElementById('msg');
++  function say(t,c){msg.textContent=t;msg.className=c||'';}
++  ok.addEventListener('change',function(){go.disabled=!ok.checked;});
++  document.getElementById('no').addEventListener('click',function(){
++    go.disabled=true; ok.disabled=true;
++    say('Nothing is recorded. You can close this window. Open Symbiote again if you change your mind.');
++  });
++  go.addEventListener('click',function(){
++    go.disabled=true; say('One moment...');
++    fetch('/api/session').then(function(r){return r.json();}).then(function(s){
++      return fetch('/api/agreement',{method:'POST',headers:{'Content-Type':'application/json','X-Symbiote-Token':s.token},
++        body:JSON.stringify({accept:true,version:VERSION})});
++    }).then(function(r){
++      if(!r.ok) throw new Error('not saved');
++      say('Thank you. Symbiote has started.','ok');
++      setTimeout(function(){location.href='/setup';},900);
++    }).catch(function(){say('That did not work. Close this page and try again.','bad'); go.disabled=!ok.checked;});
++  });
++})();
++</script>
++</body>
++</html>
+diff --git a/symbiote_paths.py b/symbiote_paths.py
+index 2c962e5..4d59e0f 100644
+--- a/symbiote_paths.py
++++ b/symbiote_paths.py
+@@ -6,7 +6,9 @@ The program folder can then be read-only (Program Files) or replaced by an updat
+ migrate_legacy() runs once at start: files an older version left beside the program are moved into the data folder.
+ It never overwrites a file that is already there, and it never deletes anything it could not move.
+ """
+-import os, shutil
++import os, json, time, shutil
++
++AGREEMENT_VERSION = '1'      # raise this when the agreement text changes in a way people must see again
+ 
+ # The files and folders older versions wrote beside the program.
+ LEGACY_NAMES = (
+@@ -53,3 +55,25 @@ def migrate_legacy(src=None, dst=None):
+         except OSError:
+             pass
+     return moved
++
++
++def agreement_file():
++    return os.path.join(data_dir(), 'agreement.json')
++
++
++def agreement_accepted():
++    """True only if this person accepted the current version of the agreement on this PC."""
++    try:
++        with open(agreement_file(), encoding='utf-8') as f:
++            return json.load(f).get('version') == AGREEMENT_VERSION
++    except (OSError, ValueError, AttributeError):
++        return False
++
++
++def accept_agreement(now=None):
++    rec = {'version': AGREEMENT_VERSION, 'accepted_at': now if now is not None else time.time()}
++    tmp = agreement_file() + '.tmp'
++    with open(tmp, 'w', encoding='utf-8') as f:
++        json.dump(rec, f)
++    os.replace(tmp, agreement_file())
++    return rec
+diff --git a/symbiote_watch.py b/symbiote_watch.py
+index c9c5dcf..0c465e2 100644
+--- a/symbiote_watch.py
++++ b/symbiote_watch.py
+@@ -23,6 +23,7 @@ VERSION = '0.3.0-milestone1'
+ HERE = os.path.dirname(os.path.abspath(__file__))
+ VIEWER = os.path.join(HERE, 'symbiote-brain.html')
+ SETUP_PAGE = os.path.join(HERE, 'symbiote-setup.html')
++AGREEMENT_PAGE = os.path.join(HERE, 'symbiote-agreement.html')
+ SETUP_FILE = os.path.join(symbiote_paths.data_dir(), 'setup.json')       # same place the mascot reads it (SH8)
+ THREE = os.path.join(HERE, 'vendor', 'three.min.js')
+ 
+@@ -2060,6 +2061,42 @@ class Daemon:
+         self.port = None
+         self.started = time.time()
+         self.cand_cache = None
++        self.front = self.input = self.device = self.cycle = None
++        self.recording = False
++
++    def start_recording(self, extra_paths=()):
++        """Everything that watches or records starts here, and only after the agreement is accepted (SH8b)."""
++        if self.recording:
++            return
++        if not symbiote_paths.agreement_accepted():
++            symbiote_front.get_logger().info('the agreement is not accepted yet; nothing is recorded')
++            return
++        self.recording = True
++        log = symbiote_front.get_logger()
++        self.start_places()
++        try:
++            self.front = symbiote_front.start(CFG)
++        except Exception:
++            log.exception('could not start front sampler')
++        try:
++            self.input = symbiote_input.start(CFG)
++        except Exception:
++            log.exception('could not start input listener')
++        try:
++            self.device = symbiote_device.start(CFG)
++        except Exception:
++            log.exception('could not start device reader')
++        try:
++            checkin_code()
++            import symbiote_cycle
++            self.cycle = symbiote_cycle.start(CFG, symbiote_front.LOG_DIR)
++        except Exception:
++            log.exception('could not start the daily loop')
++        for p in extra_paths:
++            try:
++                self.add_place(p)
++            except Exception as ex:
++                print('could not add %s: %s' % (p, ex))
+ 
+     def start_places(self):
+         for pid, meta in self.registry.data['places'].items():
+@@ -2174,6 +2211,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
+             return
+         d = self.daemon
+         try:
++            if method == 'GET' and path in ('/agreement', '/agreement.html'):
++                with open(AGREEMENT_PAGE, 'rb') as f:
++                    return self._send(200, ctype='text/html', raw=f.read())
++            if method == 'GET' and path in ('/', '/index.html', '/symbiote-brain.html', '/setup', '/setup.html') \
++                    and not symbiote_paths.agreement_accepted():
++                self.send_response(302)          # nothing is shown or recorded until the agreement is accepted
++                self.send_header('Location', '/agreement')
++                self.send_header('Content-Length', '0')
++                self.end_headers()
++                return
+             if method == 'GET' and path in ('/', '/index.html', '/symbiote-brain.html'):
+                 with open(VIEWER, 'rb') as f:
+                     return self._send(200, ctype='text/html', raw=f.read())
+@@ -2209,6 +2256,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
+                                     'model': {'used': False, 'note': 'No model is used in this milestone.'}})
+         if method == 'GET' and path == '/api/config':
+             return self._send(200, CFG())
++        if method == 'GET' and path == '/api/agreement':
++            return self._send(200, {'accepted': symbiote_paths.agreement_accepted(), 'version': symbiote_paths.AGREEMENT_VERSION})
++        if method == 'POST' and path == '/api/agreement':
++            b = self._body()
++            if b.get('accept') is not True or b.get('version') != symbiote_paths.AGREEMENT_VERSION:
++                return self._send(400, {'error': 'the agreement was not accepted'})
++            symbiote_paths.accept_agreement(Clock.now())
++            d.start_recording()
++            return self._send(200, {'accepted': True})
++        if not symbiote_paths.agreement_accepted() and (method, path) in (('POST', '/api/browser/tab'), ('POST', '/api/places')):
++            return self._send(403, {'error': 'the agreement has not been accepted, so nothing is recorded'})
+         if method == 'GET' and path == '/api/setup':
+             K = checkin_code()
+             return self._send(200, {'setup': K.load_setup(SETUP_FILE), 'kinds': list(K.KINDS),
+@@ -2411,30 +2469,7 @@ def serve(foreground=True, extra_paths=()):
+     d = Daemon()
+     srv = make_server(d, int(os.environ.get('PORT') or CFG()['port']))
+     atomic_write(session_path(), json.dumps({'port': d.port, 'token': d.token, 'pid': os.getpid(), 'version': VERSION}))
+-    d.start_places()
+-    try:
+-        d.front = symbiote_front.start(CFG)
+-    except Exception:
+-        symbiote_front.get_logger().exception('could not start front sampler')
+-    try:
+-        d.input = symbiote_input.start(CFG)
+-    except Exception:
+-        symbiote_front.get_logger().exception('could not start input listener')
+-    try:
+-        d.device = symbiote_device.start(CFG)
+-    except Exception:
+-        symbiote_front.get_logger().exception('could not start device reader')
+-    try:
+-        checkin_code()
+-        import symbiote_cycle
+-        d.cycle = symbiote_cycle.start(CFG, symbiote_front.LOG_DIR)
+-    except Exception:
+-        symbiote_front.get_logger().exception('could not start the daily loop')
+-    for p in extra_paths:
+-        try:
+-            d.add_place(p)
+-        except Exception as ex:
+-            print('could not add %s: %s' % (p, ex))
++    d.start_recording(extra_paths)
+     print('Symbiote %s listening on http://127.0.0.1:%d/ (home: %s)' % (VERSION, d.port, home_dir()), flush=True)
+     try:
+         srv.serve_forever()
+@@ -2587,10 +2622,13 @@ def main(argv):
+         return
+     paths = [a for a in argv if not a.startswith('-')]
+     s = start_background()
++    accepted = symbiote_paths.agreement_accepted()
+     for p in paths:
+-        if os.path.isdir(p):
++        if accepted and os.path.isdir(p):
+             api_call(s, '/api/places', 'POST', {'path': os.path.abspath(p)})
+-    url = viewer_url(s)
++    url = viewer_url(s) + ('' if accepted else 'agreement')
++    if not accepted:
++        print('Read and accept the agreement first. Nothing is recorded until you do.')
+     print('Symbiote is running in the background.\nOpen %s' % url)
+     if not os.environ.get('SYMBIOTE_NO_BROWSER'):
+         webbrowser.open(url)
+diff --git a/tests/conftest.py b/tests/conftest.py
+index 291e546..4daf791 100644
+--- a/tests/conftest.py
++++ b/tests/conftest.py
+@@ -12,6 +12,8 @@ def home(tmp_path, monkeypatch):
+     h.mkdir()
+     monkeypatch.setenv('SYMBIOTE_HOME', str(h))
+     (h / 'config.json').write_text(json.dumps({'debounce_seconds': 0, 'stable_checks': 2, 'poll_seconds': 0.05, 'report_refresh_seconds': 0}))
++    import symbiote_paths
++    symbiote_paths.accept_agreement()      # SH8b: tests start as someone who already agreed; gate tests remove it
+     sw.Clock.offset = 0.0
+     sw._cfg_cache.update(mt=None, cfg=None, path=None)
+     sw.AUDIT.clear()
+diff --git a/tests/test_agreement.py b/tests/test_agreement.py
+new file mode 100644
+index 0000000..734c501
+--- /dev/null
++++ b/tests/test_agreement.py
+@@ -0,0 +1,101 @@
++import os, json, threading, urllib.request, pytest
++import symbiote_watch as sw
++import symbiote_paths
++from test_api import call
++
++
++class NoRedirect(urllib.request.HTTPRedirectHandler):
++    def redirect_request(self, *a, **k):
++        return None
++
++
++def raw_get(port, path):
++    op = urllib.request.build_opener(NoRedirect)
++    try:
++        r = op.open('http://127.0.0.1:%d%s' % (port, path))
++        return r.status, dict(r.headers)
++    except urllib.error.HTTPError as e:
++        return e.code, dict(e.headers)
++
++
++@pytest.fixture
++def fresh(home):
++    """A person who has not agreed yet."""
++    os.remove(symbiote_paths.agreement_file())
++    started = []
++    d = sw.Daemon()
++    d.start_places = lambda: started.append('places')
++    server = sw.make_server(d, 18900)
++    threading.Thread(target=server.serve_forever, daemon=True).start()
++    d._started = started
++    yield d
++    server.shutdown()
++    server.server_close()
++    d.shutdown()
++
++
++def token(port):
++    return call(port, '/api/session')[1]['token']
++
++
++def test_not_accepted_by_default(fresh):
++    assert symbiote_paths.agreement_accepted() is False
++    code, j = call(fresh.port, '/api/agreement', token=token(fresh.port))
++    assert code == 200 and j['accepted'] is False
++
++
++def test_nothing_starts_before_acceptance(fresh):
++    fresh.start_recording()
++    assert fresh.recording is False and fresh._started == []
++    assert fresh.front is None and fresh.input is None and fresh.device is None and fresh.cycle is None
++
++
++def test_pages_send_you_to_the_agreement(fresh):
++    for path in ('/', '/setup'):
++        code, headers = raw_get(fresh.port, path)
++        assert code == 302 and headers['Location'] == '/agreement'
++    code, raw = call(fresh.port, '/agreement')
++    assert code == 200 and b'Until you agree below, Symbiote records nothing' in raw
++
++
++def test_browser_tabs_and_folders_are_refused_before_acceptance(fresh, tmp_path):
++    P, t = fresh.port, token(fresh.port)
++    code, _ = call(P, '/api/browser/tab', 'POST', {'kind': 'docs', 'domain': 'example.com', 'title': 'x'}, token=t)
++    assert code == 403
++    code, _ = call(P, '/api/places', 'POST', {'path': str(tmp_path)}, token=t)
++    assert code == 403
++    assert not os.path.exists(os.path.join(symbiote_paths.data_dir(), 'browser_tabs.jsonl'))
++
++
++def test_accepting_needs_a_clear_yes_and_the_right_version(fresh):
++    P, t = fresh.port, token(fresh.port)
++    assert call(P, '/api/agreement', 'POST', {}, token=t)[0] == 400
++    assert call(P, '/api/agreement', 'POST', {'accept': 'yes', 'version': symbiote_paths.AGREEMENT_VERSION}, token=t)[0] == 400
++    assert call(P, '/api/agreement', 'POST', {'accept': True, 'version': 'old'}, token=t)[0] == 400
++    assert symbiote_paths.agreement_accepted() is False
++
++
++def test_accepting_saves_the_version_and_starts_recording(fresh, monkeypatch):
++    monkeypatch.setattr(sw.symbiote_front, 'start', lambda cfg: 'front')
++    monkeypatch.setattr(sw.symbiote_input, 'start', lambda cfg: 'input')
++    monkeypatch.setattr(sw.symbiote_device, 'start', lambda cfg: 'device')
++    P, t = fresh.port, token(fresh.port)
++    code, j = call(P, '/api/agreement', 'POST', {'accept': True, 'version': symbiote_paths.AGREEMENT_VERSION}, token=t)
++    assert code == 200 and j['accepted'] is True
++    saved = json.load(open(symbiote_paths.agreement_file()))
++    assert saved['version'] == symbiote_paths.AGREEMENT_VERSION and saved['accepted_at'] > 0
++    assert fresh.recording is True and fresh._started == ['places']
++    assert (fresh.front, fresh.input, fresh.device) == ('front', 'input', 'device')
++    assert raw_get(fresh.port, '/')[0] == 200
++
++
++def test_an_older_agreement_is_asked_again(home):
++    with open(symbiote_paths.agreement_file(), 'w') as f:
++        json.dump({'version': 'older', 'accepted_at': 1}, f)
++    assert symbiote_paths.agreement_accepted() is False
++
++
++def test_a_damaged_agreement_file_counts_as_not_accepted(home):
++    with open(symbiote_paths.agreement_file(), 'w') as f:
++        f.write('{not json')
++    assert symbiote_paths.agreement_accepted() is False
+-- 
+2.43.0
+

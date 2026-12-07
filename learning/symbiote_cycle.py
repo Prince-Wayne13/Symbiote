@@ -13,7 +13,7 @@ Files in data_dir:  time_table.jsonl, weights.json, receipts.jsonl (written by t
 import os, sys, json, time, datetime, threading, logging
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
+ROOT = os.environ.get('SYMBIOTE_HOME') or os.path.join(os.path.expanduser('~'), '.symbiote')     # the data folder (SH8), not the program folder
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
