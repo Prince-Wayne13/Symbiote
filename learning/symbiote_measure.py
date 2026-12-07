@@ -10,7 +10,7 @@ ignored; a leading "(52) " is stripped from titles; identical consecutive lines 
 'unknown' adds nothing to split seconds; browser seconds count only while a browser is the front program
 (when front data exists for that moment).
 """
-import os, sys, re, json, argparse, logging
+import os, sys, re, json, time, argparse, logging
 from collections import defaultdict, Counter
 
 HOLD = 90
@@ -265,6 +265,22 @@ def rows(slots, files_read=False):
     return [{'t': t, 'slots': by5[t]} for t in sorted(by5)]
 
 
+GAP_SECONDS = 150   # the front sampler writes at least every 30 s, so 150 s of silence means the watcher was not running
+
+
+def find_gaps(front, min_gap=GAP_SECONDS, now=None):
+    """Stretches with no front line at all: the watcher (or its front sampler) was off. Returns [(start, end)].
+    Not the same as "away": when you leave, the sampler still writes lines marked away. `now` (epoch) also
+    reports a silence that is still going on at the end of the data."""
+    gaps = []
+    for a, b in zip(front, front[1:]):
+        if b['t'] - a['t'] > min_gap:
+            gaps.append((a['t'] + HOLD, b['t']))
+    if now is not None and front and now - front[-1]['t'] > min_gap:
+        gaps.append((front[-1]['t'] + HOLD, now))
+    return [(s, e) for s, e in gaps if e - s > 0]
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('data_dir', nargs='?', default=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -282,6 +298,13 @@ def main(argv=None):
         acts = [x for x in acts if x[0] >= a.since]
         table = rows(build(front, tabs, lg, inp, (names, acts)), files_read=bool(ev_paths))
         out = a.out or os.path.join(a.data_dir, 'time_table.jsonl')
+        gaps = find_gaps(front)
+        gpath = os.path.join(os.path.dirname(os.path.abspath(out)), 'watcher_gaps.jsonl')
+        with open(gpath, 'w', encoding='utf-8') as g:
+            for s0, e0 in gaps:
+                g.write(json.dumps({'start': s0, 'end': e0, 'seconds': round(e0 - s0)}) + '\n')
+                lg.warning('watcher was not running for %d minutes (%s to %s)', round((e0 - s0) / 60),
+                           time.strftime('%d %b %H:%M', time.localtime(s0)), time.strftime('%H:%M', time.localtime(e0)))
         tmp = out + '.tmp'
         with open(tmp, 'w', encoding='utf-8') as f:
             for r in table:

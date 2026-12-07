@@ -13,7 +13,7 @@ A free, offline helper that watches how you work on your own computer, learns yo
 | `symbiote_mascot.py`, `assets/` | The floating C-BOT mascot (with hands) and the Symbiote icon (`symbiote-icon*.png`, `symbiote.ico`), also used by the brain page, the browser extension and the shortcuts. |
 | `symbiote_browser.py`, `symbiote-browser/` | Receiver and the Chrome/Edge extension. Install steps are in `symbiote-browser/README.md`. |
 | `learning/` | Learning layer prototypes (`symbiote_algos.py` habit facts, `symbiote_me.py` learns you) and `perf_check.py`, the monthly diary speed check. Run by hand; not connected yet. The new measure, clue, combine and learn files go here. |
-| `tools/` | Test programs for the data Windows gives us and for the model: `window_probe.py`, `windows_tests.py`, `live_signals_test.py`, `s0_measure.py`. Run them from this folder, for example `python tools/windows_tests.py`. |
+| `tools/` | `keep_running.py` (starts the watcher again if it stops; `symbiote_keep.bat` on Windows) and test programs for the data Windows gives us and for the model: `window_probe.py`, `windows_tests.py`, `live_signals_test.py`, `s0_measure.py`. Run them from this folder, for example `python tools/windows_tests.py`. |
 | `tests/` | Automated tests: `python -m pytest tests`. Extension tests: `node symbiote-browser/classify.test.js` and `node symbiote-browser/background.test.js`. |
 | `docs/` | All design documents. Start with `docs/MASTER.md`. |
 | `results/` | Saved results from test runs on your PC. |

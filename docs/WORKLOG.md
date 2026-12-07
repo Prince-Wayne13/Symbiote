@@ -7,6 +7,21 @@ Newest first. One entry per change set: what changed, why, how it was checked.
 !!!!!!!!
 python tools/s0_measure.py --no-pull --model qwen3:4b-instruct-2507-q4_K_M --words 600 this is the script of the model that worked
 
+## 2026-12-06 (night): watcher-off gaps and a keep-running tool; first real-data check of the input listener
+
+**Why:** you sent your real files from 6 Dec and asked to continue and to make sure the watcher keeps running.
+
+**Checked on your real files:** the input listener ran 75 minutes (1,343 typed keys, shortcuts, a screenshot, no letters); measure with input gives 52 rows and the same 1,343 keys; the earlier first guess (`symbiote_guess.py`, GU1a) runs on the real table (52 receipts: Resting 31, Learning 9, Doing 7, Stuck 5). The sound reader went "unknown" after the 15:47 restart (dropped on your word). The log shows `NameError: _run_picker` at three restarts; the repo copy of `symbiote_watch.py` has no `warm_picker`, so your local file differs from GitHub (open).
+
+**Changed**
+- `learning/symbiote_measure.py`: `find_gaps` (no front line for 150 s means the watcher was off, not away); writes `watcher_gaps.jsonl` and one log line per gap.
+- New `tools/keep_running.py` and `symbiote_keep.bat`: start the watcher again if it stops, log each stop, give up after 5 quick crashes in a row.
+- `tests/test_gaps.py`: 3 tests. `.gitignore`: `watcher_gaps.jsonl`.
+
+**Mistake caught:** I first built a second GU1 beside the one already in your repo (`gu1_first_guess.patch`, GU1a). It was dropped; GU1a stays the first guess.
+
+**Not checked:** `symbiote_keep.bat` on Windows. Small thing seen: a row with only one minute of data (next to a watcher gap) shows 25% each and a "learning" guess, which is only the tie order.
+
 ## 2026-12-06 (evening): title-word list and what to save for scoring later
 
 **Why:** you wanted tight keywords, including videos like highlights, and the data kept so scoring can be checked later.

@@ -1,0 +1,779 @@
+diff --git a/.gitignore b/.gitignore
+index 2a5bf7c..faed67c 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -14,3 +14,5 @@ browser_tabs.jsonl
+ time_table.jsonl
+ symbiote_data.log
+ input.jsonl
++receipts.jsonl
++watcher_gaps.jsonl
+diff --git a/README.md b/README.md
+index 643d587..0605ff0 100644
+--- a/README.md
++++ b/README.md
+@@ -12,8 +12,8 @@ A free, offline helper that watches how you work on your own computer, learns yo
+ | `symbiote-brain.html` | The page you see (the "living memory"). |
+ | `symbiote_mascot.py`, `assets/` | The floating C-BOT mascot (with hands) and the Symbiote icon (`symbiote-icon*.png`, `symbiote.ico`), also used by the brain page, the browser extension and the shortcuts. |
+ | `symbiote_browser.py`, `symbiote-browser/` | Receiver and the Chrome/Edge extension. Install steps are in `symbiote-browser/README.md`. |
+-| `learning/` | Learning layer prototypes (`symbiote_algos.py` habit facts, `symbiote_me.py` learns you) and `perf_check.py`, the monthly diary speed check. Run by hand; not connected yet. The new measure, clue, combine and learn files go here. |
+-| `tools/` | Test programs for the data Windows gives us and for the model: `window_probe.py`, `windows_tests.py`, `live_signals_test.py`, `s0_measure.py`. Run them from this folder, for example `python tools/windows_tests.py`. |
++| `learning/` | Learning layer prototypes (`symbiote_algos.py` habit facts, `symbiote_me.py` learns you) and `perf_check.py`, the monthly diary speed check. Run by hand; not connected yet. `symbiote_measure.py`, `symbiote_clues.py` and `symbiote_combine.py` (measure, clues, first guess and receipts) are here; the learn file goes here next. |
++| `tools/` | `keep_running.py` (starts the watcher again if it stops; `symbiote_keep.bat` on Windows) and test programs for the data Windows gives us and for the model: `window_probe.py`, `windows_tests.py`, `live_signals_test.py`, `s0_measure.py`. Run them from this folder, for example `python tools/windows_tests.py`. |
+ | `tests/` | Automated tests: `python -m pytest tests`. Extension tests: `node symbiote-browser/classify.test.js` and `node symbiote-browser/background.test.js`. |
+ | `docs/` | All design documents. Start with `docs/MASTER.md`. |
+ | `results/` | Saved results from test runs on your PC. |
+diff --git a/docs/BUILD_TRACKER.md b/docs/BUILD_TRACKER.md
+index bf66378..57efa89 100644
+--- a/docs/BUILD_TRACKER.md
++++ b/docs/BUILD_TRACKER.md
+@@ -5,7 +5,8 @@
+ Legend: [x] done and checked on real data | [~] done, not yet checked on real data | [ ] not started | [!] needs your word
+ 
+ ## Phase 0: housekeeping
+-- [ ] 0.1 Find why 12 tests fail on Linux with `tools/windows_tests.py --pytest`
++- [x] 0.1 Why 12 tests failed on Linux with `tools/windows_tests.py --pytest`: not a bug. Running the suite twice in a row leaves the test server's port busy ("no free port near 18701"); waiting about a minute clears it. Checked 6 Dec: 114 pass on a plain run.
++- [~] 0.6 Keep the watcher running: `tools/keep_running.py` (Windows: `symbiote_keep.bat`) starts the watcher again if it stops and logs every stop; the measure now finds stretches with no front line and writes them to `watcher_gaps.jsonl` and the log, and a row with no data gets no guess (it is not "away"). Checked: `tests/test_guess.py`. Not yet run on your PC. Why: the watcher was off 12:18 to 15:02 and 15:55 to 16:22 on 6 Dec (patching).
+ - [ ] 0.3 Remove the `fullscreen_media` rule from `tools/live_signals_test.py` (MASTER clash 10)
+ - [!] 0.4 Switch off the sensitive-file feature and the window reader's title filter? (R-11)
+ - [ ] 0.5 Make `numpy` a declared dependency (Algos and Me need it)
+@@ -29,7 +30,11 @@ Legend: [x] done and checked on real data | [~] done, not yet checked on real da
+ - [ ] **DC5** Read the results for a real week, list what is wrong, fix data first
+ 
+ ## Phase 2: guess, ask, learn
+-- [ ] **GU1** Clues, combine, receipts (four options). Clues include the file side: `file_edit`, `file_open_burst`, `front_file_hot`, `front_file_loop`, `co_edit_group` (read from the time table `files` block and from Algos heat, loops and co-change). See `docs/PIPELINE_MAP.md` section 4b.
++- [~] **GU1 (first build, 6 Dec)** `learning/symbiote_clues.py` (15 clues, each reads one 5-minute row; silent when it has no data), `learning/symbiote_combine.py` (families guard, thin-data pull, spread over the four options plus Something else, `receipts.jsonl`, `explain` in plain words with the error ladder). Run: `python learning/symbiote_combine.py guess time_table.jsonl`.
++  - Checked: 16 tests in `tests/test_guess.py`; ran on your real 6 Dec data (52 rows: 47 guesses, 37 with a clear lead, 5 no data because the watcher was off). No answers exist yet, so accuracy is unknown.
++  - Not built (reasons in `symbiote_clues.NOT_BUILT`): `app_label`, title-word clues, `browser_tag_mine`, `sound_on` (dropped), `time_of_day`, `mouse_heavy`. Pairs (stage D) not built.
++  - Looks too strong on real data: `idle_long` alone gives Resting about 76% for a fully away row. All strengths are guesses.
++- [ ] **GU1 (rest)** Clues, combine, receipts (four options). Clues include the file side: `file_edit`, `file_open_burst`, `front_file_hot`, `front_file_loop`, `co_edit_group` (read from the time table `files` block and from Algos heat, loops and co-change). See `docs/PIPELINE_MAP.md` section 4b.
+ - [ ] **CK1** Setup labels and the check-in bubble
+ - [ ] **LN1** Counting learner
+ 
+diff --git a/docs/WORKLOG.md b/docs/WORKLOG.md
+index e3a4425..bf162f5 100644
+--- a/docs/WORKLOG.md
++++ b/docs/WORKLOG.md
+@@ -7,6 +7,22 @@ Newest first. One entry per change set: what changed, why, how it was checked.
+ !!!!!!!!
+ python tools/s0_measure.py --no-pull --model qwen3:4b-instruct-2507-q4_K_M --words 600 this is the script of the model that worked
+ 
++## 2026-12-06 (night): GU1 first build, watcher-off gaps, keep-running tool
++
++**Why:** you asked to carry on with the data we have, drop the sound checks, and make sure the watcher keeps running (it stopped while you were patching).
++
++**Checked on your real files first** (zip from your PC, 6 Dec): input listener 75 minutes, 1,343 typed keys, shortcuts and a screenshot caught, no letters recorded; measure with input gives 52 rows and the same 1,343 keys; sound reader went "unknown" after the 15:47 restart (dropped, not chased); the log shows `NameError: _run_picker` at three restarts, and the repo copy of `symbiote_watch.py` has no `warm_picker`, so your local file differs from GitHub (open).
++
++**Changed**
++- `learning/symbiote_measure.py`: `find_gaps` (no front line for 150 s means the watcher was off, not away); writes `watcher_gaps.jsonl` and a log line per gap.
++- New `learning/symbiote_clues.py`, `learning/symbiote_combine.py` (GU1): clues, families guard, thin-data pull, receipts, `explain`, `clues`.
++- New `tools/keep_running.py` and `symbiote_keep.bat`: restart the watcher if it stops, log each stop, give up after 5 quick crashes in a row.
++- `tests/test_guess.py`: 16 tests. `.gitignore`: `receipts.jsonl`, `watcher_gaps.jsonl`.
++
++**Checked:** the new tests pass; on your real data the gaps found are 12:18 to 15:02 and 15:55 to 16:22; 47 guesses, 37 with a clear lead, 5 rows with no data.
++
++**Not checked:** accuracy (no answers yet), `symbiote_keep.bat` on Windows, the new files on your PC.
++
+ ## 2026-12-06 (evening): title-word list and what to save for scoring later
+ 
+ **Why:** you wanted tight keywords, including videos like highlights, and the data kept so scoring can be checked later.
+diff --git a/learning/symbiote_clues.py b/learning/symbiote_clues.py
+new file mode 100644
+index 0000000..9e624ce
+--- /dev/null
++++ b/learning/symbiote_clues.py
+@@ -0,0 +1,198 @@
++"""Stage C, CLUE (GU1). One clue = one tiny program: it reads the measures of one 5-minute time-table row and says
++(a) how much it is ON (0 to 1), (b) how many readings are behind that (n), and (c) which way it leans for each of the
++four options. A clue with no data behind it is SILENT: it adds zero and says so in the receipt.
++
++    Learning, Doing, Resting, Stuck
++
++Every number here is a GUESS until your answers change it (Design 5.16, Algorithm Structure 3, R-12, R-17).
++Clues are not verdicts. The time table is read as it is; this file never changes a reading (a bad reading is fixed in
++stage A or B, never here).
++"""
++
++OPTIONS = ('learning', 'doing', 'resting', 'stuck')
++CLUE_VERSION = 'starting-table-1'
++
++# Clues the starting table lists but that cannot be built yet, and why. Printed by `symbiote_combine.py clues`.
++NOT_BUILT = {
++    'app_label': 'needs the setup lists (CK1) and the answer on what counts as study',
++    'page_title_learning': 'the time table keeps no titles yet; family not decided (R-16)',
++    'page_title_music': 'the time table keeps no titles yet; family not decided (R-16)',
++    'browser_tag_mine': 'needs your own tags from setup (CK1)',
++    'sound_on': 'sound checks dropped on 6 Dec 2026',
++    'time_of_day': 'a learned habit only; has nothing to say before learning',
++    'mouse_heavy': 'drag and pen are not checked in the live signals (R-14)',
++}
++
++
++def _sum(slots, key):
++    return sum((s.get(key) or 0) for s in slots)
++
++
++def _merge(slots, key):
++    out = {}
++    for s in slots:
++        for k, v in (s.get(key) or {}).items():
++            out[k] = out.get(k, 0) + v
++    return out
++
++
++def measures(row):
++    """The numbers every clue reads, from one 5-minute row. Each carries how many readings are behind it."""
++    slots = list(row.get('slots', {}).values())
++    front_secs = _merge(slots, 'front_secs')
++    away = _sum(slots, 'away_secs')
++    active = sum(v for k, v in front_secs.items() if k not in ('(symbiote)', '(none)'))
++    covered = sum(front_secs.values()) + away
++    kinds = _merge(slots, 'page_kind_secs')
++    for k, v in _merge(slots, 'other_pane_secs').items():     # split view: both pages count (layout_split)
++        kinds[k] = kinds.get(k, 0) + v
++    inputs = [s['input'] for s in slots if s.get('input')]
++    n_in = len(inputs)
++
++    def isum(k):
++        return sum(i.get(k) or 0 for i in inputs)
++
++    files = [s['files'] for s in slots if s.get('files')]
++    return {
++        'row_t': row.get('t'),
++        'slots': len(slots), 'covered_secs': round(covered, 1), 'away_secs': round(away, 1), 'active_secs': round(active, 1),
++        'front_minutes': sum(1 for s in slots if s.get('front_n')),
++        'switches': _sum(slots, 'switches'),
++        'kind_secs': kinds, 'playing_secs': _sum(slots, 'playing_secs'),
++        'input_minutes': n_in,
++        'typing_keys': isum('typing_keys'), 'backspaces': isum('backspaces'), 'mouse_px': isum('mouse_px'),
++        'scroll_events': isum('scroll_events'), 'notches_down': isum('notches_down'), 'notches_up': isum('notches_up'),
++        'rage_clicks': isum('rage_clicks'),
++        'still_minutes': sum(1 for i in inputs if not i.get('typing_keys') and not i.get('scroll_events')
++                             and (i.get('mouse_px') or 0) < 300),
++        'files_read': bool(files),
++        'file_edits': sum((f.get('acts') or {}).get('modify', 0) + (f.get('acts') or {}).get('create', 0) for f in files),
++        'file_opens': sum((f.get('acts') or {}).get('open', 0) for f in files),
++    }
++
++
++def _share(v, full):
++    return max(0.0, min(1.0, v / full)) if full else 0.0
++
++
++# Each clue: name, family, base strength, full_n (readings needed for full strength), leans, and read(m) -> (on, n) or None
++def _page(kind, full_secs=150.0):
++    def read(m):
++        if m['covered_secs'] <= 0:
++            return None
++        v = m['kind_secs'].get(kind, 0.0)
++        return (_share(v, full_secs), v)
++    return read
++
++
++def _typing_share(m):
++    if not m['input_minutes']:
++        return None
++    return (_share(m['typing_keys'] / m['input_minutes'], 40.0), m['input_minutes'])
++
++
++def _backspace_heavy(m):
++    if not m['input_minutes'] or m['typing_keys'] < 20:
++        return None if not m['input_minutes'] else (0.0, m['typing_keys'])
++    return (_share(m['backspaces'] / m['typing_keys'], 0.15), m['typing_keys'])
++
++
++def _scroll_slow(m):
++    if not m['input_minutes']:
++        return None
++    ev = m['scroll_events']
++    if ev < 5:
++        return (0.0, ev)
++    rate = (m['notches_down'] + m['notches_up']) / m['input_minutes']
++    return (1.0 if rate <= 12 else 0.0, ev)
++
++
++def _scroll_back(m):
++    if not m['input_minutes']:
++        return None
++    total = m['notches_down'] + m['notches_up']
++    if m['notches_up'] < 2 or total <= 0:
++        return (0.0, total)
++    return (_share(m['notches_up'] / total, 0.3), total)
++
++
++def _cursor_still(m):
++    if not m['input_minutes'] or m['away_secs'] >= m['covered_secs'] * 0.5:
++        return None                              # away is the idle clue's job; no double count
++    return (m['still_minutes'] / m['input_minutes'], m['input_minutes'])
++
++
++def _idle_long(m):
++    if m['covered_secs'] <= 0:
++        return None
++    return (_share(m['away_secs'], m['covered_secs']), m['covered_secs'])
++
++
++def _switch_many(m):
++    if not m['front_minutes']:
++        return None
++    return (_share(m['switches'] / m['front_minutes'], 3.0), m['front_minutes'])
++
++
++def _click_burst(m):
++    if not m['input_minutes']:
++        return None
++    return (_share(m['rage_clicks'], 2.0), m['input_minutes'])
++
++
++def _file_edited(m):
++    if not m['files_read']:
++        return None
++    return (_share(m['file_edits'], 3.0), m['file_edits'])
++
++
++def _file_opened(m):
++    if not m['files_read']:
++        return None
++    return (0.0 if m['file_edits'] else _share(m['file_opens'], 2.0), m['file_opens'])
++
++
++def L(learning=0.0, doing=0.0, resting=0.0, stuck=0.0):
++    return {'learning': learning, 'doing': doing, 'resting': resting, 'stuck': stuck}
++
++
++CLUES = [
++    # name, family, base strength, readings for full strength, leans, reader, note
++    ('page_pdf', 'Browser', 0.6, 60, L(learning=1.0, resting=-0.5), _page('pdf'), 'seconds on a PDF page'),
++    ('page_video', 'Browser', 0.3, 60, L(learning=0.3, resting=0.3), _page('video'), 'lecture or music? the tag cannot tell; answers decide'),
++    ('page_ai_chat', 'Browser', 0.4, 60, L(learning=0.6, doing=0.6, resting=-0.4), _page('ai_chat'), 'hard to tell from a PDF'),
++    ('page_social', 'Browser', 0.4, 60, L(resting=1.0, learning=-0.5), _page('social'), ''),
++    ('page_mail', 'Browser', 0.3, 60, L(doing=0.8, learning=-0.3), _page('mail'), ''),
++    ('typing_share', 'Typing', 0.7, 3, L(doing=1.0, resting=-0.5), _typing_share, 'typed keys per minute, 40 = full'),
++    ('backspace_heavy', 'Typing', 0.3, 60, L(doing=0.6, stuck=0.3), _backspace_heavy, 'does NOT mean stuck alone'),
++    ('scroll_slow', 'Scrolling', 0.3, 20, L(learning=0.8, resting=-0.4), _scroll_slow, ''),
++    ('scroll_back', 'Scrolling', 0.2, 6, L(learning=0.4, stuck=0.4, resting=-0.3), _scroll_back, 'low confidence'),
++    ('cursor_still', 'Stillness', 0.2, 3, L(learning=0.4, stuck=0.4, doing=-0.4), _cursor_still, 'reading, thinking and video look the same'),
++    ('idle_long', 'Stillness', 0.8, 120, L(resting=1.0, learning=-0.6, doing=-0.6, stuck=-0.6), _idle_long, 'away from keys and mouse'),
++    ('switch_many', 'Switching', 0.2, 3, L(stuck=0.5, resting=0.4, learning=-0.4), _switch_many, 'low confidence'),
++    ('click_burst', 'Clicks', 0.4, 3, L(stuck=1.0, doing=-0.4), _click_burst, '4+ clicks on one spot in 1.5 s'),
++    ('file_edited_recently', 'Files', 0.5, 1, L(doing=1.0), _file_edited, 'your edits, from the folder events'),
++    ('file_opened_not_edited', 'Files', 0.3, 1, L(learning=0.6), _file_opened, 'opened but not edited'),
++]
++
++
++def read_clues(m, weights=None):
++    """Every clue read on measures `m`. Returns a list of dicts, one per clue, silent ones included (R-18):
++    name, family, on, n, strength, lean, fired, silent_reason. `weights` (later: learned) scales strengths by name."""
++    out = []
++    for name, fam, base, full_n, lean, read, note in CLUES:
++        r = read(m)
++        rec = {'name': name, 'family': fam, 'lean': dict(lean), 'on': None, 'n': None, 'strength': 0.0,
++               'fired': False, 'silent_reason': None}
++        if r is None:
++            rec['silent_reason'] = 'no data'
++        else:
++            on, n = r
++            rec['on'], rec['n'] = round(on, 3), round(n, 2)
++            rec['strength'] = round(base * (weights or {}).get(name, 1.0) * min(1.0, n / full_n if full_n else 1.0), 3)
++            if on > 0 and rec['strength'] > 0:
++                rec['fired'] = True
++            else:
++                rec['silent_reason'] = 'off' if on <= 0 else 'too little data'
++        out.append(rec)
++    return out
+diff --git a/learning/symbiote_combine.py b/learning/symbiote_combine.py
+new file mode 100644
+index 0000000..dc2077e
+--- /dev/null
++++ b/learning/symbiote_combine.py
+@@ -0,0 +1,186 @@
++"""Stages E and I, COMBINE and RECEIPT (GU1). Reads the time table, reads every clue (symbiote_clues.py), adds the
++leans into a spread of chances over the four options plus "Something else", and saves one receipt per guess.
++Nothing is asked yet; the guess and its receipt are only saved (Design 12.1, step 4i).
++
++    python learning/symbiote_combine.py guess [time_table.jsonl] [--out receipts.jsonl]
++    python learning/symbiote_combine.py explain receipts.jsonl [--n INDEX | --at HH:MM]
++    python learning/symbiote_combine.py clues            (the clue table and what is not built)
++
++How a guess is made (Algorithm Structure 5, R-17):
++  * every option starts at its base chance (equal at first; "Something else" keeps a small share)
++  * a clue adds lean x how-much-it-is-on x strength x SCALE to an option's score
++  * inside a family only the strongest clue counts in full, the others count half (the double-counting guard)
++  * a clue with no data is silent and adds zero; it never votes for equal chances
++  * thin data pulls the answer back toward the base chances
++  * a row with no front data and no input data is NO DATA (the watcher was off); it gets no guess, it is not "away"
++All numbers are guesses until your answers change them.
++"""
++import os, sys, json, math, time, argparse
++sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
++import symbiote_clues as C
++
++OPTION_LIST = C.OPTIONS + ('something_else',)
++BASE = {'learning': 0.225, 'doing': 0.225, 'resting': 0.225, 'stuck': 0.225, 'something_else': 0.10}
++SCALE = 2.0              # how far one full-strength lean moves a score (guess)
++FAMILY_SHARE = 0.5       # inside a family the others count this much (guess, Algorithm Structure 5)
++FULL_COVER_SECS = 240    # a row with this many covered seconds (of 300) is not thin
++NO_DATA_SECS = 30        # below this, with no input, the row has no guess
++CLEAR_MARGIN = 0.10      # the top option must lead the second by this much to count as a clear lead
++WEIGHTS_VERSION = 'none (starting table, no learning yet)'
++
++
++def softmax(scores):
++    top = max(scores.values())
++    ex = {k: math.exp(v - top) for k, v in scores.items()}
++    z = sum(ex.values())
++    return {k: ex[k] / z for k in ex}
++
++
++def combine(m, clues, base=BASE):
++    """Returns the guess for one row: state, chances before and after the thin-data pull, families, flags."""
++    if m['covered_secs'] < NO_DATA_SECS and not m['input_minutes']:
++        return {'state': 'no_data', 'reason': 'no front or input data in this row (the watcher was not running)',
++                'before_pull': None, 'after_pull': None, 'families': {}, 'thin': True, 'top': None, 'clear': False}
++    fired = [c for c in clues if c['fired']]
++    fams = {}
++    for c in fired:
++        fams.setdefault(c['family'], []).append(c)
++    scores = {o: math.log(base[o]) for o in OPTION_LIST}
++    fam_out = {}
++    for fam, cs in fams.items():
++        cs = sorted(cs, key=lambda c: -(c['on'] * c['strength']))
++        fam_out[fam] = {'winner': cs[0]['name'], 'reduced': [c['name'] for c in cs[1:]]}
++        for i, c in enumerate(cs):
++            share = 1.0 if i == 0 else FAMILY_SHARE
++            c['share'] = share
++            for o in C.OPTIONS:
++                scores[o] += SCALE * c['lean'][o] * c['on'] * c['strength'] * share
++    before = softmax(scores)
++    w = min(1.0, m['covered_secs'] / FULL_COVER_SECS) if m['covered_secs'] else 0.0
++    if not m['covered_secs'] and m['input_minutes']:
++        w = min(1.0, m['input_minutes'] / 4.0)         # only input data: count minutes with input instead
++    after = {o: w * before[o] + (1 - w) * base[o] for o in OPTION_LIST}
++    ranked = sorted(C.OPTIONS, key=lambda o: -after[o])
++    margin = after[ranked[0]] - after[ranked[1]]
++    return {'state': 'guess', 'before_pull': {o: round(v, 4) for o, v in before.items()},
++            'after_pull': {o: round(v, 4) for o, v in after.items()}, 'pull_weight': round(w, 3),
++            'families': fam_out, 'thin': w < 1.0 or not fired, 'top': ranked[0], 'second': ranked[1],
++            'margin': round(margin, 4), 'clear': margin >= CLEAR_MARGIN and bool(fired)}
++
++
++def receipt(row, weights=None):
++    """One receipt: everything needed to trace a wrong guess bottom up (Algorithm Structure 7)."""
++    m = C.measures(row)
++    clues = C.read_clues(m, weights)
++    g = combine(m, clues)
++    return {'t': row['t'], 'row_t': row['t'], 'made_at': round(time.time()), 'clue_version': C.CLUE_VERSION,
++            'weights_version': WEIGHTS_VERSION, 'program': _top_program(row),
++            'measures': m,
++            'clues': [{k: c[k] for k in ('name', 'family', 'on', 'n', 'strength', 'fired', 'silent_reason') if k in c}
++                      | ({'share': c['share']} if 'share' in c else {}) for c in clues],
++            'guess': g, 'shown': None, 'answer': None}
++
++
++def _top_program(row):
++    c = {}
++    for s in row.get('slots', {}).values():
++        for k, v in (s.get('front_secs') or {}).items():
++            c[k] = c.get(k, 0) + v
++    return max(c, key=c.get) if c else None
++
++
++def read_rows(path):
++    with open(path, encoding='utf-8') as f:
++        return [json.loads(ln) for ln in f if ln.strip()]
++
++
++def guess_all(table_path, out_path, weights=None):
++    rows = read_rows(table_path)
++    recs = [receipt(r, weights) for r in rows]
++    tmp = out_path + '.tmp'
++    with open(tmp, 'w', encoding='utf-8') as f:
++        for r in recs:
++            f.write(json.dumps(r, ensure_ascii=False) + '\n')
++    os.replace(tmp, out_path)       # rebuilt whole while no answers exist yet; once answers are saved (CK1) this must append
++    return recs
++
++
++NICE = {'learning': 'Learning', 'doing': 'Doing', 'resting': 'Resting', 'stuck': 'Stuck', 'something_else': 'Something else'}
++
++
++def explain(r):
++    """A receipt in plain words, with the error ladder (check bottom up, stop at the first wrong layer)."""
++    g, m = r['guess'], r['measures']
++    when = time.strftime('%d %b %H:%M', time.localtime(r['row_t']))
++    lines = ['Row %s (5 minutes), program in front: %s' % (when, r.get('program') or 'none')]
++    if g['state'] == 'no_data':
++        lines.append('No guess: %s.' % g['reason'])
++        return '\n'.join(lines)
++    lines.append('Guess: ' + ', '.join('%s %d%%' % (NICE[o], round(g['after_pull'][o] * 100))
++                                        for o in sorted(OPTION_LIST, key=lambda o: -g['after_pull'][o])))
++    lines.append('%s, %s.' % ('Clear lead' if g['clear'] else 'No clear lead', 'thin data (pulled toward the base chances by %d%%)'
++                              % round((1 - g['pull_weight']) * 100) if g['thin'] else 'enough data'))
++    on = [c for c in r['clues'] if c['fired']]
++    lines.append('Clues that were on: ' + (', '.join('%s (on %.2f, strength %.2f%s)' % (c['name'], c['on'], c['strength'],
++                                                    ', half' if c.get('share') == 0.5 else '') for c in on) or 'none'))
++    silent = [c['name'] + ' (' + c['silent_reason'] + ')' for c in r['clues'] if not c['fired']]
++    lines.append('Silent: ' + ', '.join(silent))
++    lines.append('Measures behind it: covered %.0f s, away %.0f s, input minutes %d, typing keys %d, scroll events %d, switches %d.'
++                 % (m['covered_secs'], m['away_secs'], m['input_minutes'], m['typing_keys'], m['scroll_events'], m['switches']))
++    lines.append('If this guess was wrong, check in this order and stop at the first lie: 1) were those measures what you really did '
++                 '(fix the reader); 2) did one clue lean the wrong way (change that clue); 3) pairs (not built yet); '
++                 '4) did several clues from one family pile up (families: %s); 5) the weights (%s).'
++                 % (', '.join('%s: %s%s' % (f, v['winner'], ' +' + '/'.join(v['reduced']) + ' halved' if v['reduced'] else '')
++                              for f, v in g['families'].items()) or 'none', r['weights_version']))
++    return '\n'.join(lines)
++
++
++def main(argv=None):
++    ap = argparse.ArgumentParser()
++    sub = ap.add_subparsers(dest='cmd', required=True)
++    g = sub.add_parser('guess')
++    g.add_argument('table', nargs='?', default='time_table.jsonl')
++    g.add_argument('--out', default='receipts.jsonl')
++    e = sub.add_parser('explain')
++    e.add_argument('receipts')
++    e.add_argument('--n', type=int, default=None)
++    e.add_argument('--at', default=None, help='HH:MM local time of the row (the latest match)')
++    sub.add_parser('clues')
++    a = ap.parse_args(argv)
++    if a.cmd == 'guess':
++        recs = guess_all(a.table, a.out)
++        n_no = sum(1 for r in recs if r['guess']['state'] == 'no_data')
++        tops = {}
++        for r in recs:
++            if r['guess']['state'] == 'guess':
++                tops[r['guess']['top']] = tops.get(r['guess']['top'], 0) + 1
++        clear = sum(1 for r in recs if r['guess']['clear'])
++        print('%d rows -> %d guesses (%d clear lead), %d with no data; top option counts: %s; receipts in %s'
++              % (len(recs), len(recs) - n_no, clear, n_no, tops, a.out))
++    elif a.cmd == 'explain':
++        recs = read_rows(a.receipts)
++        if a.n is not None:
++            r = recs[a.n]
++        elif a.at:
++            hh, mm = [int(x) for x in a.at.split(':')]
++            hits = [x for x in recs if time.localtime(x['row_t']).tm_hour == hh and time.localtime(x['row_t']).tm_min // 5 * 5 <= mm
++                    < time.localtime(x['row_t']).tm_min // 5 * 5 + 5]
++            if not hits:
++                print('no row at %s' % a.at)
++                return 1
++            r = hits[-1]
++        else:
++            r = recs[-1]
++        print(explain(r))
++    else:
++        print('Clues (name, family, base strength, leans):')
++        for name, fam, base, full_n, lean, _, note in C.CLUES:
++            print('  %-24s %-10s %.2f  %s  %s' % (name, fam, base, ' '.join('%s%+.1f' % (o[:3], v) for o, v in lean.items() if v), note))
++        print('Not built:')
++        for k, v in C.NOT_BUILT.items():
++            print('  %-24s %s' % (k, v))
++    return 0
++
++
++if __name__ == '__main__':
++    sys.exit(main())
+diff --git a/learning/symbiote_measure.py b/learning/symbiote_measure.py
+index cea8856..2d2c7a4 100644
+--- a/learning/symbiote_measure.py
++++ b/learning/symbiote_measure.py
+@@ -10,7 +10,7 @@ ignored; a leading "(52) " is stripped from titles; identical consecutive lines
+ 'unknown' adds nothing to split seconds; browser seconds count only while a browser is the front program
+ (when front data exists for that moment).
+ """
+-import os, sys, re, json, argparse, logging
++import os, sys, re, json, time, argparse, logging
+ from collections import defaultdict, Counter
+ 
+ HOLD = 90
+@@ -265,6 +265,22 @@ def rows(slots, files_read=False):
+     return [{'t': t, 'slots': by5[t]} for t in sorted(by5)]
+ 
+ 
++GAP_SECONDS = 150   # the front sampler writes at least every 30 s, so 150 s of silence means the watcher was not running
++
++
++def find_gaps(front, min_gap=GAP_SECONDS, now=None):
++    """Stretches with no front line at all: the watcher (or its front sampler) was off. Returns [(start, end)].
++    Not the same as "away": when you leave, the sampler still writes lines marked away. `now` (epoch) also
++    reports a silence that is still going on at the end of the data."""
++    gaps = []
++    for a, b in zip(front, front[1:]):
++        if b['t'] - a['t'] > min_gap:
++            gaps.append((a['t'] + HOLD, b['t']))
++    if now is not None and front and now - front[-1]['t'] > min_gap:
++        gaps.append((front[-1]['t'] + HOLD, now))
++    return [(s, e) for s, e in gaps if e - s > 0]
++
++
+ def main(argv=None):
+     ap = argparse.ArgumentParser()
+     ap.add_argument('data_dir', nargs='?', default=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+@@ -282,6 +298,13 @@ def main(argv=None):
+         acts = [x for x in acts if x[0] >= a.since]
+         table = rows(build(front, tabs, lg, inp, (names, acts)), files_read=bool(ev_paths))
+         out = a.out or os.path.join(a.data_dir, 'time_table.jsonl')
++        gaps = find_gaps(front)
++        gpath = os.path.join(os.path.dirname(os.path.abspath(out)), 'watcher_gaps.jsonl')
++        with open(gpath, 'w', encoding='utf-8') as g:
++            for s0, e0 in gaps:
++                g.write(json.dumps({'start': s0, 'end': e0, 'seconds': round(e0 - s0)}) + '\n')
++                lg.warning('watcher was not running for %d minutes (%s to %s)', round((e0 - s0) / 60),
++                           time.strftime('%d %b %H:%M', time.localtime(s0)), time.strftime('%H:%M', time.localtime(e0)))
+         tmp = out + '.tmp'
+         with open(tmp, 'w', encoding='utf-8') as f:
+             for r in table:
+diff --git a/symbiote_keep.bat b/symbiote_keep.bat
+new file mode 100644
+index 0000000..e46dfab
+--- /dev/null
++++ b/symbiote_keep.bat
+@@ -0,0 +1,3 @@
++@echo off
++rem Runs Symbiote and starts it again if it stops by itself. Ctrl+C stops it for good.
++python "%~dp0tools\keep_running.py" %*
+diff --git a/tests/test_guess.py b/tests/test_guess.py
+new file mode 100644
+index 0000000..016633d
+--- /dev/null
++++ b/tests/test_guess.py
+@@ -0,0 +1,170 @@
++"""GU1: clues, combine, receipts, and the watcher-off gap finder. Synthetic rows with known answers."""
++import os, sys, json, math
++HERE = os.path.dirname(os.path.abspath(__file__))
++sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'learning'))
++import symbiote_clues as C
++import symbiote_combine as K
++import symbiote_measure as M
++
++
++def slot(front=None, away=0.0, kinds=None, others=None, inp=None, switches=0, files=None, front_n=None):
++    front = front or {}
++    return {'front_n': front_n if front_n is not None else (1 if (front or away) else 0), 'front_top': None,
++            'front_secs': front, 'away_secs': away, 'switches': switches, 'browser_n': 0, 'page_changes': 0,
++            'page_kind_secs': kinds or {}, 'playing_secs': 0.0, 'split_secs': 0.0, 'layout_unknown_secs': 0.0,
++            'other_pane_secs': others or {}, 'top_site': None, 'top_tag': None, 'browser': None,
++            'input_n': 1 if inp else 0, 'input': inp, 'files': files}
++
++
++def inp(**kw):
++    d = dict(typing_keys=0, backspaces=0, auto_repeat=0, mouse_px=0, moves=0, double_clicks=0, rage_clicks=0, drags=0,
++             scroll_events=0, notches_down=0, notches_up=0, hscroll_events=0, ctrl_wheel=0, seconds=60.0, keys={},
++             shortcuts={}, clicks={})
++    d.update(kw)
++    return d
++
++
++def row(slots, t=1_800_000_000):
++    return {'t': t, 'slots': {str(i): s for i, s in enumerate(slots)}}
++
++
++def guess(r):
++    m = C.measures(r)
++    cl = C.read_clues(m)
++    return m, cl, K.combine(m, cl)
++
++
++def test_typing_row_leans_doing():
++    r = row([slot({'code.exe': 60.0}, inp=inp(typing_keys=60, mouse_px=500)) for _ in range(5)])
++    _, _, g = guess(r)
++    assert g['state'] == 'guess' and g['top'] == 'doing' and g['clear']
++    assert abs(sum(g["after_pull"].values()) - 1) < 1e-3
++
++
++def test_pdf_with_slow_scroll_leans_learning():
++    r = row([slot({'chrome.exe': 60.0}, kinds={'pdf': 60.0}, inp=inp(scroll_events=30, notches_down=3, mouse_px=200)) for _ in range(5)])
++    _, _, g = guess(r)
++    assert g['top'] == 'learning'
++
++
++def test_fully_away_row_leans_resting():
++    r = row([slot(away=60.0) for _ in range(5)])
++    _, _, g = guess(r)
++    assert g['top'] == 'resting'
++
++
++def test_rage_clicks_lean_stuck_a_little():
++    r = row([slot({'code.exe': 60.0}, inp=inp(rage_clicks=2, mouse_px=900)) for _ in range(2)] + [slot({'code.exe': 60.0}) for _ in range(3)])
++    _, cl, g = guess(r)
++    assert any(c['name'] == 'click_burst' and c['fired'] for c in cl)
++    assert g['after_pull']['stuck'] > g['after_pull']['learning']
++
++
++def test_no_data_clues_are_silent_and_add_zero():
++    r = row([slot({'code.exe': 60.0}) for _ in range(5)])           # no input at all, no files
++    m, cl, g = guess(r)
++    silent = {c['name']: c['silent_reason'] for c in cl if not c['fired']}
++    assert silent['typing_share'] == 'no data' and silent['file_edited_recently'] == 'no data'
++    assert 'typing_share' not in [c['name'] for c in cl if c['fired']]
++
++
++def test_input_null_is_not_zero_typing():
++    # R-2: a minute with no input lines is "no data", not "zero keys"
++    r = row([slot({'code.exe': 60.0}) for _ in range(5)])
++    m = C.measures(r)
++    assert m['input_minutes'] == 0
++    assert C._typing_share(m) is None
++
++
++def test_family_guard_halves_the_others():
++    # typing_share and backspace_heavy are both Typing: only the stronger counts in full
++    r = row([slot({'code.exe': 60.0}, inp=inp(typing_keys=60, backspaces=20, mouse_px=500)) for _ in range(5)])
++    m, cl, g = guess(r)
++    fam = g['families']['Typing']
++    assert fam['winner'] == 'typing_share' and fam['reduced'] == ['backspace_heavy']
++    shares = {c['name']: c.get('share') for c in cl if c['fired']}
++    assert shares['typing_share'] == 1.0 and shares['backspace_heavy'] == 0.5
++
++
++def test_thin_data_is_pulled_toward_the_base():
++    thin = row([slot({'code.exe': 20.0}, inp=inp(typing_keys=80))])          # one slot, 20 s covered
++    full = row([slot({'code.exe': 60.0}, inp=inp(typing_keys=80)) for _ in range(5)])
++    _, _, gt = guess(thin)
++    _, _, gf = guess(full)
++    assert gt['thin'] and not gf['thin']
++    assert abs(gt['after_pull']['doing'] - K.BASE['doing']) < abs(gf['after_pull']['doing'] - K.BASE['doing'])
++
++
++def test_row_with_no_front_and_no_input_has_no_guess():
++    r = row([slot(front_n=0)])
++    _, _, g = guess(r)
++    assert g['state'] == 'no_data' and g['after_pull'] is None
++
++
++def test_split_view_counts_both_pages():
++    r = row([slot({'chrome.exe': 60.0}, kinds={'ai_chat': 60.0}, others={'pdf': 60.0}) for _ in range(3)])
++    m = C.measures(r)
++    assert m['kind_secs']['pdf'] == 180.0 and m['kind_secs']['ai_chat'] == 180.0
++
++
++def test_files_block_none_is_silent_and_edits_lean_doing():
++    r = row([slot({'code.exe': 60.0}, inp=inp(mouse_px=300), files={'acts': {'modify': 3}, 'files_touched': 1}) for _ in range(2)])
++    _, cl, g = guess(r)
++    assert any(c['name'] == 'file_edited_recently' and c['fired'] for c in cl)
++
++
++def test_receipt_keeps_silent_clues_and_explains_in_words():
++    r = row([slot({'chrome.exe': 60.0}, kinds={'pdf': 60.0}, inp=inp(scroll_events=20, notches_down=2)) for _ in range(5)])
++    rc = K.receipt(r)
++    names = [c['name'] for c in rc['clues']]
++    assert len(names) == len(C.CLUES) and any(not c['fired'] for c in rc['clues'])     # silent clues are kept (R-18)
++    txt = K.explain(rc)
++    assert 'Guess:' in txt and 'check in this order' in txt and 'page_pdf' in txt
++    assert rc['answer'] is None and rc['shown'] is None
++
++
++def test_cli_guess_writes_one_receipt_per_row(tmp_path):
++    t = tmp_path / 'time_table.jsonl'
++    rows = [row([slot({'code.exe': 60.0}, inp=inp(typing_keys=50)) for _ in range(5)], t=1_800_000_000 + 300 * i) for i in range(3)]
++    t.write_text('\n'.join(json.dumps(x) for x in rows) + '\n')
++    out = tmp_path / 'receipts.jsonl'
++    assert K.main(['guess', str(t), '--out', str(out)]) == 0
++    recs = [json.loads(ln) for ln in out.read_text().splitlines()]
++    assert len(recs) == 3 and all(abs(sum(r['guess']['after_pull'].values()) - 1) < 1e-3 for r in recs)
++    assert K.main(['explain', str(out), '--n', '0']) == 0
++    assert K.main(['clues']) == 0
++
++
++def test_gaps_are_found_and_are_not_away():
++    base = 1_800_000_000
++    front = [{'t': base + i * 30, 'exe': 'code.exe'} for i in range(10)]                 # steady heartbeat
++    front += [{'t': base + 270 + 1800 + i * 30, 'exe': 'code.exe'} for i in range(3)]   # 30 minutes silent, then back
++    gaps = M.find_gaps(front)
++    assert len(gaps) == 1
++    s, e = gaps[0]
++    assert abs((e - s) - (1800 - M.HOLD + 30)) < 40
++    away = [{'t': base + i * 30, 'exe': 'lockapp.exe', 'away': True} for i in range(40)]  # away is written, so no gap
++    assert M.find_gaps(away) == []
++
++
++def test_gap_running_to_the_end_of_the_data_is_reported_with_now():
++    base = 1_800_000_000
++    front = [{'t': base + i * 30} for i in range(5)]
++    assert M.find_gaps(front) == []
++    assert len(M.find_gaps(front, now=base + 4 * 30 + 600)) == 1
++
++
++def test_keep_running_restarts_and_gives_up_on_a_crash_loop(tmp_path):
++    sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'tools'))
++    import keep_running as KR
++    import logging
++    logging.getLogger('symbiote_keep').handlers.clear()
++    # a program that exits at once, three times: restarted each time, no sleeping in the test
++    n = KR.run([sys.executable, '-c', 'pass'], wait=0, quick=20, max_quick=99, max_runs=3, log_dir=str(tmp_path), sleep=lambda s: None)
++    assert n == 3
++    log = (tmp_path / 'symbiote_data.log').read_text()
++    assert log.count('starting the watcher') == 3 and 'stopped after' in log
++    logging.getLogger('symbiote_keep').handlers.clear()
++    n = KR.run([sys.executable, '-c', 'raise SystemExit(3)'], wait=0, quick=20, max_quick=2, max_runs=10, log_dir=str(tmp_path), sleep=lambda s: None)
++    assert n == 2                                   # gave up after 2 quick crashes in a row
++    assert 'not restarting' in (tmp_path / 'symbiote_data.log').read_text()
+diff --git a/tools/keep_running.py b/tools/keep_running.py
+new file mode 100644
+index 0000000..23ec973
+--- /dev/null
++++ b/tools/keep_running.py
+@@ -0,0 +1,63 @@
++"""Keep Symbiote running. Starts the watcher and starts it again if it stops by itself.
++
++    python tools/keep_running.py                 (Windows: symbiote_keep.bat)
++
++Why: on 6 Dec 2026 the watcher was off for 29 minutes (15:53 to 16:22) and the diary had a hole.
++What it does:
++  * runs symbiote_watch.py; if it exits, waits a few seconds and starts it again
++  * writes every start, stop and restart to symbiote_data.log (so a hole in the data has a reason)
++  * gives up for a while if the watcher crashes again and again within seconds (so a broken patch is not hidden)
++  * Ctrl+C (or closing this window) stops both for good. Stop it before you apply a patch, start it after.
++It does not edit anything and does not touch the watcher's files.
++"""
++import os, sys, time, logging, argparse, subprocess
++
++HERE = os.path.dirname(os.path.abspath(__file__))
++ROOT = os.path.dirname(HERE)
++
++
++def run(cmd, wait=5.0, quick=20.0, max_quick=5, max_runs=None, log_dir=ROOT, sleep=time.sleep):
++    """Run `cmd` over and over. A run shorter than `quick` seconds counts as a quick crash; after `max_quick`
++    quick crashes in a row it stops and says so. Returns the number of runs made."""
++    lg = logging.getLogger('symbiote_keep')
++    if not lg.handlers:
++        lg.setLevel(logging.INFO)
++        try:
++            h = logging.FileHandler(os.path.join(log_dir, 'symbiote_data.log'), encoding='utf-8')
++            h.setFormatter(logging.Formatter('%(asctime)s %(levelname)s keep_running: %(message)s'))
++            lg.addHandler(h)
++        except OSError:
++            pass
++        lg.addHandler(logging.StreamHandler())
++    runs, bad = 0, 0
++    while max_runs is None or runs < max_runs:
++        runs += 1
++        t0 = time.time()
++        lg.info('starting the watcher (run %d)', runs)
++        try:
++            rc = subprocess.call(cmd)
++        except KeyboardInterrupt:
++            lg.info('stopped by you (Ctrl+C); not restarting')
++            return runs
++        took = time.time() - t0
++        lg.warning('the watcher stopped after %.0f s (exit code %s)', took, rc)
++        bad = bad + 1 if took < quick else 0
++        if bad >= max_quick:
++            lg.error('the watcher crashed %d times in a row within %.0f s each; not restarting. Look at the log above.', bad, quick)
++            return runs
++        sleep(wait)
++    return runs
++
++
++def main(argv=None):
++    ap = argparse.ArgumentParser()
++    ap.add_argument('--wait', type=float, default=5.0)
++    ap.add_argument('--cmd', nargs=argparse.REMAINDER, help='run this instead of the watcher (for tests)')
++    a = ap.parse_args(argv)
++    cmd = a.cmd or [sys.executable, os.path.join(ROOT, 'symbiote_watch.py')]
++    run(cmd, wait=a.wait)
++    return 0
++
++
++if __name__ == '__main__':
++    sys.exit(main())
