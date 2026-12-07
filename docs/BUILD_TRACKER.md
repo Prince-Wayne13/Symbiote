@@ -40,6 +40,18 @@ Legend: [x] done and checked on real data | [~] done, not yet checked on real da
 - [ ] MC2 mascot connected, weekly note
 - [ ] P0, PB1, D0, L1, PL, S2a to S2c, S3, S5, N1, SC, H1, S7, S8, training
 
+## Phase 4: shipping (added 7 Dec 2026; today you run Python and apply patches, a user must not)
+A user should never open a terminal, apply a patch or read a `.jsonl` file. Each step below replaces something that is a developer step today.
+- [ ] **SH1** One-step install for Windows that starts Symbiote with Windows (a startup entry or scheduled task, Design 1531). Replaces `install.bat` plus `symbiote.bat`. Needs the answer to "Is the Dell on Windows?" in the Design open questions.
+- [ ] **SH2** Packaging: whether the user needs Python installed or gets one program. Undecided: decide first, then build. Exact package versions are pinned at S0/S1 (Design 1535).
+- [ ] **SH3** Setup page: explains each option in plain words (`EXPLAIN` in `symbiote_checkin.py`), lets the user write labels, assign each to a kind, and tick apps from the installed and seen-apps list (R-14, R-19). Needs the installed-apps list on a real PC (R-14 OPEN).
+- [~] **SH4** The check-in bubble in the mascot (CK1's on-screen half): two rows in one bubble, first tap, then labels plus Other. Built 7 Dec (see CK1 above and the work log); checked in a real Tk window on Linux, not yet on Windows.
+- [ ] **SH5** The watcher restarts itself, without a window, and says so when it cannot (builds on `tools/keep_running.py`). Must not hide a crash loop.
+- [ ] **SH6** Reading results without files: the mascot and the brain page show what Symbiote learned; `explain` becomes a "why did you think that?" button.
+- [ ] **SH7** Updates that arrive on their own, not patches. How: not decided.
+- [ ] **SH8** Where data and answers live for someone other than the developer, and the privacy and agreements text (privacy was dropped for now, R-11; it must be written before anyone else uses it).
+- [ ] **SH9** A first-run check on a clean Windows PC (not the developer's): install, setup, a day of use, uninstall leaves nothing behind.
+
 ## Decisions made while building (tick when you confirm)
 | # | Decision | Made by | Confirmed by you |
 |---|---|---|---|

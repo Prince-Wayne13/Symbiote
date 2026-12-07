@@ -35,6 +35,8 @@ python tools/s0_measure.py --no-pull --model qwen3:4b-instruct-2507-q4_K_M --wor
 
 **Not built:** the bubble in the mascot, the setup page, the installed-apps list. **Not checked:** on your PC.
 
+**Also (7 Dec):** you asked whether the shipped software will work like this (terminal, patches, files). It will not. `docs/BUILD_TRACKER.md` has a new Phase 4 (SH1 to SH9) listing what replaces each developer step. SH4 (the bubble) was built the same day, see the entry above.
+
 ## 2026-12-06 (night): watcher-off gaps and a keep-running tool; first real-data check of the input listener
 
 **Why:** you sent your real files from 6 Dec and asked to continue and to make sure the watcher keeps running.
