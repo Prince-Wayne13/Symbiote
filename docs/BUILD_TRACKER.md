@@ -61,10 +61,10 @@ A user should never open a terminal, apply a patch or read a `.jsonl` file. Each
 | B-4 | A front or browser line holds for at most 90 s (5.16 stage B rule 1); front idle threshold for "away" is 120 s | spec + Claude | [ ] |
 | B-5 | Lock screen counts as away; Symbiote's own page is separate from active time | Claude, from your real data | [ ] |
 | B-6 | Weekly live-data facts need at least 30 active minutes, else "not enough yet" (FR-55) | Claude | [ ] |
+| B-7 | First row swaps its first two options about 1 time in 5 and records it; a tied guess is shown as no guess (CK1) | Claude, 7 Dec | [ ] |
 
 ## Open items that block steps (from MASTER section 5)
 - [!] What counts as "study" (which folders): blocks GU1 `app_label` and Algos study filter
 - [!] Which program you read PDFs in (looks like Chrome from the data)
 - [!] How much your answers count versus rule guesses (blocks LN1)
 - [x] "Which of your things is this for?" lives in the same bubble as a second row (R-19, 7 Dec)
-| B-7 | First row swaps its first two options about 1 time in 5 and records it; a tied guess is shown as no guess (CK1) | Claude, 7 Dec | [ ] |
