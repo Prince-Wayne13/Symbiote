@@ -1,0 +1,234 @@
+diff --git a/src/web/symbiote-setup.html b/src/web/symbiote-setup.html
+index 29ab780..a6f6f64 100644
+--- a/src/web/symbiote-setup.html
++++ b/src/web/symbiote-setup.html
+@@ -27,6 +27,8 @@ a{color:var(--text2);text-decoration:none}a:hover{color:#fff;text-decoration:und
+ .bar nav{margin-left:auto;display:flex;gap:16px;font-size:12px}
+ .stage{flex:1;overflow-y:auto;padding:30px 28px 18px;scrollbar-width:thin}
+ .pane[hidden]{display:none}
++.part{display:inline-block;margin:0 0 14px;padding:5px 10px;font:700 10px/1 var(--mono);letter-spacing:.24em;text-transform:uppercase;border:1px solid var(--ice);color:var(--ice)}
++.part.two{border-color:var(--heat);color:#d8b8ff}
+ .pane{max-width:560px;animation:rise .32s ease both}
+ @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+ 
+@@ -109,6 +111,9 @@ button.x{padding:4px 10px;min-height:28px;color:var(--text2)}
+ .right{position:relative;overflow:hidden;background:radial-gradient(70% 70% at 50% 45%,#0a1530 0%,var(--void) 72%)}
+ .right iframe{position:absolute;inset:0;width:100%;height:100%;transform:scale(1.25);transform-origin:50% 46%;border:0;pointer-events:none;opacity:.95;
+  -webkit-mask-image:radial-gradient(75% 70% at 50% 46%,#000 40%,transparent 100%);mask-image:radial-gradient(75% 70% at 50% 46%,#000 40%,transparent 100%)}
++#demo{position:absolute;inset:0;width:100%;height:100%;display:block;-webkit-mask-image:radial-gradient(80% 75% at 50% 46%,#000 45%,transparent 100%);mask-image:radial-gradient(80% 75% at 50% 46%,#000 45%,transparent 100%)}
++#demo[hidden],.demobadge[hidden]{display:none}
++.demobadge{position:absolute;left:46px;top:calc(50% - 10px);font:600 10px/1.4 var(--mono);letter-spacing:.2em;text-transform:uppercase;color:var(--ice);border:1px solid rgba(127,216,255,.5);padding:6px 10px;background:rgba(2,4,12,.7);max-width:min(420px,60%)}
+ .right .fr{position:absolute;inset:18px;pointer-events:none}
+ .right .fr i{position:absolute;width:26px;height:26px;border:2px solid rgba(255,255,255,.75)}
+ .right .fr i:nth-child(1){left:0;top:0;border-right:0;border-bottom:0}.right .fr i:nth-child(2){right:0;top:0;border-left:0;border-bottom:0}
+@@ -188,12 +193,14 @@ button.x{padding:4px 10px;min-height:28px;color:var(--text2)}
+ 
+     <!-- 2 -->
+     <div class="pane" data-step="1" hidden>
++      <div class="part">Part 1 of 2 &middot; what you do</div>
+       <div class="tile"><svg viewBox="0 0 32 32"><path d="M6 9h20M6 16h20M6 23h12"/></svg></div>
+-      <h1 tabindex="-1">What do you use this computer for?</h1>
+-      <p class="lead">Write the things you do, in your own words, for example <i>coding</i>, <i>logo design</i>, <i>exam revision</i>, <i>invoices</i>. Then pick which of the four choices each one belongs to.</p>
++      <h1 tabindex="-1">What do you do on this computer?</h1>
++      <p class="lead">Tap the ideas or write your own, then say which of the four choices fits each one. Nothing about programs here. That comes next.</p>
+       <div class="row"><button class="primary" id="openIdeas" type="button">Show me ideas to pick from</button></div>
+       <div class="card" id="newProgram" hidden></div>
+       <div class="card">
++        <p class="info" style="margin-top:0">Or write your own:</p>
+         <div class="row"><input type="text" id="name" maxlength="40" placeholder="Write one thing you do" aria-label="One thing you do"></div>
+         <div class="row" id="kinds" role="group" aria-label="Which choice does it belong to?"></div>
+         <div class="row"><button class="primary" id="add">Add</button></div>
+@@ -204,8 +211,9 @@ button.x{padding:4px 10px;min-height:28px;color:var(--text2)}
+     <!-- 3 -->
+     <div class="pane" data-step="2" hidden>
+       <div class="tile"><svg viewBox="0 0 32 32"><rect x="5" y="5" width="9" height="9" rx="1.5"/><rect x="18" y="5" width="9" height="9" rx="1.5"/><rect x="5" y="18" width="9" height="9" rx="1.5"/><rect x="18" y="18" width="9" height="9" rx="1.5"/></svg></div>
+-      <h1 tabindex="-1">Which programs do you use?</h1>
+-      <p class="lead">Pick a thing you do, then press the programs you use for it. Pressed programs light up and appear in your brain on the right.</p>
++      <div class="part two">Part 2 of 2 &middot; programs</div>
++      <h1 tabindex="-1">Which programs do you use for each thing?</h1>
++      <p class="lead">Your things are the buttons just below. Press one, then press every program you use for it in the list under that.</p>
+       <div class="soon" aria-disabled="true">
+         <svg viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M4 12v9"/></svg>
+         <div><b>Files &middot; coming later</b><span>Only programs can be picked for now. Other files (documents, folders, PDFs) cannot be selected yet. You will be able to add them later.</span></div>
+@@ -264,7 +272,9 @@ button.x{padding:4px 10px;min-height:28px;color:var(--text2)}
+ </section>
+ 
+ <aside class="right" aria-label="A glimpse of your brain">
+-  <iframe src="/?glimpse=1" title="A live glimpse of your Symbiote brain" tabindex="-1" aria-hidden="true"></iframe>
++  <iframe id="glimpse" title="A live glimpse of your Symbiote brain" tabindex="-1" aria-hidden="true" hidden></iframe>
++  <canvas id="demo" aria-hidden="true"></canvas>
++  <div class="demobadge" id="demoBadge">DEMO &middot; an example, not your data. Yours fills in as Symbiote learns you.</div>
+   <div class="fr"><i></i><i></i><i></i><i></i></div>
+   <div class="cap" id="cap"></div>
+   <div class="know" id="know" aria-live="polite"></div>
+@@ -274,7 +284,7 @@ button.x{padding:4px 10px;min-height:28px;color:var(--text2)}
+ 
+ <div class="modal" id="ideas" role="dialog" aria-modal="true" aria-labelledby="ideasTitle" hidden>
+   <div class="sheet">
+-    <h2>Step 2 &middot; what you do</h2>
++    <h2>Part 1 of 2 &middot; what you do</h2>
+     <p class="big" id="ideasTitle">What do you do on this computer?</p>
+     <p class="info">Not sure what to say? Tap anything that sounds like you. More ideas pop up as you tap. You can tap again to take one off.</p>
+     <div class="chips" id="chips"></div>
+@@ -292,8 +302,8 @@ if(!/^[^\\\/]{1,76}\.exe$/.test(PROGRAM))PROGRAM='';
+ var TOKEN='', DATA=null, setup={labels:[]}, kind='', COUNTS={}, APPS=null, active='', filterText='', step=0;
+ var STEPS=[
+  ['Your computer, as a brain','Every place Symbiote watches becomes memory. This is a live glimpse of yours.'],
+- ['What you do, in your words','Each thing you write becomes a label Symbiote can learn to recognise.'],
+- ['Programs light the way','The programs you press are tied to what you do, so Symbiote needs fewer guesses.'],
++ ['Part 1: what you do','Each thing you pick becomes a label Symbiote can learn to recognise.'],
++ ['Part 2: programs for each thing','The programs you press are tied to what you do, so Symbiote needs fewer guesses.'],
+  ['A little context goes a long way','Study folders, your PDF reader and how fast answers change it.'],
+  ['All set','Come back to this page whenever you want to change something.']
+ ];
+@@ -383,25 +393,22 @@ function drawKinds(){
+ function countText(lb){return lb.apps.length?(lb.apps.length+(lb.apps.length===1?' program':' programs')):'no programs yet'}
+ function drawList(){
+   var box=$('list');box.textContent='';
++  if(!setup.labels.length){box.appendChild(el('div','empty','Nothing picked yet. Tap "Show me ideas" or write your own.'));return}
++  box.appendChild(el('h2',null,'What you do ('+setup.labels.length+')'));
+   DATA.kinds.forEach(function(k){
+-    var g=el('div','group');g.appendChild(el('h3',null,DATA.names[k]));
+-    var n=0;
++    var n=0,g=el('div','group');g.appendChild(el('h3',null,DATA.names[k]));
+     setup.labels.forEach(function(lb,i){
+       if(lb.kind!==k)return;
+       n++;
+       var it=el('div','item');
+-      var left=el('span',null,lb.name);
+-      var cnt=el('span','count',countText(lb));COUNTS[lb.name]=cnt;
+-      left.appendChild(cnt);it.appendChild(left);
+-      var btns=el('span');btns.style.cssText='display:flex;gap:6px';
+-      var pb=el('button','x','Programs');pb.type='button';pb.onclick=function(){active=lb.name;go(2)};
++      it.appendChild(el('span',null,lb.name));
+       var x=el('button','x','Remove');x.type='button';x.setAttribute('aria-label','Remove '+lb.name);
+       x.onclick=function(){if(active===lb.name)active='';setup.labels.splice(i,1);save('Removed.')};
+-      btns.appendChild(pb);btns.appendChild(x);it.appendChild(btns);g.appendChild(it);
++      it.appendChild(x);g.appendChild(it);
+     });
+-    if(!n)g.appendChild(el('div','empty','Nothing here yet.'));
+-    box.appendChild(g);
++    if(n)box.appendChild(g);
+   });
++  box.appendChild(el('p','note','Next step: pick the programs you use for each of these.'));
+ }
+ 
+ /* ───────── step 3: the programs ───────── */
+@@ -425,11 +432,12 @@ function drawPicker(){
+   var host=$('picker');host.textContent='';
+   var lb=activeLabel();
+   if(!lb){
+-    host.appendChild(el('p','empty','You have not written anything you do yet. Go back one step and add one, then come here to pick its programs.'));
++    host.appendChild(el('p','empty','You have not picked anything you do yet. Go back one step, pick some things you do, then come here to choose their programs.'));
+     return;
+   }
+   if(!APPS){host.appendChild(el('p','info','Loading the list of programs...'));return}
+   if(APPS.error){host.appendChild(el('p','info',APPS.error));return}
++  var hd=el('p','info','Programs you use for: ');hd.style.cssText='font-size:15px;color:#fff';hd.appendChild(el('b',null,lb.name));host.appendChild(hd);
+   APPS.notes.forEach(function(t){host.appendChild(el('p','info',t))});
+   host.appendChild(el('p','info','Found '+APPS.counts.total+' programs: '+APPS.counts.installed+' installed, '+APPS.counts.seen+' seen running.'));
+   var f=document.createElement('input');f.type='text';f.id='appfilter';f.placeholder='Type to narrow the list';f.value=filterText;
+@@ -444,10 +452,22 @@ function fill(lb,box){
+   var list=[],seen={};
+   lb.apps.forEach(function(exe){seen[exe]=1;list.push(appInfo(exe))});
+   APPS.apps.forEach(function(a){if(!seen[a.exe])list.push(a)});
++  function rank(a){
++    if(!q)return 0;                                    // not searching: the list stays as it is, tagged ones first
++    var n=a.name.toLowerCase(),e=a.exe.toLowerCase().replace(/\.exe$/,'');
++    if(n===q||e===q)return 0;                          // exactly what you typed
++    if(n.indexOf(q)===0||e.indexOf(q)===0)return 1;    // starts with it
++    if(n.indexOf(' '+q)>=0)return 2;                   // a word inside the name starts with it
++    if(n.indexOf(q)>=0)return 3;
++    if(e.indexOf(q)>=0)return 4;
++    return -1;                                         // does not match: hidden while searching, even if tagged
++  }
++  var rows=[];
++  list.forEach(function(a,i){var r=rank(a);if(q&&r<0)return;rows.push({a:a,r:r,i:i})});
++  rows.sort(function(x,y){return x.r-y.r||x.i-y.i});   // same match quality: tagged ones first
+   var shown=0;
+-  list.forEach(function(a){
+-    var on=lb.apps.indexOf(a.exe)>=0;
+-    if(q&&!on&&a.name.toLowerCase().indexOf(q)<0&&a.exe.indexOf(q)<0)return;
++  rows.forEach(function(row){
++    var a=row.a,on=lb.apps.indexOf(a.exe)>=0;
+     if(shown>=200)return;
+     shown++;
+     var b=document.createElement('button');b.type='button';b.className='app'+(on?' on':'');
+@@ -472,6 +492,7 @@ function fill(lb,box){
+ 
+ /* ───────── right side: what Symbiote knows so far ───────── */
+ function drawKnow(){
++  demoSync();
+   var box=$('know');box.textContent='';
+   box.appendChild(el('h4',null,'What Symbiote knows so far'));
+   if(!setup.labels.length){box.appendChild(el('div','none','Nothing yet. What you choose will appear here.'));return}
+@@ -682,6 +703,60 @@ function ownIdea(){
+ $('ownAdd').onclick=ownIdea;
+ $('ownIdea').addEventListener('keydown',function(e){if(e.key==='Enter')ownIdea()});
+ 
++
++/* ───────── the demo shown while there is nothing of yours to show ───────── */
++var KCOL={learning:'127,216,255',doing:'166,92,255',resting:'123,224,160',stuck:'255,184,51'};
++var DEMO={on:false,nodes:[],mine:{},t:0,raf:0};
++function demoStart(){
++  var cv=$('demo');if(!cv||DEMO.on)return;DEMO.on=true;
++  var samples=[['Lecture notes','learning'],['Past papers','learning'],['Tutorial video','learning'],['Textbook PDF','learning'],['Revision','learning'],
++   ['Code project','doing'],['Logo design','doing'],['Invoice','doing'],['Report','doing'],['Spreadsheet','doing'],['Photo edit','doing'],
++   ['Music','resting'],['Funny videos','resting'],['Chatting','resting'],['Game','resting'],['Scrolling','resting'],
++   ['Error message','stuck'],['Searching','stuck']];
++  var seed=7;function rnd(){seed=(seed*9301+49297)%233280;return seed/233280}
++  samples.forEach(function(sm,i){DEMO.nodes.push({n:sm[0],k:sm[1],a:rnd()*6.28,r:.12+rnd()*.34,sp:.04+rnd()*.06,ph:rnd()*6.28,big:false,label:i%3===0})});
++  function size(){var r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1;cv.width=Math.max(10,r.width*d);cv.height=Math.max(10,r.height*d)}
++  size();window.addEventListener('resize',size);
++  var still=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
++  function pos(nd,W,H){var a=nd.a+DEMO.t*nd.sp,rr=nd.r*(1+.06*Math.sin(DEMO.t*.5+nd.ph));return [W*.5+Math.cos(a)*rr*W*1.05,H*.46+Math.sin(a)*rr*H*.95]}
++  function frame(){
++    if(!DEMO.on)return;
++    var g=cv.getContext('2d'),W=cv.width,H=cv.height,d=W/Math.max(1,cv.getBoundingClientRect().width);
++    g.clearRect(0,0,W,H);DEMO.t+=still?0:.016;
++    var P=DEMO.nodes.map(function(nd){return pos(nd,W,H)});
++    g.lineWidth=1*d;
++    for(var i=0;i<P.length;i++)for(var j=i+1;j<P.length;j++){
++      var dx=P[i][0]-P[j][0],dy=P[i][1]-P[j][1],dist=Math.sqrt(dx*dx+dy*dy);
++      if(dist<W*.16||(DEMO.nodes[i].k===DEMO.nodes[j].k&&dist<W*.24)){
++        g.strokeStyle='rgba('+KCOL[DEMO.nodes[i].k]+','+(.22*(1-dist/(W*.26)))+')';g.beginPath();g.moveTo(P[i][0],P[i][1]);g.lineTo(P[j][0],P[j][1]);g.stroke();
++      }
++    }
++    DEMO.nodes.forEach(function(nd,i){
++      var c=KCOL[nd.k],rad=(nd.big?7:3.4)*d;
++      g.fillStyle='rgba('+c+',.16)';g.beginPath();g.arc(P[i][0],P[i][1],rad*3,0,6.283);g.fill();
++      g.fillStyle='rgb('+c+')';g.beginPath();g.arc(P[i][0],P[i][1],rad,0,6.283);g.fill();
++      if(nd.big||nd.label){g.font=(nd.big?'600 ':'')+(11*d)+'px system-ui,Segoe UI,sans-serif';g.fillStyle=nd.big?'#fff':'rgba(227,238,255,.7)';g.fillText(nd.n,P[i][0]+rad+5*d,P[i][1]+4*d)}
++    });
++    DEMO.raf=requestAnimationFrame(frame);
++  }
++  frame();
++}
++function demoSync(){
++  if(!DEMO.on)return;
++  var keep={};
++  DEMO.nodes=DEMO.nodes.filter(function(nd){return !nd.mineKey||setup.labels.some(function(l){return l.name===nd.mineKey})});
++  DEMO.nodes.forEach(function(nd){if(nd.mineKey)keep[nd.mineKey]=1});
++  setup.labels.forEach(function(lb){
++    if(keep[lb.name])return;
++    DEMO.nodes.push({n:lb.name,k:lb.kind,mineKey:lb.name,a:Math.random()*6.28,r:.1+Math.random()*.28,sp:.05,ph:Math.random()*6.28,big:true,label:true});
++  });
++  DEMO.nodes.forEach(function(nd){if(nd.mineKey){var l=setup.labels.filter(function(x){return x.name===nd.mineKey})[0];if(l)nd.k=l.kind}});
++}
++function showBrainOrDemo(){
++  var hasReal=DATA&&(DATA.places||[]).length>0;
++  if(hasReal){$('demo').hidden=true;$('demoBadge').hidden=true;var f=$('glimpse');f.src='/?glimpse=1';f.hidden=false}
++  else demoStart();
++}
+ /* ───────── step 5: send my logs ───────── */
+ $('exportGo').onclick=async function(){
+   var b=$('exportGo');b.disabled=true;say('Making the zip...');
+@@ -712,7 +787,7 @@ $('name').addEventListener('keydown',function(e){if(e.key==='Enter')add()});
+   try{
+     TOKEN=(await (await fetch('/api/session')).json()).token;
+     DATA=await api('/api/setup');setup=DATA.setup;
+-    drawExplain();drawKinds();drawList();drawQuestions();drawKnow();
++    drawExplain();drawKinds();drawList();drawQuestions();showBrainOrDemo();drawKnow();
+     if(PROGRAM){
+       var np=$('newProgram');np.hidden=false;
+       np.textContent='You said '+PROGRAM+' is for something new. Write it below, pick a choice and press Add: the program goes with it.';

@@ -74,6 +74,32 @@ def agreement_accepted():
         return False
 
 
+def setup_done_file():
+    return os.path.join(data_dir(), 'setup_done.json')
+
+
+def setup_done():
+    """True once the person pressed Finish on the setup page. Someone who already used an older version (it had
+    recorded something here before) counts as done, so an update does not stop their recording."""
+    if os.path.exists(setup_done_file()):
+        return True
+    return any(os.path.exists(os.path.join(data_dir(), n)) for n in ('front.jsonl', 'answers.jsonl'))
+
+
+def finish_setup(now=None):
+    rec = {'finished_at': now if now is not None else time.time()}
+    tmp = setup_done_file() + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(rec, f)
+    os.replace(tmp, setup_done_file())
+    return rec
+
+
+def recording_allowed():
+    """Nothing is read from this computer until the agreement is accepted AND setup is finished."""
+    return agreement_accepted() and setup_done()
+
+
 def accept_agreement(now=None):
     rec = {'version': AGREEMENT_VERSION, 'accepted_at': now if now is not None else time.time()}
     tmp = agreement_file() + '.tmp'

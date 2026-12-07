@@ -23,8 +23,17 @@ def set_window_icon(window, icon=ICON, log=None):
     log = log or symbiote_front.get_logger().info
     try:
         import ctypes
-        hwnd = int(window.native.Handle.ToInt64())
         user32 = ctypes.windll.user32
+        hwnd = 0
+        try:
+            hwnd = int(window.native.Handle.ToInt64())
+        except Exception as ex:                                      # not reachable that way: find the window by its title
+            log('window handle not read directly (%s); looking it up by title', ex)
+        if not hwnd:
+            user32.FindWindowW.restype = ctypes.c_void_p
+            hwnd = int(user32.FindWindowW(None, TITLE) or 0)
+        if not hwnd:
+            raise RuntimeError('the window was not found')
         user32.LoadImageW.restype = ctypes.c_void_p
         user32.LoadImageW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_uint, ctypes.c_int, ctypes.c_int, ctypes.c_uint]
         user32.SendMessageW.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_void_p, ctypes.c_void_p]
@@ -100,6 +109,7 @@ def show(page, start_background, loader=load_webview, browser=webbrowser.open):
             win = webview.create_window(TITLE, url, width=1100, height=800, min_size=(480, 400), text_select=True)
             try:
                 win.events.shown += lambda: set_window_icon(win)
+                win.events.loaded += lambda: set_window_icon(win)    # again once a page is in: some builds draw the frame late
             except Exception as ex:
                 symbiote_front.get_logger().info('could not hook the window icon (%s)', ex)
             symbiote_supervisor.set_app_id()

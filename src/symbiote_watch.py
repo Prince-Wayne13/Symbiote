@@ -2113,8 +2113,8 @@ class Daemon:
         """Everything that watches or records starts here, and only after the agreement is accepted (SH8b)."""
         if self.recording:
             return
-        if not symbiote_paths.agreement_accepted():
-            symbiote_front.get_logger().info('the agreement is not accepted yet; nothing is recorded')
+        if not symbiote_paths.recording_allowed():
+            symbiote_front.get_logger().info('the agreement is not accepted or setup is not finished yet; nothing is recorded')
             return
         self.recording = True
         log = symbiote_front.get_logger()
@@ -2264,6 +2264,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if method == 'GET' and path in ('/agreement', '/agreement.html'):
                 with open(AGREEMENT_PAGE, 'rb') as f:
                     return self._send(200, ctype='text/html', raw=f.read())
+            if method == 'GET' and path == '/icon.png':
+                with open(os.path.join(HERE, 'assets', 'symbiote-icon-128.png'), 'rb') as f:
+                    return self._send(200, ctype='image/png', raw=f.read())
             if method == 'GET' and path == '/favicon.ico':
                 with open(os.path.join(HERE, 'assets', 'symbiote.ico'), 'rb') as f:
                     return self._send(200, ctype='image/x-icon', raw=f.read())
@@ -2321,8 +2324,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
             symbiote_paths.accept_agreement(Clock.now())
             d.start_recording()
             return self._send(200, {'accepted': True})
-        if not symbiote_paths.agreement_accepted() and (method, path) in (('POST', '/api/browser/tab'), ('POST', '/api/places')):
-            return self._send(403, {'error': 'the agreement has not been accepted, so nothing is recorded'})
+        if not symbiote_paths.recording_allowed() and (method, path) in (('POST', '/api/browser/tab'), ('POST', '/api/places')):
+            return self._send(403, {'error': 'the agreement has not been accepted or setup is not finished, so nothing is recorded'})
+        if method == 'POST' and path == '/api/setup/finish':
+            if not symbiote_paths.agreement_accepted():
+                return self._send(403, {'error': 'the agreement has not been accepted'})
+            first = not symbiote_paths.setup_done()
+            symbiote_paths.finish_setup(Clock.now())
+            d.start_recording()
+            if first and CFG().get('mascot_enabled', True) and not os.environ.get('SYMBIOTE_NO_BROWSER'):
+                symbiote_window.launch_mascot()              # it walks in now, not before
+            return self._send(200, {'finished': True})
         if method == 'GET' and path == '/api/setup':
             K = checkin_code()
             return self._send(200, {'setup': K.load_setup(SETUP_FILE), 'kinds': list(K.KINDS),
@@ -2717,17 +2729,21 @@ def main(argv):
     paths = [a for a in argv if not a.startswith('-')]
     s = start_background()
     accepted = symbiote_paths.agreement_accepted()
+    ready = symbiote_paths.recording_allowed()
     for p in paths:
-        if accepted and os.path.isdir(p):
+        if ready and os.path.isdir(p):
             api_call(s, '/api/places', 'POST', {'path': os.path.abspath(p)})
-    url = viewer_url(s) + ('' if accepted else 'agreement')
+    page = 'agreement' if not accepted else ('' if ready else 'setup')
+    url = viewer_url(s) + page
     if not accepted:
         print('Read and accept the agreement first. Nothing is recorded until you do.')
+    elif not ready:
+        print('Finish the setup first. Nothing is recorded until you do.')
     print('Symbiote is running in the background.\nOpen %s' % url)
     if not os.environ.get('SYMBIOTE_NO_BROWSER'):
-        if CFG().get('mascot_enabled', True):
-            symbiote_window.launch_mascot()                  # a second one closes itself
-        symbiote_window.launch('' if accepted else 'agreement')
+        if ready and CFG().get('mascot_enabled', True):
+            symbiote_window.launch_mascot()                  # a second one closes itself; before setup is finished there is none
+        symbiote_window.launch(page)
 
 
 if __name__ == '__main__':

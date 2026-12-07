@@ -1,0 +1,517 @@
+From a37d9366ef20b51b7ba216c8a526f35e2688bf0b Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 7 Dec 2026 11:25:06 +0000
+Subject: [PATCH] Setup flow: visible icon, ideas pop-up, mascot walks in after
+ setup, recording starts after setup
+
+---
+ src/learning/symbiote_checkin.py |   1 +
+ src/symbiote_mascot.py           |  24 ++++-
+ src/symbiote_paths.py            |  26 ++++++
+ src/symbiote_watch.py            |  34 +++++--
+ src/symbiote_window.py           |  12 ++-
+ src/web/symbiote-agreement.html  |   2 +
+ src/web/symbiote-habits.html     |   2 +-
+ src/web/symbiote-setup.html      | 149 ++++++++++++++++++++++++++++++-
+ tests/conftest.py                |   1 +
+ tests/test_agreement.py          |  28 ++++++
+ 10 files changed, 263 insertions(+), 16 deletions(-)
+
+diff --git a/src/learning/symbiote_checkin.py b/src/learning/symbiote_checkin.py
+index 725d72e..7c173cd 100644
+--- a/src/learning/symbiote_checkin.py
++++ b/src/learning/symbiote_checkin.py
+@@ -38,6 +38,7 @@ MAX_OVERDUE = 10 * 60                # after this long past due, any quiet momen
+ QUIET_SECS = 3.0                     # no key or mouse for this long counts as "not typing or scrolling"
+ SWAP_CHANCE = 0.2                    # now and then the first two options swap, to see whether position steers you
+ IGNORE_AFTER = 60                    # seconds before an unanswered bubble counts as ignored
++FIRST_ASK_AFTER = 15 * 60            # the very first question comes this long after the mascot first appears
+ MAX_SLOWDOWN = 4                     # after many ignores, ask at most this many times less often
+ 
+ 
+diff --git a/src/symbiote_mascot.py b/src/symbiote_mascot.py
+index 3423866..0192749 100644
+--- a/src/symbiote_mascot.py
++++ b/src/symbiote_mascot.py
+@@ -473,7 +473,7 @@ class Mascot:
+         self.root.protocol('WM_DELETE_WINDOW', self.quit)
+         self.tick()
+         if cfg['mascot_hello_on_start']:
+-            self.root.after(400, self.say_hello)
++            self.walk_in_hello()
+ 
+     # -- drawing: the C-BOT picture, or the BOT shape list above if the pictures are missing
+     def draw(self):
+@@ -492,6 +492,7 @@ class Mascot:
+         pos = load_position() or (sw_ - self.w - 40, sh_ - self.h - 120)
+         x, y = clamp_position(pos[0], pos[1], self.w, self.h, sw_, sh_)
+         self.root.geometry('%dx%d+%d+%d' % (self.w, self.h, x, y))
++        self.home = (x, y)
+ 
+     def set_topmost(self, on):
+         try:
+@@ -554,6 +555,20 @@ class Mascot:
+         self.active_until = time.time() + ACTIVE_SECONDS
+ 
+     # -- animations made of pictures: wave, jump, cheer, look around, walk off screen
++    def walk_in_hello(self):
++        """At start it is not simply there: it stays out of sight, walks in from the right edge, waves, then says hello.
++        With no walking pictures it just appears and says hello."""
++        hello = lambda: self.show_bubble(hello=True, seconds=BUBBLE_SECONDS)
++        if self.home is not None and self.can_play('arrive'):
++            self.left_by = 1
++            self.away = True
++            self.root.withdraw()
++            if self.play('arrive', hello):
++                return
++            self.away = False
++            self.root.deiconify()
++        self.root.after(400, self.say_hello)
++
+     def say_hello(self):
+         self.show_bubble(hello=True, seconds=BUBBLE_SECONDS)
+         self.play('wave')
+@@ -873,7 +888,12 @@ class Mascot:
+             sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'learning'))    # the code, not the data folder
+             import symbiote_checkin as K
+             self.checkin_mod = K
+-            self.sched = K.Scheduler(K.load_state(os.path.join(DATA_DIR, 'checkin_state.json')))
++            state_file = os.path.join(DATA_DIR, 'checkin_state.json')
++            self.sched = K.Scheduler(K.load_state(state_file))
++            if not self.sched.s.get('last_asked'):          # first time ever: the first question comes after a wait, not at once
++                self.sched.s['last_asked'] = time.time()
++                self.sched.s['wait'] = K.FIRST_ASK_AFTER
++                K.save_state(state_file, self.sched)
+         except Exception:                 # no check-in logic here: the mascot still works without it
+             self.log_error('the check-in could not start')
+             self.checkin_mod = self.sched = None
+diff --git a/src/symbiote_paths.py b/src/symbiote_paths.py
+index e2d60ae..4d4925e 100644
+--- a/src/symbiote_paths.py
++++ b/src/symbiote_paths.py
+@@ -74,6 +74,32 @@ def agreement_accepted():
+         return False
+ 
+ 
++def setup_done_file():
++    return os.path.join(data_dir(), 'setup_done.json')
++
++
++def setup_done():
++    """True once the person pressed Finish on the setup page. Someone who already used an older version (it had
++    recorded something here before) counts as done, so an update does not stop their recording."""
++    if os.path.exists(setup_done_file()):
++        return True
++    return any(os.path.exists(os.path.join(data_dir(), n)) for n in ('front.jsonl', 'answers.jsonl'))
++
++
++def finish_setup(now=None):
++    rec = {'finished_at': now if now is not None else time.time()}
++    tmp = setup_done_file() + '.tmp'
++    with open(tmp, 'w', encoding='utf-8') as f:
++        json.dump(rec, f)
++    os.replace(tmp, setup_done_file())
++    return rec
++
++
++def recording_allowed():
++    """Nothing is read from this computer until the agreement is accepted AND setup is finished."""
++    return agreement_accepted() and setup_done()
++
++
+ def accept_agreement(now=None):
+     rec = {'version': AGREEMENT_VERSION, 'accepted_at': now if now is not None else time.time()}
+     tmp = agreement_file() + '.tmp'
+diff --git a/src/symbiote_watch.py b/src/symbiote_watch.py
+index 69eb6a8..95a698f 100644
+--- a/src/symbiote_watch.py
++++ b/src/symbiote_watch.py
+@@ -2113,8 +2113,8 @@ class Daemon:
+         """Everything that watches or records starts here, and only after the agreement is accepted (SH8b)."""
+         if self.recording:
+             return
+-        if not symbiote_paths.agreement_accepted():
+-            symbiote_front.get_logger().info('the agreement is not accepted yet; nothing is recorded')
++        if not symbiote_paths.recording_allowed():
++            symbiote_front.get_logger().info('the agreement is not accepted or setup is not finished yet; nothing is recorded')
+             return
+         self.recording = True
+         log = symbiote_front.get_logger()
+@@ -2264,6 +2264,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
+             if method == 'GET' and path in ('/agreement', '/agreement.html'):
+                 with open(AGREEMENT_PAGE, 'rb') as f:
+                     return self._send(200, ctype='text/html', raw=f.read())
++            if method == 'GET' and path == '/icon.png':
++                with open(os.path.join(HERE, 'assets', 'symbiote-icon-128.png'), 'rb') as f:
++                    return self._send(200, ctype='image/png', raw=f.read())
+             if method == 'GET' and path == '/favicon.ico':
+                 with open(os.path.join(HERE, 'assets', 'symbiote.ico'), 'rb') as f:
+                     return self._send(200, ctype='image/x-icon', raw=f.read())
+@@ -2321,8 +2324,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
+             symbiote_paths.accept_agreement(Clock.now())
+             d.start_recording()
+             return self._send(200, {'accepted': True})
+-        if not symbiote_paths.agreement_accepted() and (method, path) in (('POST', '/api/browser/tab'), ('POST', '/api/places')):
+-            return self._send(403, {'error': 'the agreement has not been accepted, so nothing is recorded'})
++        if not symbiote_paths.recording_allowed() and (method, path) in (('POST', '/api/browser/tab'), ('POST', '/api/places')):
++            return self._send(403, {'error': 'the agreement has not been accepted or setup is not finished, so nothing is recorded'})
++        if method == 'POST' and path == '/api/setup/finish':
++            if not symbiote_paths.agreement_accepted():
++                return self._send(403, {'error': 'the agreement has not been accepted'})
++            first = not symbiote_paths.setup_done()
++            symbiote_paths.finish_setup(Clock.now())
++            d.start_recording()
++            if first and CFG().get('mascot_enabled', True) and not os.environ.get('SYMBIOTE_NO_BROWSER'):
++                symbiote_window.launch_mascot()              # it walks in now, not before
++            return self._send(200, {'finished': True})
+         if method == 'GET' and path == '/api/setup':
+             K = checkin_code()
+             return self._send(200, {'setup': K.load_setup(SETUP_FILE), 'kinds': list(K.KINDS),
+@@ -2717,17 +2729,21 @@ def main(argv):
+     paths = [a for a in argv if not a.startswith('-')]
+     s = start_background()
+     accepted = symbiote_paths.agreement_accepted()
++    ready = symbiote_paths.recording_allowed()
+     for p in paths:
+-        if accepted and os.path.isdir(p):
++        if ready and os.path.isdir(p):
+             api_call(s, '/api/places', 'POST', {'path': os.path.abspath(p)})
+-    url = viewer_url(s) + ('' if accepted else 'agreement')
++    page = 'agreement' if not accepted else ('' if ready else 'setup')
++    url = viewer_url(s) + page
+     if not accepted:
+         print('Read and accept the agreement first. Nothing is recorded until you do.')
++    elif not ready:
++        print('Finish the setup first. Nothing is recorded until you do.')
+     print('Symbiote is running in the background.\nOpen %s' % url)
+     if not os.environ.get('SYMBIOTE_NO_BROWSER'):
+-        if CFG().get('mascot_enabled', True):
+-            symbiote_window.launch_mascot()                  # a second one closes itself
+-        symbiote_window.launch('' if accepted else 'agreement')
++        if ready and CFG().get('mascot_enabled', True):
++            symbiote_window.launch_mascot()                  # a second one closes itself; before setup is finished there is none
++        symbiote_window.launch(page)
+ 
+ 
+ if __name__ == '__main__':
+diff --git a/src/symbiote_window.py b/src/symbiote_window.py
+index ce6d0c7..16db787 100644
+--- a/src/symbiote_window.py
++++ b/src/symbiote_window.py
+@@ -23,8 +23,17 @@ def set_window_icon(window, icon=ICON, log=None):
+     log = log or symbiote_front.get_logger().info
+     try:
+         import ctypes
+-        hwnd = int(window.native.Handle.ToInt64())
+         user32 = ctypes.windll.user32
++        hwnd = 0
++        try:
++            hwnd = int(window.native.Handle.ToInt64())
++        except Exception as ex:                                      # not reachable that way: find the window by its title
++            log('window handle not read directly (%s); looking it up by title', ex)
++        if not hwnd:
++            user32.FindWindowW.restype = ctypes.c_void_p
++            hwnd = int(user32.FindWindowW(None, TITLE) or 0)
++        if not hwnd:
++            raise RuntimeError('the window was not found')
+         user32.LoadImageW.restype = ctypes.c_void_p
+         user32.LoadImageW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_uint, ctypes.c_int, ctypes.c_int, ctypes.c_uint]
+         user32.SendMessageW.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_void_p, ctypes.c_void_p]
+@@ -100,6 +109,7 @@ def show(page, start_background, loader=load_webview, browser=webbrowser.open):
+             win = webview.create_window(TITLE, url, width=1100, height=800, min_size=(480, 400), text_select=True)
+             try:
+                 win.events.shown += lambda: set_window_icon(win)
++                win.events.loaded += lambda: set_window_icon(win)    # again once a page is in: some builds draw the frame late
+             except Exception as ex:
+                 symbiote_front.get_logger().info('could not hook the window icon (%s)', ex)
+             symbiote_supervisor.set_app_id()
+diff --git a/src/web/symbiote-agreement.html b/src/web/symbiote-agreement.html
+index 6fc20d0..3cb5d22 100644
+--- a/src/web/symbiote-agreement.html
++++ b/src/web/symbiote-agreement.html
+@@ -13,6 +13,7 @@ html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 system-
+ main{max-width:760px;margin:0 auto;padding:28px 18px 90px}
+ h1{font:600 13px/1 ui-monospace,Consolas,monospace;letter-spacing:.18em;text-transform:uppercase;color:var(--dim);margin:0 0 22px}
+ h2{font-size:20px;margin:30px 0 6px}
++.logo{display:block;width:72px;height:72px;margin:0 0 14px}
+ p,li{color:var(--text)}
+ li{margin:4px 0}
+ .lead{font-size:18px}
+@@ -35,6 +36,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
+ </head>
+ <body>
+ <main>
++<img class="logo" src="/icon.png" alt="Symbiote" width="72" height="72">
+ <h1>Symbiote &middot; before you start</h1>
+ 
+ <p class="lead">Symbiote watches how you use this computer so it can guess whether you are learning, doing, resting or stuck, and ask you now and then if it guessed right. To do that it records things about your computer use. Please read what, and where it stays. <b>Until you agree below, Symbiote records nothing.</b></p>
+diff --git a/src/web/symbiote-habits.html b/src/web/symbiote-habits.html
+index 95bdec9..8864174 100644
+--- a/src/web/symbiote-habits.html
++++ b/src/web/symbiote-habits.html
+@@ -31,7 +31,7 @@ details summary{cursor:pointer}
+ </head>
+ <body>
+ <main>
+-<h1>Symbiote &middot; what it has learned</h1>
++<h1><img src="/icon.png" alt="" width="24" height="24" style="vertical-align:-6px;margin-right:10px">Symbiote &middot; what it has learned</h1>
+ <nav><a href="/setup">Setup</a><a href="/">Brain</a></nav>
+ <p>This page refreshes by itself every 30 seconds. A "why" here means the clues Symbiote saw. It does not know your reasons.</p>
+ <div id="msg" role="status"></div>
+diff --git a/src/web/symbiote-setup.html b/src/web/symbiote-setup.html
+index ff75cd2..c530f5f 100644
+--- a/src/web/symbiote-setup.html
++++ b/src/web/symbiote-setup.html
+@@ -133,6 +133,28 @@ button.x{padding:4px 10px;min-height:28px;color:var(--text2)}
+ .kl .ic .ico{animation:pop .4s cubic-bezier(.3,1.6,.5,1) both}
+ .kl .more{font:11px var(--mono);color:var(--text2);align-self:center}
+ 
++
++.bar img.logo{width:26px;height:26px;flex:none}
++/* the ideas window: everything behind it is blurred */
++.modal{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px;background:rgba(2,4,12,.55);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);animation:fade .25s ease both}
++.modal[hidden]{display:none}
++@keyframes fade{from{opacity:0}to{opacity:1}}
++.sheet{position:relative;width:min(640px,100%);max-height:90vh;overflow:auto;padding:24px 24px 20px;background:rgba(8,10,16,.92);border:1px solid var(--line);box-shadow:0 20px 80px rgba(0,0,0,.6);scrollbar-width:thin;animation:rise .3s ease both}
++.sheet h2{font-size:13px;margin-bottom:10px}
++.sheet .big{font-size:24px;font-weight:650;color:#fff;margin:0 0 6px;line-height:1.2}
++.chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 8px}
++.chip{border-radius:999px;padding:9px 16px;font:14px system-ui,"Segoe UI",sans-serif;letter-spacing:0;text-transform:none;animation:chipin .42s cubic-bezier(.3,1.5,.5,1) both}
++.chip.on{background:#fff;color:#000;border-color:#fff;font-weight:600}
++.chip.on:hover:not(:disabled){background:#e6edf0}
++@keyframes chipin{from{opacity:0;transform:scale(.4) translateY(8px)}to{opacity:1;transform:none}}
++.chosen{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
++.cho{padding:8px 0;border-bottom:1px solid rgba(255,255,255,.08)}
++.cho .top{display:flex;justify-content:space-between;align-items:center;gap:10px}
++.cho .nm{color:#fff;font-weight:600}
++.cho .kp{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
++.cho .kp button{padding:5px 11px;min-height:28px;font-size:10px}
++.cho .why{font-size:12px;color:var(--text2);margin-top:4px}
++.sheet .foot2{display:flex;gap:10px;justify-content:space-between;align-items:center;margin-top:16px;flex-wrap:wrap}
+ @media (max-width:900px){
+  html,body{height:auto}
+  .shell{grid-template-columns:1fr;height:auto}
+@@ -149,7 +171,7 @@ button.x{padding:4px 10px;min-height:28px;color:var(--text2)}
+ <div class="shell">
+ 
+ <section class="left" aria-label="Setup">
+-  <div class="bar"><b>SYMBIOTE</b><span>Setup</span>
++  <div class="bar"><img class="logo" src="/icon.png" alt="" width="26" height="26"><b>SYMBIOTE</b><span>Setup</span>
+     <nav><a href="/habits">What it has learned</a><a href="/">Brain</a></nav></div>
+ 
+   <div class="stage" id="stage">
+@@ -169,6 +191,7 @@ button.x{padding:4px 10px;min-height:28px;color:var(--text2)}
+       <div class="tile"><svg viewBox="0 0 32 32"><path d="M6 9h20M6 16h20M6 23h12"/></svg></div>
+       <h1 tabindex="-1">What do you use this computer for?</h1>
+       <p class="lead">Write the things you do, in your own words, for example <i>coding</i>, <i>logo design</i>, <i>exam revision</i>, <i>invoices</i>. Then pick which of the four choices each one belongs to.</p>
++      <div class="row"><button class="primary" id="openIdeas" type="button">Show me ideas to pick from</button></div>
+       <div class="card" id="newProgram" hidden></div>
+       <div class="card">
+         <div class="row"><input type="text" id="name" maxlength="40" placeholder="Write one thing you do" aria-label="One thing you do"></div>
+@@ -244,6 +267,19 @@ button.x{padding:4px 10px;min-height:28px;color:var(--text2)}
+ 
+ </div>
+ 
++<div class="modal" id="ideas" role="dialog" aria-modal="true" aria-labelledby="ideasTitle" hidden>
++  <div class="sheet">
++    <h2>Step 2 &middot; what you do</h2>
++    <p class="big" id="ideasTitle">What do you do on this computer?</p>
++    <p class="info">Not sure what to say? Tap anything that sounds like you. More ideas pop up as you tap. You can tap again to take one off.</p>
++    <div class="chips" id="chips"></div>
++    <div class="row"><button type="button" id="moreIdeas">Show more ideas</button></div>
++    <div class="chosen" id="chosen"></div>
++    <div class="row"><input type="text" id="ownIdea" maxlength="40" placeholder="Something else? Write it here" aria-label="Write your own"><button type="button" id="ownAdd">Add</button></div>
++    <div class="foot2"><span class="info" id="ideasCount"></span><button class="primary" type="button" id="ideasDone">Done</button></div>
++  </div>
++</div>
++
+ <script>
+ (function(){
+ var PROGRAM=(new URLSearchParams(location.search).get('program')||'').toLowerCase();
+@@ -290,11 +326,17 @@ function go(n,noFocus){
+   $('next').textContent=step===STEPS.length-1?'Finish':'Continue';
+   drawDots();drawCap();say('');
+   $('stage').scrollTop=0;
++  if(step===1&&!PROGRAM&&DATA&&!setup.labels.length&&!ideasSeen){openIdeas()}
+   if(step===2){drawTabs();drawPicker();loadApps()}
+   if(!noFocus){var h=panes[step].querySelector('h1');if(h)h.focus({preventScroll:true})}
+ }
+ $('back').onclick=function(){go(step-1)};
+-$('next').onclick=function(){if(step===STEPS.length-1){location.href='/'}else go(step+1)};
++$('next').onclick=async function(){
++  if(step!==STEPS.length-1){go(step+1);return}
++  $('next').disabled=true;say('Finishing...');
++  try{await api('/api/setup/finish',{method:'POST',body:{}});location.href='/'}
++  catch(e){say(e.message,'bad');$('next').disabled=false}
++};
+ 
+ /* ───────── icons ───────── */
+ function hue(s){var h=0;for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))%360;return h}
+@@ -453,7 +495,9 @@ function drawSpeed(){
+ function studyLines(){return $('study').value.split('\n').map(function(s){return s.trim()}).filter(Boolean)}
+ function drawPlaces(){
+   var box=$('places');box.textContent='';
+-  (DATA.places||[]).forEach(function(p){
++  var have=DATA.places||[];
++  ['Documents','Downloads','Desktop','School'].forEach(function(n){if(have.indexOf(n)<0)have=have.concat([n])});
++  have.forEach(function(p){
+     var b=el('button','x','Add '+p);b.type='button';
+     b.onclick=function(){var l=studyLines();if(l.indexOf(p)<0)l.push(p);$('study').value=l.join('\n');setup.study_folders=l;save('Saved.',false)};
+     box.appendChild(b);
+@@ -503,6 +547,105 @@ function add(){
+ }
+ $('add').onclick=add;
+ 
++
++/* ───────── ideas window: things pop up, you tap ───────── */
++var IDEAS=[
++ ['Studying','learning'],['Coding','doing'],['Social media','resting'],['Design','doing'],['Watching videos','resting'],['Writing','doing'],
++ ['Reading notes','learning'],['Music','resting'],['Gaming','resting'],['Office work','doing'],['Watching lessons','learning'],['Chatting with friends','resting'],
++ ['Spreadsheets','doing'],['Video editing','doing'],['Research','learning'],['Business and invoices','doing'],['News','resting'],['Online courses','learning'],
++ ['Fixing a problem','stuck'],['Searching for answers','stuck']
++];
++var RELATED={
++ 'Coding':[['Learning to code','learning'],['Web design','doing'],['Fixing a bug','stuck']],
++ 'Studying':[['Past exam papers','learning'],['Writing an assignment','doing'],['Group study','learning']],
++ 'Design':[['Logos','doing'],['Posters and flyers','doing'],['Photo editing','doing']],
++ 'Social media':[['Scrolling for fun','resting'],['Posting and replying','doing'],['Short videos','resting']],
++ 'Watching videos':[['Movies and series','resting'],['Tutorials on YouTube','learning'],['Short videos','resting']],
++ 'Writing':[['Emails','doing'],['Reports','doing'],['Notes','learning']],
++ 'Gaming':[['Playing with friends','resting'],['Watching game streams','resting']],
++ 'Music':[['Listening while I work','resting'],['Making music','doing']],
++ 'Office work':[['Emails','doing'],['Presentations','doing'],['Meetings','doing']],
++ 'Research':[['Reading articles','learning'],['Reading PDFs','learning']],
++ 'Business and invoices':[['Printing jobs','doing'],['Customer messages','doing']],
++ 'Fixing a problem':[['Computer is slow','stuck'],['Cannot find a file','stuck']]
++};
++var ideasSeen=false, shownIdeas=[], pool=[], ideaBatch=6;
++function ideaKnown(n){return setup.labels.some(function(l){return l.name.toLowerCase()===n.toLowerCase()})}
++function ideaShown(n){return shownIdeas.some(function(x){return x[0].toLowerCase()===n.toLowerCase()})}
++function popIdeas(list,n){
++  var added=0;
++  while(list.length&&added<n){var it=list.shift();if(ideaShown(it[0]))continue;shownIdeas.push(it);added++}
++}
++function drawChips(fresh){
++  var box=$('chips'),old=box.children.length;box.textContent='';
++  shownIdeas.forEach(function(it,i){
++    var on=ideaKnown(it[0]);
++    var b=el('button','chip pick'+(on?' on':''),it[0]);b.type='button';b.setAttribute('aria-pressed',on?'true':'false');
++    if(!fresh||i>=old)b.style.animationDelay=((i-(fresh?old:0))*70)+'ms';else b.style.animation='none';
++    b.onclick=function(){tapIdea(it)};box.appendChild(b);
++  });
++  $('moreIdeas').hidden=!pool.length;
++}
++function addLabel(name,k){
++  var hadProgram=!!PROGRAM;
++  setup.labels.push({name:name,kind:k,apps:PROGRAM?[PROGRAM]:[]});
++  active=name;
++  if(PROGRAM){PROGRAM='';$('newProgram').hidden=true}
++  return hadProgram;
++}
++function tapIdea(it){
++  var name=it[0],i=-1;
++  setup.labels.forEach(function(l,j){if(l.name.toLowerCase()===name.toLowerCase())i=j});
++  if(i>=0){setup.labels.splice(i,1);save('Removed.').then(drawIdeas);drawChips(true);return}
++  var hadProgram=addLabel(name,it[1]);
++  var rel=(RELATED[name]||[]).slice();
++  popIdeas(rel,3);
++  save('Added.').then(function(){drawIdeas();if(hadProgram){closeIdeas();go(2)}});
++  drawChips(true);
++}
++function drawChosen(){
++  var box=$('chosen');box.textContent='';
++  if(!setup.labels.length){box.hidden=true;return}
++  box.hidden=false;
++  box.appendChild(el('h2',null,'Your list: pick what fits each one best'));
++  setup.labels.forEach(function(lb){
++    var r=el('div','cho'),top=el('div','top');
++    top.appendChild(el('span','nm',lb.name));
++    var x=el('button','x','Remove');x.type='button';x.setAttribute('aria-label','Remove '+lb.name);
++    x.onclick=function(){setup.labels=setup.labels.filter(function(l){return l!==lb});save('Removed.').then(drawIdeas);drawChips(true)};
++    top.appendChild(x);r.appendChild(top);
++    var kp=el('div','kp');
++    DATA.kinds.forEach(function(k){
++      var b=el('button','pick'+(lb.kind===k?' on':''),DATA.names[k]);b.type='button';b.setAttribute('aria-pressed',lb.kind===k?'true':'false');
++      b.onclick=function(){lb.kind=k;save('Saved.',false);drawChosen()};
++      kp.appendChild(b);
++    });
++    r.appendChild(kp);r.appendChild(el('div','why',DATA.explain[lb.kind]||''));
++    box.appendChild(r);
++  });
++}
++function drawIdeas(){drawChosen();$('ideasCount').textContent=setup.labels.length?(setup.labels.length+(setup.labels.length===1?' thing picked':' things picked')):'Nothing picked yet';}
++function openIdeas(){
++  ideasSeen=true;
++  if(!shownIdeas.length){pool=IDEAS.slice();popIdeas(pool,9)}
++  $('ideas').hidden=false;drawChips(false);drawIdeas();
++  var f=$('chips').querySelector('button');if(f)f.focus();
++}
++function closeIdeas(){$('ideas').hidden=true;drawList();drawKnow();if(step===1)$('name').focus()}
++$('openIdeas').onclick=openIdeas;
++$('ideasDone').onclick=closeIdeas;
++$('moreIdeas').onclick=function(){popIdeas(pool,6);drawChips(true)};
++$('ideas').addEventListener('keydown',function(e){if(e.key==='Escape')closeIdeas()});
++function ownIdea(){
++  var n=$('ownIdea').value.split(/\s+/).join(' ').trim();
++  if(!n)return;
++  if(n.toLowerCase()==='other'){say('"Other" is already in the list for you. Please use another word.','bad');return}
++  if(!ideaKnown(n)){addLabel(n,'doing');save('Added.').then(drawIdeas)}
++  $('ownIdea').value='';drawChips(true);
++}
++$('ownAdd').onclick=ownIdea;
++$('ownIdea').addEventListener('keydown',function(e){if(e.key==='Enter')ownIdea()});
++
+ /* ───────── step 5: send my logs ───────── */
+ $('exportGo').onclick=async function(){
+   var b=$('exportGo');b.disabled=true;say('Making the zip...');
+diff --git a/tests/conftest.py b/tests/conftest.py
+index 3aad2e4..3a3dc4b 100644
+--- a/tests/conftest.py
++++ b/tests/conftest.py
+@@ -14,6 +14,7 @@ def home(tmp_path, monkeypatch):
+     (h / 'config.json').write_text(json.dumps({'debounce_seconds': 0, 'stable_checks': 2, 'poll_seconds': 0.05, 'report_refresh_seconds': 0}))
+     import symbiote_paths
+     symbiote_paths.accept_agreement()      # SH8b: tests start as someone who already agreed; gate tests remove it
++    symbiote_paths.finish_setup()          # and who already finished setup; the setup gate tests remove it
+     sw.Clock.offset = 0.0
+     sw._cfg_cache.update(mt=None, cfg=None, path=None)
+     sw.AUDIT.clear()
+diff --git a/tests/test_agreement.py b/tests/test_agreement.py
+index 734c501..59e68c2 100644
+--- a/tests/test_agreement.py
++++ b/tests/test_agreement.py
+@@ -99,3 +99,31 @@ def test_a_damaged_agreement_file_counts_as_not_accepted(home):
+     with open(symbiote_paths.agreement_file(), 'w') as f:
+         f.write('{not json')
+     assert symbiote_paths.agreement_accepted() is False
++
++
++# ---- recording waits for the end of setup, not just the agreement
++def test_recording_waits_for_setup(home):
++    import symbiote_paths
++    (home / 'setup_done.json').unlink()
++    assert symbiote_paths.agreement_accepted() is True
++    assert symbiote_paths.setup_done() is False
++    assert symbiote_paths.recording_allowed() is False
++    symbiote_paths.finish_setup()
++    assert symbiote_paths.recording_allowed() is True
++
++
++def test_older_install_counts_as_set_up(home):
++    import symbiote_paths
++    (home / 'setup_done.json').unlink()
++    (home / 'answers.jsonl').write_text('{}\n')
++    assert symbiote_paths.setup_done() is True
++
++
++def test_first_question_waits_fifteen_minutes():
++    import sys, os
++    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'src', 'learning'))
++    import symbiote_checkin as K
++    assert K.FIRST_ASK_AFTER == 15 * 60
++    s = K.Scheduler({'last_asked': 1000.0, 'wait': K.FIRST_ASK_AFTER})
++    assert s.due_in(1000.0 + 600) > 0          # still waiting after 10 minutes
++    assert s.due_in(1000.0 + 901) < 0          # due after 15
+-- 
+2.43.0
+

@@ -14,6 +14,7 @@ def home(tmp_path, monkeypatch):
     (h / 'config.json').write_text(json.dumps({'debounce_seconds': 0, 'stable_checks': 2, 'poll_seconds': 0.05, 'report_refresh_seconds': 0}))
     import symbiote_paths
     symbiote_paths.accept_agreement()      # SH8b: tests start as someone who already agreed; gate tests remove it
+    symbiote_paths.finish_setup()          # and who already finished setup; the setup gate tests remove it
     sw.Clock.offset = 0.0
     sw._cfg_cache.update(mt=None, cfg=None, path=None)
     sw.AUDIT.clear()

@@ -99,3 +99,31 @@ def test_a_damaged_agreement_file_counts_as_not_accepted(home):
     with open(symbiote_paths.agreement_file(), 'w') as f:
         f.write('{not json')
     assert symbiote_paths.agreement_accepted() is False
+
+
+# ---- recording waits for the end of setup, not just the agreement
+def test_recording_waits_for_setup(home):
+    import symbiote_paths
+    (home / 'setup_done.json').unlink()
+    assert symbiote_paths.agreement_accepted() is True
+    assert symbiote_paths.setup_done() is False
+    assert symbiote_paths.recording_allowed() is False
+    symbiote_paths.finish_setup()
+    assert symbiote_paths.recording_allowed() is True
+
+
+def test_older_install_counts_as_set_up(home):
+    import symbiote_paths
+    (home / 'setup_done.json').unlink()
+    (home / 'answers.jsonl').write_text('{}\n')
+    assert symbiote_paths.setup_done() is True
+
+
+def test_first_question_waits_fifteen_minutes():
+    import sys, os
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'src', 'learning'))
+    import symbiote_checkin as K
+    assert K.FIRST_ASK_AFTER == 15 * 60
+    s = K.Scheduler({'last_asked': 1000.0, 'wait': K.FIRST_ASK_AFTER})
+    assert s.due_in(1000.0 + 600) > 0          # still waiting after 10 minutes
+    assert s.due_in(1000.0 + 901) < 0          # due after 15

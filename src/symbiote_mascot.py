@@ -473,7 +473,7 @@ class Mascot:
         self.root.protocol('WM_DELETE_WINDOW', self.quit)
         self.tick()
         if cfg['mascot_hello_on_start']:
-            self.root.after(400, self.say_hello)
+            self.walk_in_hello()
 
     # -- drawing: the C-BOT picture, or the BOT shape list above if the pictures are missing
     def draw(self):
@@ -492,6 +492,7 @@ class Mascot:
         pos = load_position() or (sw_ - self.w - 40, sh_ - self.h - 120)
         x, y = clamp_position(pos[0], pos[1], self.w, self.h, sw_, sh_)
         self.root.geometry('%dx%d+%d+%d' % (self.w, self.h, x, y))
+        self.home = (x, y)
 
     def set_topmost(self, on):
         try:
@@ -554,6 +555,20 @@ class Mascot:
         self.active_until = time.time() + ACTIVE_SECONDS
 
     # -- animations made of pictures: wave, jump, cheer, look around, walk off screen
+    def walk_in_hello(self):
+        """At start it is not simply there: it stays out of sight, walks in from the right edge, waves, then says hello.
+        With no walking pictures it just appears and says hello."""
+        hello = lambda: self.show_bubble(hello=True, seconds=BUBBLE_SECONDS)
+        if self.home is not None and self.can_play('arrive'):
+            self.left_by = 1
+            self.away = True
+            self.root.withdraw()
+            if self.play('arrive', hello):
+                return
+            self.away = False
+            self.root.deiconify()
+        self.root.after(400, self.say_hello)
+
     def say_hello(self):
         self.show_bubble(hello=True, seconds=BUBBLE_SECONDS)
         self.play('wave')
@@ -873,7 +888,12 @@ class Mascot:
             sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'learning'))    # the code, not the data folder
             import symbiote_checkin as K
             self.checkin_mod = K
-            self.sched = K.Scheduler(K.load_state(os.path.join(DATA_DIR, 'checkin_state.json')))
+            state_file = os.path.join(DATA_DIR, 'checkin_state.json')
+            self.sched = K.Scheduler(K.load_state(state_file))
+            if not self.sched.s.get('last_asked'):          # first time ever: the first question comes after a wait, not at once
+                self.sched.s['last_asked'] = time.time()
+                self.sched.s['wait'] = K.FIRST_ASK_AFTER
+                K.save_state(state_file, self.sched)
         except Exception:                 # no check-in logic here: the mascot still works without it
             self.log_error('the check-in could not start')
             self.checkin_mod = self.sched = None

@@ -38,6 +38,7 @@ MAX_OVERDUE = 10 * 60                # after this long past due, any quiet momen
 QUIET_SECS = 3.0                     # no key or mouse for this long counts as "not typing or scrolling"
 SWAP_CHANCE = 0.2                    # now and then the first two options swap, to see whether position steers you
 IGNORE_AFTER = 60                    # seconds before an unanswered bubble counts as ignored
+FIRST_ASK_AFTER = 15 * 60            # the very first question comes this long after the mascot first appears
 MAX_SLOWDOWN = 4                     # after many ignores, ask at most this many times less often
 
 

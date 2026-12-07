@@ -1,0 +1,127 @@
+From cce32433bed5ec56cd51b8d77ff9171644db9411 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 7 Dec 2026 11:54:59 +0000
+Subject: [PATCH] Setup: folder button for study material, tappable PDF choices
+ including web browsers
+
+---
+ src/web/symbiote-setup.html | 72 +++++++++++++++++++++++++++----------
+ 1 file changed, 54 insertions(+), 18 deletions(-)
+
+diff --git a/src/web/symbiote-setup.html b/src/web/symbiote-setup.html
+index c530f5f..29ab780 100644
+--- a/src/web/symbiote-setup.html
++++ b/src/web/symbiote-setup.html
+@@ -220,12 +220,17 @@ button.x{padding:4px 10px;min-height:28px;color:var(--text2)}
+       <h1 tabindex="-1">Three short questions</h1>
+       <p class="lead">All three are optional. They are saved as soon as you change them.</p>
+       <div class="card"><b class="t">Where do you keep study material?</b>
+-        <span class="d">Folders, one per line: a full path, or just a folder name such as <i>School</i>. Leave empty if you do not study on this computer.</span>
+-        <textarea id="study" rows="3" aria-label="Study folders, one per line"></textarea>
++        <span class="d">Press the button and pick the folder in the normal Windows window. You can add more than one. Skip this if you do not study on this computer.</span>
++        <div class="row"><button class="primary" type="button" id="pickFolder">Choose a folder...</button></div>
++        <div id="studyList"></div>
++        <textarea id="study" hidden aria-hidden="true"></textarea>
++        <p class="info">Or tap a common one:</p>
+         <div class="row" id="places"></div>
+         <p class="info">Symbiote only sees files inside folders you have added to it.</p></div>
+       <div class="card"><b class="t">What do you read PDFs in?</b>
+-        <div class="row"><select id="pdf" aria-label="The program you read PDFs in"></select></div></div>
++        <span class="d">Tap the one you use most.</span>
++        <div class="row" id="pdfChips"></div>
++        <div class="row"><select id="pdf" aria-label="Another program you read PDFs in"></select></div></div>
+       <div class="card"><b class="t">How fast should your answers change Symbiote?</b>
+         <span class="d">Symbiote starts with its own rules. Each answer you give moves them toward you.</span>
+         <div class="row" id="speed" role="group" aria-label="How fast your answers change Symbiote"></div></div>
+@@ -492,34 +497,65 @@ function drawSpeed(){
+     box.appendChild(b);
+   });
+ }
+-function studyLines(){return $('study').value.split('\n').map(function(s){return s.trim()}).filter(Boolean)}
++function studyLines(){return $('study').value.split('\n').map(function(t){return t.trim()}).filter(Boolean)}
++function setStudy(l){setup.study_folders=l;$('study').value=l.join('\n');drawStudy();drawPlaces();save('Saved.',false)}
++function drawStudy(){
++  var box=$('studyList');box.textContent='';
++  var l=studyLines();
++  if(!l.length){box.appendChild(el('div','empty','No folder added yet.'));return}
++  l.forEach(function(p){
++    var it=el('div','item');it.appendChild(el('span',null,p));
++    var x=el('button','x','Remove');x.type='button';x.setAttribute('aria-label','Remove '+p);
++    x.onclick=function(){setStudy(studyLines().filter(function(q){return q!==p}))};
++    it.appendChild(x);box.appendChild(it);
++  });
++}
+ function drawPlaces(){
+   var box=$('places');box.textContent='';
+-  var have=DATA.places||[];
+-  ['Documents','Downloads','Desktop','School'].forEach(function(n){if(have.indexOf(n)<0)have=have.concat([n])});
++  var have=(DATA.places||[]).concat(['Documents','Downloads','Desktop','School']);
++  var seen={};
+   have.forEach(function(p){
+-    var b=el('button','x','Add '+p);b.type='button';
+-    b.onclick=function(){var l=studyLines();if(l.indexOf(p)<0)l.push(p);$('study').value=l.join('\n');setup.study_folders=l;save('Saved.',false)};
++    if(seen[p]||studyLines().indexOf(p)>=0)return;seen[p]=1;
++    var b=el('button','chip pick',p);b.type='button';
++    b.onclick=function(){var l=studyLines();l.push(p);setStudy(l)};
+     box.appendChild(b);
+   });
+ }
++$('pickFolder').onclick=async function(){
++  var b=$('pickFolder');b.disabled=true;say('The folder window is opening. It can sit behind other windows for a moment.');
++  try{
++    var r=await api('/api/pick-folder',{method:'POST',body:{}});
++    if(r.path){var l=studyLines();if(l.indexOf(r.path)<0)l.push(r.path);setStudy(l);say('Added.','ok')}
++    else if(r.error)say('The folder window could not open: '+r.error,'bad');
++    else say('');
++  }catch(e){say(e.message,'bad')}
++  b.disabled=false;
++};
+ function option(sel,value,text){var o=el('option',null,text);o.value=value;sel.appendChild(o)}
++var PDFWORDS=/acrobat|sumatra|foxit|pdf|reader|edge|wps|okular|nitro|xodo/i;
+ function drawPdf(){
+-  var sel=$('pdf');sel.textContent='';
+   var now=setup.pdf_program||'';
+-  option(sel,'','Not answered / I do not read PDFs here');
+-  option(sel,'browser','My web browser (Chrome, Edge, Firefox...)');
++  var box=$('pdfChips');box.textContent='';
++  var opts=[['browser','Chrome, Edge, Firefox or another web browser']];
++  ((APPS&&APPS.apps)||[]).forEach(function(a){if(PDFWORDS.test(a.name)||PDFWORDS.test(a.exe))opts.push([a.exe,a.name])});
++  opts.push(['','I do not read PDFs here']);
++  if(now&&!opts.some(function(o){return o[0]===now}))opts.splice(opts.length-1,0,[now,now]);
++  opts.forEach(function(o){
++    var b=el('button','chip pick'+(o[0]===now?' on':''),o[1]);b.type='button';b.setAttribute('aria-pressed',o[0]===now?'true':'false');
++    b.onclick=function(){setup.pdf_program=o[0];drawPdf();save('Saved.',false)};
++    box.appendChild(b);
++  });
++  var sel=$('pdf');sel.textContent='';
++  option(sel,'','Something else: pick a program from the list');
+   var seen={'':1,browser:1};
+-  ((APPS&&APPS.apps)||[]).forEach(function(a){seen[a.exe]=1;option(sel,a.exe,a.name+' ('+a.exe+')')});
+-  if(!seen[now])option(sel,now,now);
+-  sel.value=now;
++  ((APPS&&APPS.apps)||[]).forEach(function(a){if(seen[a.exe])return;seen[a.exe]=1;option(sel,a.exe,a.name+' ('+a.exe+')')});
++  sel.value=seen[now]&&now!=='browser'?now:'';
+ }
+ function drawQuestions(){
+   $('study').value=(setup.study_folders||[]).join('\n');
+-  drawPlaces();drawPdf();drawSpeed();
++  drawStudy();drawPlaces();drawPdf();drawSpeed();
+ }
+-$('study').addEventListener('change',function(){setup.study_folders=studyLines();save('Saved.',false)});
+-$('pdf').addEventListener('change',function(){setup.pdf_program=$('pdf').value;save('Saved.',false)});
++$('pdf').addEventListener('change',function(){if(!$('pdf').value)return;setup.pdf_program=$('pdf').value;drawPdf();save('Saved.',false)});
+ 
+ async function loadApps(){
+   if(APPS&&!APPS.error)return;
+@@ -666,7 +702,7 @@ $('exportOpen').onclick=async function(){
+ 
+ // The mascot can add a program to your lists while this page is open; read them again so a save here cannot undo it.
+ window.addEventListener('focus',async function(){
+-  if(!DATA||document.activeElement===$('study'))return;
++  if(!DATA||false)return;
+   try{setup=(await api('/api/setup')).setup;drawList();drawTabs();if(step===2)drawPicker();drawQuestions();drawKnow()}catch(e){}
+ });
+ $('name').addEventListener('keydown',function(e){if(e.key==='Enter')add()});
+-- 
+2.43.0
+
