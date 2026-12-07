@@ -94,3 +94,9 @@ def test_launch_starts_this_program_again():
     win.launch_mascot(popen=lambda cmd, **kw: got.append(cmd))
     assert got[1][-1] == 'mascot'
     assert win.clean_page('setup#logs') == 'setup#logs'
+
+
+def test_setting_the_window_icon_never_raises_when_it_cannot():
+    logged = []
+    class NoWindow: pass                                          # no .native, as off Windows
+    assert win.set_window_icon(NoWindow(), log=lambda *a: logged.append(a)) is False and logged

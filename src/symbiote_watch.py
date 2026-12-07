@@ -2264,6 +2264,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if method == 'GET' and path in ('/agreement', '/agreement.html'):
                 with open(AGREEMENT_PAGE, 'rb') as f:
                     return self._send(200, ctype='text/html', raw=f.read())
+            if method == 'GET' and path == '/favicon.ico':
+                with open(os.path.join(HERE, 'assets', 'symbiote.ico'), 'rb') as f:
+                    return self._send(200, ctype='image/x-icon', raw=f.read())
             if method == 'GET' and path in ('/', '/index.html', '/symbiote-brain.html', '/setup', '/setup.html', '/habits') \
                     and not symbiote_paths.agreement_accepted():
                 self.send_response(302)          # nothing is shown or recorded until the agreement is accepted

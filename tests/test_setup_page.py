@@ -54,3 +54,11 @@ def test_labels_are_saved_cleaned_and_kept(srv2, tmp_path):
     assert j['setup']['labels'][0]['apps'] == ['photoshop.exe']      # only programs are kept
     assert json.load(open(tmp_path / 'setup.json'))['labels'][1]['name'] == 'revision'
     assert call(P, '/api/setup', token=t)[1]['setup'] == j['setup']   # reads back the same
+
+
+def test_favicon_is_served_without_login_and_every_page_links_it(srv2):
+    P = srv2.port
+    code, raw = call(P, '/favicon.ico')
+    assert code == 200 and raw[:4] == b'\x00\x00\x01\x00'          # a real .ico file
+    for page in ('/setup', '/habits', '/agreement', '/'):
+        assert b'rel="icon"' in call(P, page)[1]

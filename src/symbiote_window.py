@@ -17,6 +17,27 @@ PAGES = ('', 'setup', 'habits', 'agreement')
 ICON = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'assets', 'symbiote.ico')
 
 
+def set_window_icon(window, icon=ICON, log=None):
+    """pywebview ignores its icon option on Windows, so the window and taskbar icon are set directly (WM_SETICON).
+    Never raises: when it cannot, the window simply keeps the default icon and the reason goes to the log."""
+    log = log or symbiote_front.get_logger().info
+    try:
+        import ctypes
+        hwnd = int(window.native.Handle.ToInt64())
+        user32 = ctypes.windll.user32
+        user32.LoadImageW.restype = ctypes.c_void_p
+        user32.LoadImageW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_uint, ctypes.c_int, ctypes.c_int, ctypes.c_uint]
+        user32.SendMessageW.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_void_p, ctypes.c_void_p]
+        for which, size in ((1, 32), (0, 16)):                      # ICON_BIG for the taskbar, ICON_SMALL for the title bar
+            h = user32.LoadImageW(None, icon, 1, size, size, 0x10)   # IMAGE_ICON, LR_LOADFROMFILE
+            if h:
+                user32.SendMessageW(hwnd, 0x80, which, h)            # WM_SETICON
+        return True
+    except Exception as ex:
+        log('could not set the window icon (%s: %s)', type(ex).__name__, ex)
+        return False
+
+
 def clean_page(page):
     """Only Symbiote's own pages, with the one query the setup page understands (?program=name.exe)."""
     u = urllib.parse.urlsplit(str(page or ''))
@@ -76,7 +97,11 @@ def show(page, start_background, loader=load_webview, browser=webbrowser.open):
     webview, why = loader()
     if webview is not None:
         try:
-            webview.create_window(TITLE, url, width=1100, height=800, min_size=(480, 400), text_select=True)
+            win = webview.create_window(TITLE, url, width=1100, height=800, min_size=(480, 400), text_select=True)
+            try:
+                win.events.shown += lambda: set_window_icon(win)
+            except Exception as ex:
+                symbiote_front.get_logger().info('could not hook the window icon (%s)', ex)
             symbiote_supervisor.set_app_id()
             webview.start(gui='edgechromium', icon=ICON)
             return 'window'
