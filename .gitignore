@@ -29,3 +29,7 @@ cycle_status.json
 checkin_state.json
 *.tmp
 mascot_command.txt
+
+# Setup builds (installer/): scratch files and finished setups per version. Only installer/*.iss, *.py, *.bat, README.md are kept.
+installer/build/
+installer/dist/

@@ -68,6 +68,23 @@ def _start(args, popen):
     return popen(symbiote_supervisor.self_command(*args), **kw)
 
 
+def window_size(screen=None):
+    """(width, height, min_size) that fits the screen: 1100x800 on a big screen, smaller on a small laptop."""
+    sw = sh = 0
+    if screen:
+        sw, sh = screen
+    elif os.name == 'nt':
+        try:
+            import ctypes
+            sw, sh = ctypes.windll.user32.GetSystemMetrics(0), ctypes.windll.user32.GetSystemMetrics(1)
+        except Exception:
+            pass
+    if not sw or not sh:
+        return 1100, 800, (480, 400)
+    w, h = min(1100, int(sw * 0.9)), min(800, int(sh * 0.85))
+    return w, h, (min(480, w), min(400, h))
+
+
 def launch(page='', popen=subprocess.Popen):
     return _start(('window', clean_page(page)), popen)
 
@@ -106,7 +123,8 @@ def show(page, start_background, loader=load_webview, browser=webbrowser.open):
     webview, why = loader()
     if webview is not None:
         try:
-            win = webview.create_window(TITLE, url, width=1100, height=800, min_size=(480, 400), text_select=True)
+            w, h, min_size = window_size()
+            win = webview.create_window(TITLE, url, width=w, height=h, min_size=min_size, text_select=True)
             try:
                 win.events.shown += lambda: set_window_icon(win)
                 win.events.loaded += lambda: set_window_icon(win)    # again once a page is in: some builds draw the frame late
