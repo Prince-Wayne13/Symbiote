@@ -1,0 +1,87 @@
+"""SH11: Symbiote's pages in a window of its own (pywebview on Microsoft's WebView2), not a browser tab.
+
+launch(page)  starts a separate, windowless-console process that shows the page. The mascot and the starter use it.
+show(page)    is that process. If a proper window cannot open (not Windows, pywebview missing, WebView2 missing),
+              the page opens in your normal browser instead and the reason goes to symbiote_data.log.
+pywebview on its own falls back to the old Internet Explorer engine when WebView2 is missing, which cannot draw
+these pages, so that case is checked here and sent to the browser.
+"""
+import os, subprocess, webbrowser, urllib.parse
+
+import symbiote_front
+import symbiote_paths
+import symbiote_supervisor
+
+TITLE = 'Symbiote · window'      # starts like the pages, so looking at it is not counted as your activity
+PAGES = ('', 'setup', 'habits', 'agreement')
+ICON = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'assets', 'symbiote.ico')
+
+
+def clean_page(page):
+    """Only Symbiote's own pages, with the one query the setup page understands (?program=name.exe)."""
+    u = urllib.parse.urlsplit(str(page or ''))
+    name = u.path.strip('/')
+    if name not in PAGES:
+        return ''
+    program = (urllib.parse.parse_qs(u.query).get('program') or [''])[0]
+    if name == 'setup' and program:
+        return 'setup?program=' + urllib.parse.quote(program[:80])
+    if name == 'setup' and u.fragment == 'logs':
+        return 'setup#logs'
+    return name
+
+
+def _start(args, popen):
+    kw = {'stdin': subprocess.DEVNULL, 'stdout': subprocess.DEVNULL, 'stderr': subprocess.DEVNULL}
+    if os.name == 'nt':
+        kw['creationflags'] = symbiote_supervisor.no_window_flags()
+    return popen(symbiote_supervisor.self_command(*args), **kw)
+
+
+def launch(page='', popen=subprocess.Popen):
+    return _start(('window', clean_page(page)), popen)
+
+
+def launch_mascot(popen=subprocess.Popen):
+    return _start(('mascot',), popen)
+
+
+def close_mascot():
+    """Asks a running mascot to close (it reads this word within a second or two)."""
+    try:
+        with open(os.path.join(symbiote_paths.data_dir(), 'mascot_command.txt'), 'w', encoding='utf-8') as f:
+            f.write('quit')
+    except OSError:
+        pass
+
+
+def load_webview():
+    """The webview module when a proper window can open here, else (None, why)."""
+    if os.name != 'nt':
+        return None, 'the own window is only set up for Windows'
+    try:
+        import webview
+        from webview.platforms import winforms
+    except Exception as ex:
+        return None, 'pywebview could not be loaded (%s: %s)' % (type(ex).__name__, ex)
+    if getattr(winforms, 'renderer', None) != 'edgechromium':
+        return None, 'the Microsoft Edge WebView2 part is not on this PC'
+    return webview, None
+
+
+def show(page, start_background, loader=load_webview, browser=webbrowser.open):
+    """Returns 'window' or 'browser', whichever showed the page."""
+    session = start_background()
+    url = 'http://127.0.0.1:%d/%s' % (session['port'], clean_page(page))
+    webview, why = loader()
+    if webview is not None:
+        try:
+            webview.create_window(TITLE, url, width=1100, height=800, min_size=(480, 400), text_select=True)
+            symbiote_supervisor.set_app_id()
+            webview.start(gui='edgechromium', icon=ICON)
+            return 'window'
+        except Exception as ex:
+            why = 'the window failed to open (%s: %s)' % (type(ex).__name__, ex)
+    symbiote_front.get_logger().info('opening in the browser: %s', why)
+    browser(url)
+    return 'browser'

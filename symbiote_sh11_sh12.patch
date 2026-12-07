@@ -1,0 +1,1395 @@
+diff --git a/docs/BUILD_TRACKER.md b/docs/BUILD_TRACKER.md
+index dca630f..b5b752b 100644
+--- a/docs/BUILD_TRACKER.md
++++ b/docs/BUILD_TRACKER.md
+@@ -32,11 +32,11 @@ Nothing is left to build in Phase 2. What remains is proof on real answers, whic
+ S2a readers and search, PB1 profile brain, MC2 mascot connected and weekly note, S3 graph, S5 update rules, S7 freeze formats, S8 local API and hands.
+ 
+ ## Phase 4: shipping (NEXT; this is what stands between you and several testers)
+-Order I suggest: SH8 (data folder, agreement text, send-my-logs), then SH5 and the no-console fixes together with SH2 and SH1 (the installer, built by GitHub), then SH9 on a clean PC. SH6, SH7, SH10, SH11 and SH12 wait until after the first test week.
++Order I suggest: SH8 (data folder, agreement text, send-my-logs), then SH5 and the no-console fixes together with SH2 and SH1 (the installer, built by GitHub), then SH9 on a clean PC. SH6, SH11 and SH12 were built early (7 Dec, your call). Next: the setup page's look, then SH2 and SH1. SH7 and SH10 wait.
+ - [ ] **SH1** One-step Windows install that starts with Windows, including the mascot (today it is started separately)
+ - [ ] **SH2** One program with Python inside (decided). Open: built by hand or by GitHub
+ - [x] **SH5** Watcher restarts itself without a window, and says when it cannot. `python symbiote_watch.py` now starts a supervisor (`run`) that runs the watcher (`serve`) and starts it again after 5 s; 5 quick crashes in a row and it stops, writes `watcher_status.json`, and the mascot says so (once). A stop on purpose (`stop`, or the shutdown call) is the file `stop_requested` and is never restarted. The program starts itself through one function (`self_command`), so it also works once bundled; the folder picker no longer runs `python -c` and answers through a file. Run live on Linux (kill, restart, stop, crash loop); not run on Windows
+-- [ ] **SH6** See what was learned without opening files
++- [~] **SH6** See what was learned without opening files: the page `/habits` (mascot menu, "What it has learned"). Shows the guess now and the clues behind it, each answer with what Symbiote would have said and which clue strengths it moved, time-of-day habits, and program uses. "Why" means the clues seen, not your reasons. Checked in headless Chromium with sample data; not on your PC or on real answers
+ - [ ] **SH7** Updates that arrive on their own (how: open)
+ - [x] **SH8** Three parts (all done; the privacy filter is a separate later item):
+   - [x] **8a** Data kept in the user's folder (`~/.symbiote`, or `$SYMBIOTE_HOME`), not beside the program. One shared `symbiote_paths.py`; files an older version left beside the program are moved once at start, never over an existing file. Tested with 204 tests; not run on your Dell yet
+@@ -44,8 +44,8 @@ Order I suggest: SH8 (data folder, agreement text, send-my-logs), then SH5 and t
+   - [x] **8c** "Send my logs" on the setup page (section 4): one AES-encrypted zip of everything in the data folder (all `.json` and `.jsonl` files, the logs, answers, guesses, learning files, each folder's events), not filtered. Left out: `session.json` (a live token), `.tmp` files, earlier exports. The password is made fresh each time, shown once with a copy button, never saved. Nothing is sent: the tester sends the zip, and the password by a different way. Needs `pyzipper` (in `requirements.txt`). The privacy filter is for later: until then the zip holds window titles, file names and tab addresses as recorded
+ - [ ] **SH9** First-run check on a clean Windows PC
+ - [ ] **SH10** Extension in the Chrome Web Store, unlisted
+-- [ ] **SH11** The brain page and the setup page open in a window Symbiote owns (pywebview), not a browser tab. Needs the Windows WebView2 component; falls back to the browser if it cannot open. Not needed for the first test week
+-- [ ] **SH12** Ask about programs it does not know: after at least 5 separate uses (closed, then opened again; switching away and back does not count), the check-in asks "Which of your things is this for?" (your labels, Something new, Skip), one program at a time, once per program. Needs a quiet process watcher (no window, no console) that sees programs open and close. Not built; after the first test week
++- [~] **SH11** Pages open in a window Symbiote owns (`symbiote_window.py`, pywebview). Without WebView2 or pywebview they open in the browser and the reason goes to `symbiote_data.log`. The window itself has never been run: no Windows here
++- [~] **SH12** Ask about programs it does not know. `symbiote_procs.py` sees programs open and close (no window); a use is one run you had in front. After 5 uses, the next check-in you answer by tapping is followed by "Which of your things is this for?" (your things, Something new, Skip), once per program. The Windows process list has never been run: no Windows here. The agreement is now version 2, so you are asked to accept again
+ 
+ ## Starting numbers (guesses; confirm or change after a week of answers)
+ | # | Number | Where |
+diff --git a/docs/WORKLOG.md b/docs/WORKLOG.md
+index a659442..68d59aa 100644
+--- a/docs/WORKLOG.md
++++ b/docs/WORKLOG.md
+@@ -405,3 +405,23 @@ Newest first. One entry per change set: what changed, why, how it was checked.
+ **Checked:** 236 tests pass. Live on Linux: started in the background (supervisor plus watcher), killed the watcher and it came back with a new process in about 5 s, `stop` ended both and it stayed stopped, a watcher that fails at once was tried 5 times (about 15 s with the 5 s waits cut by startup) and then recorded `gave_up` and ended.
+ **Not checked:** Windows (hidden child windows via `CREATE_NO_WINDOW`, the Tk and PowerShell pickers, the mascot bubble on screen). The bundled program (SH2).
+ **Found:** a stop while the watcher is mid-start can leave `stop_requested` behind; it is cleared at the next start.
++
++## 2026-12-07: SH11, SH12 and the habits page (SH6), built early at your request
++
++**Changed**
++- `symbiote_procs.py` (new): counts program uses and closes. `program_uses.json`, `programs.jsonl`.
++- `learning/symbiote_programs.py` (new): which program is waiting to be asked about, and the question. `program_answers.jsonl`. A picked thing gets the program added to its list in `setup.json`.
++- `learning/symbiote_habits.py` and `symbiote-habits.html` (new): what was learned and which clues were behind it. Reads only.
++- `symbiote_window.py` (new): the pages in Symbiote's own window; browser as fallback.
++- Mascot: menu items "What it has learned" and "Setup"; the program question after a tapped answer.
++- Setup page: takes `?program=` after "Something new"; rereads your lists when it gets focus so it cannot undo a program the mascot added.
++- Agreement: new row for programs opening and closing; version 2.
++- `learning/symbiote_learn.py`: the replay also notes what each answer moved. `symbiote_measure.py`: all Symbiote's own page titles are left out of your activity.
++- `requirements.txt`: `pywebview` (Windows only).
++
++**My choices, change if you like:** an unanswered program question is not asked again; a program closed for under 10 s counts as the same use.
++
++**Found, not changed:** a program on a Resting or Stuck thing is saved but no clue reads it (`app_label` covers Doing and Learning only).
++
++**Checked:** 247 tests pass, 1 skipped. Habits, setup and brain pages driven in headless Chromium against a running watcher.
++**Not checked:** anything Windows-only (process list, the own window), and the mascot's bubbles on screen.
+diff --git a/learning/symbiote_habits.py b/learning/symbiote_habits.py
+new file mode 100644
+index 0000000..db5f1e2
+--- /dev/null
++++ b/learning/symbiote_habits.py
+@@ -0,0 +1,177 @@
++"""SH6: what Symbiote has learned and why, in plain words, without opening files. Reads only; changes nothing.
++
++report(data_dir) is what the habits page shows:
++  now        the guess for the last 5 minutes and the clues behind it
++  learned    your answers replayed through the same counting learner the daily loop uses (symbiote_learn.py), so
++             today's answers show at once; the guesses in use change at the daily run
++  history    your latest answers: what it would have guessed, which clues it saw, and what each answer moved
++  programs   how often each program was used and what you said it is for
++"Why" here means which clues Symbiote saw. It does not know your reasons.
++"""
++import os, json, time
++
++import symbiote_checkin as ck
++import symbiote_clues as sc
++import symbiote_cycle as cy
++import symbiote_guess as sg
++import symbiote_learn as ln
++import symbiote_measure as sm
++import symbiote_programs as pr
++
++HISTORY_SHOWN = 15
++CLUE_WORDS = {
++    'app_label': 'The program in front is on one of your lists',
++    'page_pdf': 'A PDF was open in the browser',
++    'page_video_sound': 'A video was playing',
++    'page_ai_chat': 'An AI chat page was open',
++    'page_social': 'A social media page was open',
++    'page_mail': 'Your mail was open',
++    'page_title_resting': 'The page title had words that sound like time off',
++    'page_title_learning': 'The page title had words that sound like studying',
++    'sound_on': 'Sound was playing and you were not typing',
++    'typing_share': 'You were typing',
++    'backspace_heavy': 'You deleted a lot while typing',
++    'scroll_slow': 'You scrolled slowly with little typing',
++    'scroll_back': 'You scrolled down and back up',
++    'cursor_still': 'The mouse and keyboard were almost still',
++    'idle_long': 'You were away from the computer',
++    'switch_many': 'You switched programs many times',
++    'click_burst': 'You clicked the same spot again and again',
++    'file_edit': 'You changed or made a file',
++    'file_open_no_edit': 'You opened a file and did not change it',
++    'file_open_burst': 'You opened several files quickly',
++    'study_file': 'A file from your study folders was in use',
++    'front_file_hot': 'The file in front is one you use a lot',
++    'front_file_loop': 'You keep coming back to this file',
++    'co_edit_group': 'This file is usually changed together with others',
++    'pdf_reader': 'Your PDF program was in front',
++    'browser_tag_mine': 'The page has a tag you gave it',
++    'layout_split': 'Two pages were side by side',
++    'mouse_heavy': 'You moved or dragged the mouse a lot',
++    'time_of_day': 'Your habit at this time of day',
++}
++PART_WORDS = {'night': 'Night (00:00 to 06:00)', 'morning': 'Morning (06:00 to 12:00)',
++              'afternoon': 'Afternoon (12:00 to 18:00)', 'evening': 'Evening (18:00 to 24:00)'}
++
++_cache = {}
++
++
++def words(name):
++    return CLUE_WORDS.get(name, name.replace('_', ' '))
++
++
++def seen_clues(receipt, tod=None):
++    """The clues that were on in a receipt: [{clue, words, minutes, toward: [kinds]}], strongest first."""
++    found = {}
++    for slot in receipt.get('slots', {}).values():
++        for c in ln.rescore_slot(slot['clues'], {}, tod):
++            if not c['fired'] or c['strength'] <= 0:
++                continue
++            f = found.setdefault(c['name'], {'minutes': 0, 'force': 0.0, 'lean': {o: 0.0 for o in sc.OPTIONS}})
++            f['minutes'] += 1
++            f['force'] += c['strength'] * max(abs(v) for v in c['lean'].values())
++            for o in sc.OPTIONS:
++                f['lean'][o] += c['lean'][o]
++    out = []
++    for name, f in sorted(found.items(), key=lambda kv: -kv[1]['force']):
++        toward = [o for o in sorted(sc.OPTIONS, key=lambda o: -f['lean'][o]) if f['lean'][o] > 0]
++        out.append({'clue': name, 'words': words(name), 'minutes': f['minutes'], 'toward': toward})
++    return out
++
++
++def now_part(data_dir, now):
++    try:
++        rc = ck.current_guess(data_dir, now)
++    except Exception as ex:
++        cy.logger(data_dir).exception('habits: could not work out the current guess')
++        return {'error': 'The current guess could not be worked out (%s).' % type(ex).__name__}
++    model = sg.model_for(data_dir)
++    guess = rc['guess'] if ck.guess_order(rc) else None
++    why_none = None
++    if not guess:
++        if not rc['slots_with_data']:
++            why_none = 'Nothing was recorded in the last 5 minutes.'
++        elif rc.get('thin'):
++            why_none = 'Only %d of the last 5 minutes have data; %d are needed.' % (rc['slots_with_data'], sg.MIN_SLOTS)
++        else:
++            why_none = 'The top two are too close to call.'
++    return {'guess': guess, 'why_none': why_none, 'chances': rc['chances'], 'clues': seen_clues(rc, model.get('tod'))}
++
++
++def _stamp(path):
++    try:
++        s = os.stat(path)
++        return s.st_mtime_ns, s.st_size
++    except OSError:
++        return None
++
++
++def replayed(data_dir):
++    """(counts, log, receipts) from your answers, using a fresh time table. Kept until the answers or setup change."""
++    key = (data_dir, _stamp(os.path.join(data_dir, 'answers.jsonl')), _stamp(os.path.join(data_dir, 'setup.json')))
++    if _cache.get('key') == key:
++        return _cache['value']
++    answers = ck.read_jsonl(os.path.join(data_dir, 'answers.jsonl'))
++    times = [a['shown_at'] for a in answers if isinstance(a.get('shown_at'), (int, float))]
++    rows = []
++    if times:
++        local = os.path.join(data_dir, 'events.jsonl')
++        rows = sm.build_table(data_dir, since=min(times) - 15 * 60, events=[local] if os.path.exists(local) else None)[0]
++    ctx = sg.context_for(data_dir)
++    speed = ck.load_setup(os.path.join(data_dir, 'setup.json')).get('answer_speed')
++    cnt, log = ln.replay([], answers, answer_weight=ck.ANSWER_SPEEDS.get(speed, ln.ANSWER_WEIGHT), rows=rows, ctx=ctx)
++    receipts = {a['at']: r for r, a in ln.usable_answers([], answers, rows, ctx)}
++    _cache.update(key=key, value=(cnt, log, receipts, answers))
++    return _cache['value']
++
++
++def programs_part(data_dir):
++    counts, told = pr.uses(data_dir), pr.history(data_dir)
++    setup = ck.load_setup(os.path.join(data_dir, 'setup.json'))
++    out = []
++    for exe, n in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0])):
++        if exe in pr.NOT_ASKED or exe in sc.BROWSERS:
++            continue
++        things = [{'name': lb['name'], 'kind': lb['kind']} for lb in setup['labels'] if exe in lb['apps']]
++        if things:
++            state = 'listed'
++        elif exe == setup.get('pdf_program'):
++            state = 'pdf'
++        elif exe in told:
++            state = 'new' if told[exe]['answer'] == 'new' else 'asked'
++        else:
++            state = 'ready' if n >= pr.ASK_AFTER_USES else 'counting'
++        out.append({'exe': exe, 'name': pr.friendly(exe), 'uses': n, 'state': state, 'things': things})
++    return out
++
++
++def report(data_dir, now=None):
++    now = now or time.time()
++    cnt, log, receipts, answers = replayed(data_dir)
++    summ = ln.summary(log, cnt)
++    weights = cnt.weights()
++    clues = [{'words': words(k), 'start': v['start'], 'now': v['now'], 'agreed': v['hits'], 'disagreed': v['misses']}
++             for k, v in summ['clues'].items()]
++    times = []
++    for part, lean in cnt.tod().items():
++        times.append({'part': PART_WORDS[part], 'more': [o for o in sc.OPTIONS if lean[o] >= 0.05],
++                      'less': [o for o in sc.OPTIONS if lean[o] <= -0.05]})
++    history = []
++    for x in reversed(log[-HISTORY_SHOWN:]):
++        r = receipts.get(x['at'])
++        changes = [{'words': words(k), 'from': a, 'to': b} for k, (a, b) in x['changes'].items() if abs(b - a) >= 0.005]
++        history.append({'at': x['at'], 'you': x['pick'], 'label': x['label'], 'guess': x['guess'], 'right': x['right'],
++                        'clues': seen_clues(r) if r else [], 'changes': changes})
++    count = lambda t: sum(1 for a in answers if a.get('type') == t)
++    status = cy.read_status(data_dir)
++    return {
++        'now': now_part(data_dir, now),
++        'answers': {'given': count('answer'), 'skipped': count('skip'), 'ignored': count('ignored'), 'used': len(log)},
++        'learned': {'accuracy': summ['accuracy_learning'], 'plain_accuracy': summ['accuracy_plain_rule_guess'],
++                    'base': summ['base_now'], 'clues': clues, 'times': times, 'times_need': ln.TOD_MIN,
++                    'clues_total': len(weights)},
++        'history': history,
++        'programs': programs_part(data_dir),
++        'ask_after': pr.ASK_AFTER_USES,
++        'daily_run': status.get('at'),
++    }
+diff --git a/learning/symbiote_learn.py b/learning/symbiote_learn.py
+index fef647a..87d3e85 100644
+--- a/learning/symbiote_learn.py
++++ b/learning/symbiote_learn.py
+@@ -188,7 +188,10 @@ def replay(receipts, answers, prior_n=PRIOR_N, answer_weight=ANSWER_WEIGHT, star
+                     'right': guess == pick, 'plain_guess': plain, 'plain_right': plain == pick,
+                     'swapped': bool(a.get('swapped')), 'first_shown': (a.get('list') or [None])[0],
+                     'marks': row_marks(r, pick, cnt.tod())})
++        before = cnt.weights()
+         cnt.learn(log[-1]['marks'], pick, labelled, hour)
++        after = cnt.weights()
++        log[-1]['changes'] = {k: (before[k], after[k]) for k in log[-1]['marks'] if k in after}
+     return cnt, log
+ 
+ 
+diff --git a/learning/symbiote_measure.py b/learning/symbiote_measure.py
+index de23be5..ceba9d0 100644
+--- a/learning/symbiote_measure.py
++++ b/learning/symbiote_measure.py
+@@ -16,7 +16,8 @@ from collections import defaultdict, Counter
+ HOLD = 90
+ BROWSERS = {'chrome.exe', 'msedge.exe', 'brave.exe', 'opera.exe', 'vivaldi.exe', 'firefox.exe', 'chromium.exe'}
+ OWN = ('127.0.0.1', 'localhost')
+-OWN_TITLES = ('Symbiote \u00b7 living memory', 'Choose a folder for Symbiote')   # Symbiote's own page and its folder dialog
++OWN_TITLES = ('Symbiote \u00b7 ', 'Symbiote setup', 'Symbiote: before you start',      # Symbiote's own pages and window
++              'Choose a folder for Symbiote')                                  # and its folder dialog
+ LOCKED = {'lockapp.exe'}                                                       # the lock screen counts as away
+ INPUT_NUMS = ('typing_keys', 'backspaces', 'auto_repeat', 'mouse_px', 'moves', 'double_clicks', 'rage_clicks', 'drags',
+               'scroll_events', 'notches_down', 'notches_up', 'hscroll_events', 'ctrl_wheel')
+diff --git a/learning/symbiote_programs.py b/learning/symbiote_programs.py
+new file mode 100644
+index 0000000..af77d80
+--- /dev/null
++++ b/learning/symbiote_programs.py
+@@ -0,0 +1,125 @@
++"""SH12, the question about a program Symbiote does not know. Logic only; the mascot draws it.
++
++After a program has had ASK_AFTER_USES separate uses (symbiote_procs.py) and it is not on any of your lists, the next
++check-in that you answer is followed by "Which of your things is this for?". One program at a time, once per program.
++  - one of your things: the program is added to that thing's program list in setup.json, so the app_label clue sees it
++  - Something new: remembered; the setup page opens so you can write what it is
++  - Skip, or no tap: never asked again (you can still tick it on the setup page)
++program_answers.jsonl keeps one line when the question is shown and one for your tap.
++"""
++import os, time
++
++import symbiote_checkin as ck
++import symbiote_clues as sc
++
++ASK_AFTER_USES = 5
++ANSWERS_FILE = 'program_answers.jsonl'
++USES_FILE = 'program_uses.json'
++
++# Windows' own windows, Symbiote's own parts and installers: never worth asking about.
++NOT_ASKED = {
++    'explorer.exe', 'searchhost.exe', 'searchapp.exe', 'startmenuexperiencehost.exe', 'shellexperiencehost.exe',
++    'shellhost.exe', 'applicationframehost.exe', 'lockapp.exe', 'logonui.exe', 'textinputhost.exe', 'taskmgr.exe',
++    'systemsettings.exe', 'dwm.exe', 'consent.exe', 'openwith.exe', 'rundll32.exe', 'msiexec.exe', 'snippingtool.exe',
++    'screenclippinghost.exe', 'pickerhost.exe', 'credentialuibroker.exe',
++    'python.exe', 'pythonw.exe', 'py.exe', 'symbiote.exe', 'msedgewebview2.exe',
++}
++
++
++def friendly(exe):
++    stem = exe[:-4] if exe.lower().endswith('.exe') else exe
++    return stem.replace('_', ' ').replace('-', ' ').strip().title() or exe
++
++
++def uses(data_dir):
++    import json
++    try:
++        with open(os.path.join(data_dir, USES_FILE), encoding='utf-8') as f:
++            d = json.load(f).get('uses')
++        return {str(k): int(v) for k, v in d.items()} if isinstance(d, dict) else {}
++    except (OSError, ValueError, AttributeError, TypeError):
++        return {}
++
++
++def history(data_dir):
++    """{exe: {'asked_at', 'answer': a label name, 'new', 'skip' or None when you did not tap}}"""
++    out = {}
++    for r in ck.read_jsonl(os.path.join(data_dir, ANSWERS_FILE)):
++        exe = r.get('exe')
++        if not exe:
++            continue
++        h = out.setdefault(exe, {'asked_at': r.get('t'), 'answer': None})
++        if r.get('type') == 'program_answer':
++            h['answer'] = r.get('answer')
++    return out
++
++
++def known_programs(setup):
++    known = {a for lb in setup.get('labels', []) for a in lb['apps']}
++    pdf = (setup.get('pdf_program') or '').lower()
++    return known | ({pdf} if pdf else set())
++
++
++def pending(data_dir):
++    """Programs ready to be asked about: [(exe, uses)], most used first."""
++    setup = ck.load_setup(os.path.join(data_dir, 'setup.json'))
++    skip = known_programs(setup) | NOT_ASKED | sc.BROWSERS | set(history(data_dir))
++    out = [(e, n) for e, n in uses(data_dir).items() if n >= ASK_AFTER_USES and e not in skip]
++    return sorted(out, key=lambda x: (-x[1], x[0]))
++
++
++def next_program(data_dir, front=None):
++    """The one to ask about now: the program in front if it is waiting, else the most used one. None if nothing waits."""
++    p = pending(data_dir)
++    if not p:
++        return None
++    return next((x for x in p if x[0] == (front or '').lower()), p[0])
++
++
++class ProgramFlow:
++    """Same shape as CheckinFlow (question, buttons, tap, expire, stage), so the mascot draws both the same way."""
++
++    def __init__(self, data_dir, exe, count, now=time.time):
++        self.data_dir, self.exe, self.count, self.now = data_dir, exe, count, now
++        self.setup = ck.load_setup(os.path.join(data_dir, 'setup.json'))
++        self.stage, self.answer = 'program', None
++        self.shown_at = None
++
++    def shown(self):
++        """Call when the question is on screen: from now on this program counts as asked."""
++        if self.shown_at is None:
++            self.shown_at = self.now()
++            ck.append_line(os.path.join(self.data_dir, ANSWERS_FILE),
++                           {'t': self.shown_at, 'type': 'program_shown', 'exe': self.exe, 'uses': self.count})
++
++    def question(self):
++        return 'You have opened %s %d times. Which of your things is it for?' % (friendly(self.exe), self.count)
++
++    def buttons(self):
++        if self.stage != 'program':
++            return []
++        return [('label:' + lb['name'], lb['name']) for lb in self.setup['labels']] + \
++               [('something_else', 'Something new'), ('skip', 'Skip')]
++
++    def tap(self, key):
++        if key not in dict(self.buttons()):
++            return self.stage
++        self.shown()
++        if key.startswith('label:'):
++            self.answer = key[len('label:'):]
++            path = os.path.join(self.data_dir, 'setup.json')
++            setup = ck.load_setup(path)                      # read again: the setup page may have changed it
++            for lb in setup['labels']:
++                if lb['name'] == self.answer:
++                    lb['apps'] = lb['apps'] + [self.exe]
++            ck.save_setup(path, setup)
++        else:
++            self.answer = 'new' if key == 'something_else' else 'skip'
++        ck.append_line(os.path.join(self.data_dir, ANSWERS_FILE),
++                       {'t': self.now(), 'type': 'program_answer', 'exe': self.exe, 'answer': self.answer})
++        self.stage = 'done'
++        return self.stage
++
++    def expire(self):
++        self.stage = 'done'
++        return None
+diff --git a/requirements.txt b/requirements.txt
+index f72b3e8..59d8e06 100644
+--- a/requirements.txt
++++ b/requirements.txt
+@@ -4,3 +4,5 @@ numpy>=1.24
+ pyzipper>=0.3.6
+ # Windows only: lets the device reader hear which program is making sound. Without it, sound is recorded as "no data".
+ pycaw; sys_platform == "win32"
++# Windows only: shows the pages in Symbiote's own window (SH11). Without it they open in your browser.
++pywebview>=5; sys_platform == "win32"
+diff --git a/symbiote-agreement.html b/symbiote-agreement.html
+index 2df9386..c7c495d 100644
+--- a/symbiote-agreement.html
++++ b/symbiote-agreement.html
+@@ -42,6 +42,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
+ <table>
+ <tr><th>What</th><th>Details</th></tr>
+ <tr><td>Programs and windows</td><td>Which program is in front, the <b>title of its window</b>, and how long you have been idle. Window titles often contain names of documents, web pages, chats or emails.</td></tr>
++<tr><td>Programs opening and closing</td><td>Which programs you opened and used, when each closed, and how many times. After several uses Symbiote may ask you what a program is for.</td></tr>
+ <tr><td>Keyboard and mouse</td><td>One line per minute with counts and timings: how many keys, what kind of key, clicks, scrolls and how far the pointer moved. <b>It does not record which letters you type.</b></td></tr>
+ <tr><td>Sound, screen lock, battery</td><td>Which programs were making sound, how long the screen was locked, and battery level and charger changes.</td></tr>
+ <tr><td>Folders you choose</td><td>For each folder you add: the <b>names and locations</b> of files and when they were opened, created, changed or moved. Not what is inside them.</td></tr>
+@@ -81,7 +82,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
+ </main>
+ <script>
+ (function(){
+-  var VERSION='1', ok=document.getElementById('ok'), go=document.getElementById('go'), msg=document.getElementById('msg');
++  var VERSION='2', ok=document.getElementById('ok'), go=document.getElementById('go'), msg=document.getElementById('msg');
+   function say(t,c){msg.textContent=t;msg.className=c||'';}
+   ok.addEventListener('change',function(){go.disabled=!ok.checked;});
+   document.getElementById('no').addEventListener('click',function(){
+diff --git a/symbiote-brain.html b/symbiote-brain.html
+index a31f3e1..217fd8f 100644
+--- a/symbiote-brain.html
++++ b/symbiote-brain.html
+@@ -131,7 +131,7 @@ body.brainonly #top,body.brainonly #ask,body.brainonly #hint,body.brainonly #fra
+ </style></head><body>
+ <canvas id="c"></canvas><div id="frame"><i></i><i></i><i></i><i></i></div><div id="lb"></div><div id="tip"></div>
+ <div id="top"><span id="brand">SYMBIOTE</span><select id="placeSel" aria-label="Place"></select><button id="addBtn">+ Add folder</button><button id="findBtn">Find places</button>
+- <input id="goto" list="gl" placeholder="Go to note…" autocomplete="off" aria-label="Go to note" style="width:170px"><datalist id="gl"></datalist><button id="resetView">Reset view</button><button id="layBtn" title="Change the layout: Brain, Stars or Clusters (L)">Layout</button><button id="dimBtn" title="Switch between a 3D and a flat 2D brain (D)">2D</button><button id="brainBtn" title="Hide everything except the brain (H)">Brain only</button></div><button id="reveal" title="Show windows (H)">Show panels</button>
++ <input id="goto" list="gl" placeholder="Go to note…" autocomplete="off" aria-label="Go to note" style="width:170px"><datalist id="gl"></datalist><button id="resetView">Reset view</button><button id="layBtn" title="Change the layout: Brain, Stars or Clusters (L)">Layout</button><button id="dimBtn" title="Switch between a 3D and a flat 2D brain (D)">2D</button><button id="brainBtn" title="Hide everything except the brain (H)">Brain only</button><button onclick="location.href='/habits'">Habits</button><button onclick="location.href='/setup'">Setup</button></div><button id="reveal" title="Show windows (H)">Show panels</button>
+ <div id="iso" hidden><div id="isoBar"><button id="isoBack" title="Back (Esc)">← Back</button><span id="isoPath"></span><span id="isoN"></span><button id="isoListBtn" class="sm" title="Show these as a list">List</button></div><div id="isoList" hidden></div></div>
+ <div id="cols"><div class="col" id="colL"></div><div class="col" id="colR"></div></div><div id="float"></div>
+ <div id="dock"></div>
+diff --git a/symbiote-habits.html b/symbiote-habits.html
+new file mode 100644
+index 0000000..494237e
+--- /dev/null
++++ b/symbiote-habits.html
+@@ -0,0 +1,144 @@
++<!doctype html>
++<html lang="en">
++<head>
++<meta charset="utf-8">
++<meta name="viewport" content="width=device-width, initial-scale=1">
++<title>Symbiote · habits</title>
++<style>
++:root{--bg:#07080a;--glass:rgba(255,255,255,.04);--edge:rgba(255,255,255,.16);--text:#e8eaed;--dim:#9aa0a6;--accent:#7fd4ff;--bad:#ff6b6b;--ok:#7be0a0}
++@media (prefers-color-scheme: light){:root{--bg:#f3f4f6;--glass:rgba(0,0,0,.04);--edge:rgba(0,0,0,.18);--text:#15181c;--dim:#5b6168;--accent:#0b6fa8;--bad:#b3261e;--ok:#17743a}}
++*{box-sizing:border-box}
++html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,Segoe UI,Arial,sans-serif}
++main{max-width:760px;margin:0 auto;padding:28px 18px 80px}
++h1{font:600 13px/1 ui-monospace,Consolas,monospace;letter-spacing:.18em;text-transform:uppercase;color:var(--dim);margin:0 0 14px}
++nav{display:flex;gap:16px;flex-wrap:wrap}
++a{color:var(--accent)}
++h2{font-size:20px;margin:34px 0 6px}
++p{margin:6px 0;color:var(--dim)}
++.card{background:var(--glass);border:1px solid var(--edge);padding:12px 16px;margin:10px 0;overflow-wrap:anywhere}
++.big{font-size:24px;margin:0 0 8px}
++.bar{display:grid;grid-template-columns:90px 1fr 44px;gap:10px;align-items:center;font-size:14px}
++.bar i{display:block;height:8px;background:var(--accent)}
++.bar span:last-child{text-align:right;color:var(--dim)}
++ul{margin:8px 0 0;padding-left:20px}
++li small,.dim{color:var(--dim)}
++.up{color:var(--ok)} .down{color:var(--bad)}
++.item{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--edge);padding:8px 0}
++details summary{cursor:pointer}
++#msg{color:var(--bad);min-height:1.4em}
++</style>
++</head>
++<body>
++<main>
++<h1>Symbiote &middot; what it has learned</h1>
++<nav><a href="/setup">Setup</a><a href="/">Brain</a></nav>
++<p>This page refreshes by itself every 30 seconds. A "why" here means the clues Symbiote saw. It does not know your reasons.</p>
++<div id="msg" role="status"></div>
++<h2>Right now</h2><div id="now" class="card">Loading...</div>
++<h2>Your answers, one by one</h2>
++<p>What you said, what Symbiote would have guessed before hearing you, and what your answer changed.</p>
++<div id="history"></div>
++<h2>Your habits so far</h2><div id="learned"></div>
++<h2>Your programs</h2><div id="programs"></div>
++</main>
++<script>
++(function(){
++var TOKEN='', open={};
++var NAMES={learning:'Learning',doing:'Doing',resting:'Resting',stuck:'Stuck'};
++function $(id){return document.getElementById(id)}
++function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
++function add(parent,tag,cls,text){var e=el(tag,cls,text);parent.appendChild(e);return e}
++function names(list){return list.map(function(k){return NAMES[k]}).join(' and ')}
++function pct(x){return x==null?'-':Math.round(100*x)+'%'}
++function when(t){return new Date(t*1000).toLocaleString([], {weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}
++function bars(box,ch){
++  Object.keys(NAMES).forEach(function(k){
++    var r=add(box,'div','bar');add(r,'span',null,NAMES[k]);
++    var t=add(r,'span');add(t,'i').style.width=Math.round(100*ch[k])+'%';
++    add(r,'span',null,pct(ch[k]));
++  });
++}
++function clueList(box,clues){
++  if(!clues.length){add(box,'p',null,'No clue was on.');return}
++  var u=add(box,'ul');
++  clues.forEach(function(c){
++    var li=add(u,'li',null,c.words+' ');
++    add(li,'small',null,'('+c.minutes+' min'+(c.toward.length?', points to '+names(c.toward):'')+')');
++  });
++}
++function drawNow(n){
++  var box=$('now');box.textContent='';
++  if(n.error){add(box,'p',null,n.error);return}
++  add(box,'p','big',n.guess?'My guess: '+NAMES[n.guess]:'No guess');
++  if(n.why_none)add(box,'p',null,n.why_none);
++  if(n.chances)bars(box,n.chances);
++  if(n.clues.length){add(box,'p',null,'Because, in the last 5 minutes:');clueList(box,n.clues)}
++}
++function drawHistory(list,counts){
++  var box=$('history');box.textContent='';
++  add(box,'p',null,counts.given+' answered, '+counts.skipped+' skipped, '+counts.ignored+' ignored. '+counts.used+' can be learned from.');
++  if(!list.length){add(box,'div','card','Nothing to learn from yet. An answer counts when something was recorded in the 5 minutes before it.');return}
++  list.forEach(function(h){
++    var d=add(box,'details','card');d.open=!!open[h.at];
++    d.addEventListener('toggle',function(){open[h.at]=d.open});
++    var s=add(d,'summary',null,when(h.at)+': you said '+NAMES[h.you]+(h.label?' ('+h.label+')':'')+'. ');
++    add(s,'span',h.right?'up':'dim',h.guess?(h.right?'I would have got it.':'I would have said '+NAMES[h.guess]+'.'):'I had no guess.');
++    add(d,'p',null,'What I saw:');clueList(d,h.clues);
++    add(d,'p',null,'What this answer changed:');
++    if(!h.changes.length){add(d,'p',null,'No clue strength moved.');return}
++    var u=add(d,'ul');
++    h.changes.forEach(function(c){
++      var up=c.to>c.from,li=add(u,'li',null,c.words+': ');
++      add(li,'span',up?'up':'down',(up?'trusted more':'trusted less')+' ('+c.from.toFixed(2)+' to '+c.to.toFixed(2)+')');
++    });
++  });
++}
++function drawLearned(L,used,daily){
++  var box=$('learned');box.textContent='';
++  if(!used){add(box,'div','card','No habits yet. Answer some check-ins and they will appear here.')}
++  else{
++    var c=add(box,'div','card');
++    add(c,'p',null,'Predicting before it heard you, it was right '+pct(L.accuracy)+' of the time. Its starting rules alone: '+pct(L.plain_accuracy)+'. With few answers these numbers swing a lot.');
++    add(c,'p',null,'Where its next guess starts (your past answers, evened out while there are few):');bars(c,L.base);
++    var t=add(box,'div','card');add(t,'b',null,'Time of day');
++    if(!L.times.length)add(t,'p',null,'Nothing yet. It needs '+L.times_need+' answers in one part of the day, and a difference from your usual.');
++    L.times.forEach(function(x){add(t,'p',null,x.part+': '+(x.more.length?'more '+names(x.more):'')+(x.more.length&&x.less.length?', ':'')+(x.less.length?'less '+names(x.less):'')+' than usual.')});
++    var k=add(box,'div','card');add(k,'b',null,'Which clues work for you');
++    add(k,'p',null,'0 means ignored, 1 means fully trusted. '+L.clues.length+' of '+L.clues_total+' clues have been tested by your answers.');
++    L.clues.forEach(function(x){
++      var r=add(k,'div','item');add(r,'span',null,x.words);
++      add(r,'span','dim',x.start.toFixed(2)+' to '+x.now.toFixed(2)+', agreed '+x.agreed+', disagreed '+x.disagreed);
++    });
++  }
++  add(box,'p',null,(daily?'The guesses in use were last updated '+when(daily)+'.':'The guesses in use have not been updated yet.')+' This section already counts every answer; the guesses catch up once a day.');
++}
++function drawPrograms(list,after){
++  var box=$('programs');box.textContent='';
++  add(box,'p',null,'A use is one run of a program that you had in front. After '+after+' uses of a program it does not know, it asks once what it is for.');
++  var c=add(box,'div','card');
++  if(!list.length){add(c,'p',null,'No program uses counted yet.');return}
++  list.forEach(function(p){
++    var r=add(c,'div','item');add(r,'span',null,p.name+' ('+p.uses+(p.uses===1?' use)':' uses)'));
++    var right=add(r,'span','dim');
++    if(p.state==='listed')right.textContent=p.things.map(function(t){return t.name+' ('+NAMES[t.kind]+')'+(t.kind==='resting'||t.kind==='stuck'?', not used as a clue yet':'')}).join(', ');
++    else if(p.state==='pdf')right.textContent='your PDF program';
++    else if(p.state==='ready')right.textContent='will ask after your next answered check-in';
++    else if(p.state==='counting')right.textContent=(after-p.uses)+' more before it asks';
++    else if(p.state==='asked')right.textContent='asked, not assigned';
++    else{var a=el('a',null,'something new: say what it is');a.href='/setup?program='+encodeURIComponent(p.exe);right.appendChild(a)}
++  });
++}
++async function load(){
++  try{
++    var s=await (await fetch('/api/session')).json();TOKEN=s.token;
++    var r=await fetch('/api/habits',{headers:{'X-Symbiote-Token':TOKEN}});
++    var d=await r.json();if(!r.ok)throw new Error(d.error);
++    drawNow(d.now);drawHistory(d.history,d.answers);drawLearned(d.learned,d.answers.used,d.daily_run);drawPrograms(d.programs,d.ask_after);
++    $('msg').textContent='';
++  }catch(e){$('msg').textContent='Could not load. Is Symbiote running? '+(e.message||'')}
++}
++load();setInterval(load,30000);
++})();
++</script>
++</body>
++</html>
+diff --git a/symbiote-setup.html b/symbiote-setup.html
+index a8ed66c..32abfcc 100644
+--- a/symbiote-setup.html
++++ b/symbiote-setup.html
+@@ -3,7 +3,7 @@
+ <head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1">
+-<title>Symbiote setup</title>
++<title>Symbiote · setup</title>
+ <style>
+ :root{--bg:#07080a;--glass:rgba(255,255,255,.04);--edge:rgba(255,255,255,.16);--text:#e8eaed;--dim:#9aa0a6;--accent:#7fd4ff;--bad:#ff6b6b;--ok:#7be0a0}
+ @media (prefers-color-scheme: light){:root{--bg:#f3f4f6;--glass:rgba(0,0,0,.04);--edge:rgba(0,0,0,.18);--text:#15181c;--dim:#5b6168;--accent:#0b6fa8;--bad:#b3261e;--ok:#17743a}}
+@@ -48,6 +48,8 @@ button.x{padding:4px 10px;color:var(--dim)}
+ <body>
+ <main>
+ <h1>Symbiote &middot; setup</h1>
++<p><a href="/habits" style="color:var(--accent)">What it has learned</a> &nbsp; <a href="/" style="color:var(--accent)">Brain</a></p>
++<div class="card" id="newProgram" hidden></div>
+ 
+ <h2>1. What the four choices mean</h2>
+ <p>From time to time Symbiote will ask what you are doing. You will see these four choices. Here is what each one means.</p>
+@@ -108,6 +110,8 @@ button.x{padding:4px 10px;color:var(--dim)}
+ 
+ <script>
+ (function(){
++var PROGRAM=(new URLSearchParams(location.search).get('program')||'').toLowerCase();
++if(!/^[^\\\/]{1,76}\.exe$/.test(PROGRAM))PROGRAM='';
+ var TOKEN='', DATA=null, setup={labels:[]}, kind='', COUNTS={}, APPS=null, openName='', filterText='';
+ function $(id){return document.getElementById(id)}
+ function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+@@ -260,7 +264,8 @@ function add(){
+   if(!kind){say('Now pick one of the four choices for it.','bad');return}
+   if(name.toLowerCase()==='other'){say('"Other" is already in the list for you. Please use another word.','bad');return}
+   if(setup.labels.some(function(l){return l.name.toLowerCase()===name.toLowerCase()})){say('That one is already on your list.','bad');return}
+-  setup.labels.push({name:name,kind:kind,apps:[]});
++  setup.labels.push({name:name,kind:kind,apps:PROGRAM?[PROGRAM]:[]});
++  if(PROGRAM){PROGRAM='';$('newProgram').hidden=true}
+   $('name').value='';kind='';drawKinds();
+   save('Added.');
+ }
+@@ -281,12 +286,22 @@ $('exportCopy').onclick=function(){
+ $('exportOpen').onclick=async function(){
+   try{var r=await api('/api/export/open',{method:'POST',body:{}});say(r.opened?'':'Could not open the folder. Look in the exports folder inside .symbiote.',r.opened?'':'bad')}catch(e){say(e.message,'bad')}
+ };
++// The mascot can add a program to your lists while this page is open; read them again so a save here cannot undo it.
++window.addEventListener('focus',async function(){
++  if(!DATA||document.activeElement===$('study'))return;
++  try{setup=(await api('/api/setup')).setup;drawList();drawQuestions()}catch(e){}
++});
+ $('name').addEventListener('keydown',function(e){if(e.key==='Enter')add()});
+ (async function boot(){
+   try{
+     TOKEN=(await (await fetch('/api/session')).json()).token;
+     DATA=await api('/api/setup');setup=DATA.setup;
+     drawExplain();drawKinds();drawList();drawQuestions();
++    if(PROGRAM){
++      var np=$('newProgram');np.hidden=false;
++      np.textContent='You said '+PROGRAM+' is for something new. Write it under question 2, pick a choice and press Add: the program goes with it.';
++      $('name').focus();
++    }
+     try{APPS=await api('/api/apps');drawPdf()}catch(e){say('Could not load the list of programs: '+e.message,'bad')}
+   }catch(e){
+     say('Symbiote is not running, so this page cannot load your list. Start Symbiote and refresh this page.','bad');
+diff --git a/symbiote_mascot.py b/symbiote_mascot.py
+index 61f5b51..9cb3034 100644
+--- a/symbiote_mascot.py
++++ b/symbiote_mascot.py
+@@ -5,7 +5,7 @@ C-BOT, your small white bot, floats over your screen (the pictures are in the as
+ missing, a simple drawn bot is used instead). The report bubble follows the brain page's look (black glass,
+ thin white edges, corner brackets, mono labels).
+ 
+-    left click   opens the brain page in your browser
++    left click   opens the brain page in Symbiote's window
+     right click  menu: show or hide the report bubble, play an animation, animation on or off, quit
+     drag         moves it; the position is remembered
+ 
+@@ -25,12 +25,13 @@ Needs the daemon for the brain page and the status line:   python symbiote_watch
+ 
+ MC1 shows placeholder report text. Real reports and "you are in folder X" arrive in MC2.
+ """
+-import os, sys, json, math, time, struct, random, threading, webbrowser, urllib.request
++import os, sys, json, math, time, struct, random, threading, urllib.request
+ 
+ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+ import symbiote_paths
+ import symbiote_supervisor
+ import symbiote_front        # for the shared log (symbiote_data.log)
++import symbiote_window       # the pages in Symbiote's own window (SH11)
+ 
+ # Settings (design 5.13). Read from the same config.json as the daemon; these are the fallbacks.
+ DEFAULTS = {'mascot_fps': 5, 'mascot_always_on_top': True, 'mascot_hello_on_start': True,
+@@ -392,6 +393,8 @@ class Mascot:
+         self.menu = tk.Menu(self.root, tearoff=0)
+         self.menu.add_command(label='Show or hide report', command=self.toggle_bubble)
+         self.menu.add_command(label='Ask me now', command=lambda: self.command('checkin'))
++        self.menu.add_command(label='What it has learned', command=lambda: self.open_page('habits'))
++        self.menu.add_command(label='Setup', command=lambda: self.open_page('setup'))
+         anim_menu = tk.Menu(self.menu, tearoff=0)
+         for label, name in (('Wave', 'wave'), ('Jump', 'jump'), ('Cheer', 'cheer'), ('Look around', 'look'),
+                             ('Walk off screen and back', 'walk'), ('Go away for a while', 'leave'),
+@@ -619,9 +622,14 @@ class Mascot:
+ 
+     # -- actions
+     def open_brain(self):
+-        sess = read_session()
+-        if get_health(sess):
+-            webbrowser.open(daemon_url(sess))
++        self.open_page('')
++
++    def open_page(self, page):
++        if get_health(read_session()):
++            try:
++                symbiote_window.launch(page)
++            except OSError:
++                self.log_error('could not open the page')
+         else:
+             self.show_bubble(seconds=BUBBLE_SECONDS)       # explains that the daemon is not running
+ 
+@@ -851,6 +859,8 @@ class Mascot:
+             return
+         try:
+             stage = self.flow.tap(key)
++            if stage == 'done' and getattr(self.flow, 'answer', None) == 'new':
++                self.open_page('setup?program=' + self.flow.exe)       # you cannot type in the bubble
+         except Exception:                   # for example the answers file is locked: say so in the log, close the bubble
+             self.log_error('your answer could not be saved')
+             self.finish_checkin()
+@@ -859,7 +869,10 @@ class Mascot:
+             self.show_checkin()
+             self.arm_checkin(CHECKIN_SECOND_SECONDS)
+         elif self.flow.stage == 'done':
++            flow = self.flow
+             self.finish_checkin()
++            if not hasattr(flow, 'exe') and flow.answered():      # you are here and answering: a good moment (SH12)
++                self.ask_about_program()
+ 
+     def finish_checkin(self):
+         """The question is over: tapped, ignored or closed. Saves what there is, tells the scheduler, closes the bubble."""
+@@ -870,7 +883,9 @@ class Mascot:
+             except Exception:
+                 pass
+             self.flow_after = None
+-        if flow is not None:
++        if flow is not None and hasattr(flow, 'exe'):        # the question about a program: not part of check-in timing
++            flow.expire()
++        elif flow is not None:
+             try:
+                 flow.expire()
+                 self.sched.result(flow.answered())
+@@ -879,6 +894,24 @@ class Mascot:
+                 self.log_error('could not save the check-in')
+         self.destroy_bubble()
+ 
++    def ask_about_program(self):
++        """SH12: after an answered check-in, one question about a program Symbiote does not know, if one is waiting."""
++        try:
++            import symbiote_programs as P
++            f = self.checkin_mod.last_front(DATA_DIR) or {}
++            found = P.next_program(DATA_DIR, f.get('exe'))
++            if not found:
++                return False
++            self.flow = P.ProgramFlow(DATA_DIR, found[0], found[1])
++            self.show_checkin()
++            self.flow.shown()
++            self.arm_checkin(self.checkin_mod.IGNORE_AFTER)
++            return True
++        except Exception:
++            self.log_error('could not ask about a program')
++            self.flow = None
++            return False
++
+     def show_checkin(self):
+         tk = self.tk
+         import tkinter.font as tkfont
+@@ -928,7 +961,7 @@ class Mascot:
+             cv.tag_bind(tag, '<Button-1>', lambda _e, k=key: self.checkin_tap(k))
+             y += row_h + 5
+         y += 4
+-        hint = '> tap one, or ignore it' if flow.stage == 'first' else '> or ignore it: your first tap is kept'
++        hint = '> tap one, or ignore it' if flow.stage in ('first', 'program') else '> or ignore it: your first tap is kept'
+         cv.create_text(x0, y, anchor='nw', text=hint, font=f_hint, fill=C['ice'])
+         bh = y + lh(f_hint) + 14
+         cv.configure(width=ox + BUBBLE_W + (0 if side_right else tail), height=bh)
+diff --git a/symbiote_paths.py b/symbiote_paths.py
+index 4d59e0f..499ba5c 100644
+--- a/symbiote_paths.py
++++ b/symbiote_paths.py
+@@ -8,7 +8,7 @@ It never overwrites a file that is already there, and it never deletes anything
+ """
+ import os, json, time, shutil
+ 
+-AGREEMENT_VERSION = '1'      # raise this when the agreement text changes in a way people must see again
++AGREEMENT_VERSION = '2'      # raise this when the agreement text changes in a way people must see again
+ 
+ # The files and folders older versions wrote beside the program.
+ LEGACY_NAMES = (
+diff --git a/symbiote_procs.py b/symbiote_procs.py
+new file mode 100644
+index 0000000..8c8f96b
+--- /dev/null
++++ b/symbiote_procs.py
+@@ -0,0 +1,150 @@
++"""SH12, the quiet program watcher: which programs open and close. No window, no console, nothing started.
++
++A "use" is one run of a program that you actually had in front: it counts once from when the program starts until it
++closes. Switching away and back does not count, and a program that only runs in the background never counts.
++
++Files in the data folder:
++  program_uses.json   how many uses each program has, and which open ones are already counted (written only here)
++  programs.jsonl      one line when a use is counted and one when that program closes
++Windows only; elsewhere it logs one line and does not start. Settings (config.json): programs_enabled,
++programs_poll_seconds.
++"""
++import os, json, time, threading
++
++import symbiote_paths
++import symbiote_front
++
++CLOSED_AFTER = 10.0       # gone this long counts as closed, so a program restarting itself is not two uses
++SAME_BOOT = 120.0         # boot times closer than this are the same start of the PC
++USES_FILE, LOG_FILE = 'program_uses.json', 'programs.jsonl'
++
++
++def windows_running():
++    """Returns (running(), booted_at()). running() is the set of program names now running, lower case."""
++    import ctypes
++    from ctypes import wintypes
++    k32 = ctypes.WinDLL('kernel32', use_last_error=True)
++
++    class ENTRY(ctypes.Structure):
++        _fields_ = [('dwSize', wintypes.DWORD), ('cntUsage', wintypes.DWORD), ('th32ProcessID', wintypes.DWORD),
++                    ('th32DefaultHeapID', ctypes.c_size_t), ('th32ModuleID', wintypes.DWORD), ('cntThreads', wintypes.DWORD),
++                    ('th32ParentProcessID', wintypes.DWORD), ('pcPriClassBase', wintypes.LONG), ('dwFlags', wintypes.DWORD),
++                    ('szExeFile', wintypes.WCHAR * 260)]
++
++    k32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
++    k32.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
++    k32.Process32FirstW.argtypes = k32.Process32NextW.argtypes = [wintypes.HANDLE, ctypes.POINTER(ENTRY)]
++    k32.CloseHandle.argtypes = [wintypes.HANDLE]
++    k32.GetTickCount64.restype = ctypes.c_ulonglong
++
++    def running():
++        snap = k32.CreateToolhelp32Snapshot(0x00000002, 0)        # processes
++        if snap == wintypes.HANDLE(-1).value:
++            raise OSError('could not list programs (%d)' % ctypes.get_last_error())
++        try:
++            e = ENTRY()
++            e.dwSize = ctypes.sizeof(ENTRY)
++            out, ok = set(), k32.Process32FirstW(snap, ctypes.byref(e))
++            while ok:
++                out.add(e.szExeFile.lower())
++                ok = k32.Process32NextW(snap, ctypes.byref(e))
++            return out
++        finally:
++            k32.CloseHandle(snap)
++
++    return running, lambda: time.time() - k32.GetTickCount64() / 1000.0
++
++
++def read_uses(data_dir):
++    try:
++        with open(os.path.join(data_dir, USES_FILE), encoding='utf-8') as f:
++            d = json.load(f)
++        if isinstance(d, dict) and isinstance(d.get('uses'), dict):
++            return d
++    except (OSError, ValueError):
++        pass
++    return {'uses': {}, 'open': [], 'booted_at': None}
++
++
++class ProgramWatcher:
++    def __init__(self, front_fn, running, booted_at, data_dir=None, cfg_fn=lambda: {}, now=time.time):
++        """front_fn() -> the program in front right now, or None (nothing in front, or you are away)."""
++        self.front_fn, self.running, self.cfg_fn, self.now = front_fn, running, cfg_fn, now
++        self.data_dir = data_dir or symbiote_paths.data_dir()
++        self.stop = threading.Event()
++        self.log = symbiote_front.get_logger()
++        self.state = read_uses(self.data_dir)
++        boot = booted_at()
++        old = self.state.get('booted_at')
++        if old is None or abs(boot - old) > SAME_BOOT:
++            self.state['open'] = []                      # the PC was restarted: everything that was open has closed
++        self.state['booted_at'] = boot
++        self.counted = set(self.state.get('open') or [])
++        self.gone_since = {}
++        self.errors = 0
++
++    def _append(self, kind, exe, t):
++        with open(os.path.join(self.data_dir, LOG_FILE), 'a', encoding='utf-8') as f:
++            f.write(json.dumps({'t': round(t, 3), 'type': kind, 'exe': exe}) + '\n')
++
++    def _save(self):
++        self.state['open'] = sorted(self.counted)
++        tmp = os.path.join(self.data_dir, USES_FILE + '.tmp')
++        with open(tmp, 'w', encoding='utf-8') as f:
++            json.dump(self.state, f)
++        os.replace(tmp, os.path.join(self.data_dir, USES_FILE))
++
++    def tick(self):
++        t, running, changed = self.now(), self.running(), False
++        for exe in list(self.counted):
++            if exe in running:
++                self.gone_since.pop(exe, None)
++            elif t - self.gone_since.setdefault(exe, t) >= CLOSED_AFTER:
++                self.counted.discard(exe)
++                self.gone_since.pop(exe, None)
++                self._append('close', exe, t)
++                changed = True
++        front = (self.front_fn() or '').lower()
++        if front.endswith('.exe') and front in running and front not in self.counted:
++            self.counted.add(front)
++            self.state['uses'][front] = self.state['uses'].get(front, 0) + 1
++            self._append('use', front, t)
++            changed = True
++        if changed:
++            self._save()
++        return changed
++
++    def run(self):
++        self.log.info('program watcher started')
++        while not self.stop.is_set():
++            cfg = self.cfg_fn()
++            try:
++                if cfg.get('programs_enabled', True):
++                    self.tick()
++            except Exception:
++                self.errors += 1
++                self.log.exception('program watcher failed (%d so far)', self.errors)
++                if self.errors > 50:
++                    self.log.error('program watcher giving up after 50 errors')
++                    return
++            self.stop.wait(float(cfg.get('programs_poll_seconds', 3.0)))
++
++    def close(self):
++        self.stop.set()
++
++
++def front_of(sampler):
++    """The program the front sampler saw last, or None when you are away."""
++    key = getattr(sampler, 'last_key', None)
++    return key[0] if key and not key[2] else None
++
++
++def start(cfg_fn, sampler):
++    log = symbiote_front.get_logger()
++    if os.name != 'nt':
++        log.info('program watcher: not Windows, nothing to read')
++        return None
++    running, booted_at = windows_running()
++    w = ProgramWatcher(lambda: front_of(sampler), running, booted_at, symbiote_front.LOG_DIR, cfg_fn)
++    threading.Thread(target=w.run, name='programs', daemon=True).start()
++    return w
+diff --git a/symbiote_watch.py b/symbiote_watch.py
+index e3f08c7..c583605 100644
+--- a/symbiote_watch.py
++++ b/symbiote_watch.py
+@@ -13,6 +13,8 @@ watched folder, never moves or deletes anything.
+ import os, sys, re, json, time, math, hashlib, threading, secrets, subprocess, fnmatch
+ import http.server, socketserver, urllib.parse, datetime, traceback, webbrowser, urllib.request
+ import symbiote_paths
++import symbiote_procs
++import symbiote_window
+ import symbiote_export
+ import symbiote_supervisor
+ import symbiote_browser
+@@ -26,6 +28,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
+ VIEWER = os.path.join(HERE, 'symbiote-brain.html')
+ SETUP_PAGE = os.path.join(HERE, 'symbiote-setup.html')
+ AGREEMENT_PAGE = os.path.join(HERE, 'symbiote-agreement.html')
++HABITS_PAGE = os.path.join(HERE, 'symbiote-habits.html')
+ SETUP_FILE = os.path.join(symbiote_paths.data_dir(), 'setup.json')       # same place the mascot reads it (SH8)
+ THREE = os.path.join(HERE, 'vendor', 'three.min.js')
+ 
+@@ -110,6 +113,7 @@ DEFAULTS = {
+     # the daily loop: measure, learn, guess (learning/symbiote_cycle.py)
+     'cycle_enabled': True,
+     'device_enabled': True, 'device_poll_seconds': 5.0, 'device_sound_enabled': True,
++    'programs_enabled': True, 'programs_poll_seconds': 3.0,     # which programs open and close (SH12)
+     'mascot_enabled': False, 'mascot_fps': 5, 'mascot_poll_seconds': 30,
+     'mascot_always_on_top': True, 'mascot_hello_on_start': True,
+ }
+@@ -2090,7 +2094,7 @@ class Daemon:
+         self.port = None
+         self.started = time.time()
+         self.cand_cache = None
+-        self.front = self.input = self.device = self.cycle = None
++        self.front = self.input = self.device = self.cycle = self.programs = None
+         self.recording = False
+ 
+     def start_recording(self, extra_paths=()):
+@@ -2115,6 +2119,11 @@ class Daemon:
+             self.device = symbiote_device.start(CFG)
+         except Exception:
+             log.exception('could not start device reader')
++        try:
++            if self.front:
++                self.programs = symbiote_procs.start(CFG, self.front)
++        except Exception:
++            log.exception('could not start the program watcher')
+         try:
+             checkin_code()
+             import symbiote_cycle
+@@ -2243,7 +2252,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
+             if method == 'GET' and path in ('/agreement', '/agreement.html'):
+                 with open(AGREEMENT_PAGE, 'rb') as f:
+                     return self._send(200, ctype='text/html', raw=f.read())
+-            if method == 'GET' and path in ('/', '/index.html', '/symbiote-brain.html', '/setup', '/setup.html') \
++            if method == 'GET' and path in ('/', '/index.html', '/symbiote-brain.html', '/setup', '/setup.html', '/habits') \
+                     and not symbiote_paths.agreement_accepted():
+                 self.send_response(302)          # nothing is shown or recorded until the agreement is accepted
+                 self.send_header('Location', '/agreement')
+@@ -2256,6 +2265,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
+             if method == 'GET' and path in ('/setup', '/setup.html'):
+                 with open(SETUP_PAGE, 'rb') as f:
+                     return self._send(200, ctype='text/html', raw=f.read())
++            if method == 'GET' and path == '/habits':
++                with open(HABITS_PAGE, 'rb') as f:
++                    return self._send(200, ctype='text/html', raw=f.read())
+             if method == 'GET' and path == '/vendor/three.min.js':
+                 with open(THREE, 'rb') as f:
+                     return self._send(200, ctype='application/javascript', raw=f.read())
+@@ -2310,6 +2322,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
+             folder = symbiote_export.export_dir(symbiote_paths.data_dir())
+             os.makedirs(folder, exist_ok=True)
+             return self._send(200, {'opened': symbiote_export.open_folder(folder)})
++        if method == 'GET' and path == '/api/habits':
++            if not symbiote_paths.agreement_accepted():
++                return self._send(403, {'error': 'the agreement has not been accepted'})
++            checkin_code()
++            import symbiote_habits
++            return self._send(200, symbiote_habits.report(symbiote_paths.data_dir(), Clock.now()))
+         if method == 'GET' and path == '/api/apps':
+             return self._send(200, symbiote_apps.program_list(os.path.join(symbiote_front.LOG_DIR, 'front.jsonl'), parse_lnk_target))
+         if method == 'POST' and path == '/api/setup':
+@@ -2515,7 +2533,7 @@ def serve(foreground=True, extra_paths=()):
+     except KeyboardInterrupt:
+         pass
+     finally:
+-        for part in ('input', 'device', 'cycle'):
++        for part in ('input', 'device', 'cycle', 'programs'):
+             try:
+                 getattr(d, part).close()
+             except Exception:
+@@ -2632,6 +2650,8 @@ def main(argv):
+     cmd = argv[0] if argv else ''
+     if cmd == 'run':
+         return symbiote_supervisor.run_watcher()
++    if cmd == 'window':
++        return symbiote_window.show(argv[1] if len(argv) > 1 else '', start_background)
+     if cmd == 'pick-folder' and len(argv) > 1:
+         return pick_folder_tk(argv[1])
+     if cmd == 'serve':
+@@ -2678,7 +2698,7 @@ def main(argv):
+         print('Read and accept the agreement first. Nothing is recorded until you do.')
+     print('Symbiote is running in the background.\nOpen %s' % url)
+     if not os.environ.get('SYMBIOTE_NO_BROWSER'):
+-        webbrowser.open(url)
++        symbiote_window.launch('' if accepted else 'agreement')
+ 
+ 
+ if __name__ == '__main__':
+diff --git a/symbiote_window.py b/symbiote_window.py
+new file mode 100644
+index 0000000..1bc0d1d
+--- /dev/null
++++ b/symbiote_window.py
+@@ -0,0 +1,65 @@
++"""SH11: Symbiote's pages in a window of its own (pywebview on Microsoft's WebView2), not a browser tab.
++
++launch(page)  starts a separate, windowless-console process that shows the page. The mascot and the starter use it.
++show(page)    is that process. If a proper window cannot open (not Windows, pywebview missing, WebView2 missing),
++              the page opens in your normal browser instead and the reason goes to symbiote_data.log.
++pywebview on its own falls back to the old Internet Explorer engine when WebView2 is missing, which cannot draw
++these pages, so that case is checked here and sent to the browser.
++"""
++import os, subprocess, webbrowser, urllib.parse
++
++import symbiote_front
++import symbiote_supervisor
++
++TITLE = 'Symbiote · window'      # starts like the pages, so looking at it is not counted as your activity
++PAGES = ('', 'setup', 'habits', 'agreement')
++
++
++def clean_page(page):
++    """Only Symbiote's own pages, with the one query the setup page understands (?program=name.exe)."""
++    u = urllib.parse.urlsplit(str(page or ''))
++    name = u.path.strip('/')
++    if name not in PAGES:
++        return ''
++    program = (urllib.parse.parse_qs(u.query).get('program') or [''])[0]
++    if name == 'setup' and program:
++        return 'setup?program=' + urllib.parse.quote(program[:80])
++    return name
++
++
++def launch(page='', popen=subprocess.Popen):
++    kw = {'stdin': subprocess.DEVNULL, 'stdout': subprocess.DEVNULL, 'stderr': subprocess.DEVNULL}
++    if os.name == 'nt':
++        kw['creationflags'] = symbiote_supervisor.no_window_flags()
++    return popen(symbiote_supervisor.self_command('window', clean_page(page)), **kw)
++
++
++def load_webview():
++    """The webview module when a proper window can open here, else (None, why)."""
++    if os.name != 'nt':
++        return None, 'the own window is only set up for Windows'
++    try:
++        import webview
++        from webview.platforms import winforms
++    except Exception as ex:
++        return None, 'pywebview could not be loaded (%s: %s)' % (type(ex).__name__, ex)
++    if getattr(winforms, 'renderer', None) != 'edgechromium':
++        return None, 'the Microsoft Edge WebView2 part is not on this PC'
++    return webview, None
++
++
++def show(page, start_background, loader=load_webview, browser=webbrowser.open):
++    """Returns 'window' or 'browser', whichever showed the page."""
++    session = start_background()
++    url = 'http://127.0.0.1:%d/%s' % (session['port'], clean_page(page))
++    webview, why = loader()
++    if webview is not None:
++        try:
++            webview.create_window(TITLE, url, width=1100, height=800, min_size=(480, 400), text_select=True)
++            webview.start(gui='edgechromium')
++            return 'window'
++        except Exception as ex:
++            why = 'the window failed to open (%s: %s)' % (type(ex).__name__, ex)
++    symbiote_front.get_logger().info('opening in the browser: %s', why)
++    browser(url)
++    return 'browser'
+diff --git a/tests/test_habits_window.py b/tests/test_habits_window.py
+new file mode 100644
+index 0000000..cb36c4a
+--- /dev/null
++++ b/tests/test_habits_window.py
+@@ -0,0 +1,92 @@
++"""SH6 (the habits report) and SH11 (the own window, with the browser as the fallback)."""
++import os, sys, json, time, pytest
++
++ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++sys.path.insert(0, ROOT)
++sys.path.insert(0, os.path.join(ROOT, 'learning'))
++import symbiote_habits as hb
++import symbiote_clues as sc
++import symbiote_checkin as ck
++import symbiote_measure as sm
++import symbiote_window as win
++
++
++def typing_day(d, t0, minutes=40):
++    """Real-shaped reader lines: Code in front, steady typing."""
++    import symbiote_input as si
++    with open(d / 'front.jsonl', 'w') as f, open(d / 'input.jsonl', 'w') as g:
++        for i in range(minutes * 4):
++            f.write(json.dumps({'t': t0 + 15 * i, 'type': 'front', 'exe': 'code.exe', 'title': 'a.py', 'idle': 1, 'away': False}) + '\n')
++        for i in range(minutes):
++            a = si.Aggregator()
++            a.keys[si.TYPING[0]] = 80
++            g.write(json.dumps(a.flush(t0 + 60 * i, 60)) + '\n')
++
++
++def test_every_clue_has_plain_words():
++    assert set(hb.CLUE_WORDS) == set(sc.CLUES)
++
++
++def test_empty_folder_gives_an_honest_report(tmp_path):
++    r = hb.report(str(tmp_path))
++    assert r['history'] == [] and r['programs'] == [] and r['answers']['used'] == 0
++    assert r['now']['guess'] is None and r['now']['why_none']
++
++
++def test_answers_show_what_was_seen_and_what_moved(tmp_path):
++    now = time.time()
++    typing_day(tmp_path, now - 40 * 60)
++    for ago in (20 * 60, 5 * 60):
++        ck.record_answer(str(tmp_path / 'answers.jsonl'), ck.build_prompt(None), 'doing', None, now - ago, now - ago + 2)
++    ck.record_ignored(str(tmp_path / 'answers.jsonl'), ck.build_prompt(None), now - 60)
++    r = hb.report(str(tmp_path), now)
++    assert r['answers'] == {'given': 2, 'skipped': 0, 'ignored': 1, 'used': 2}
++    first = r['history'][-1]
++    assert first['you'] == 'doing' and any(c['words'] == 'You were typing' for c in first['clues'])
++    moved = {c['words']: (c['from'], c['to']) for c in first['changes']}
++    assert moved['You were typing'][1] > moved['You were typing'][0]
++    assert any(c['agreed'] == 2 for c in r['learned']['clues'])
++    assert r['now']['guess'] == 'doing' and r['now']['clues']
++    json.dumps(r)
++    assert not os.path.exists(tmp_path / 'weights.json')        # looking changes nothing
++
++
++def test_symbiotes_own_pages_and_window_are_not_your_activity():
++    for title in (win.TITLE, 'Symbiote · habits - Google Chrome', 'Symbiote · setup',
++                  'Symbiote · living memory', 'Symbiote: before you start'):
++        assert title.startswith(sm.OWN_TITLES), title
++    assert not 'Symbiote - Visual Studio Code'.startswith(sm.OWN_TITLES)
++
++
++def test_only_known_pages_are_opened():
++    assert win.clean_page('habits') == 'habits'
++    assert win.clean_page('/setup?program=my app.exe') == 'setup?program=my%20app.exe'
++    for bad in ('http://example.com/x', '../etc', 'api/shutdown', None):
++        assert win.clean_page(bad) == ''
++
++
++def test_window_falls_back_to_the_browser(monkeypatch):
++    seen = []
++    session = lambda: {'port': 1234}
++    assert win.show('habits', session, loader=lambda: (None, 'no WebView2'), browser=seen.append) == 'browser'
++    assert seen == ['http://127.0.0.1:1234/habits']
++
++    class Broken:
++        def create_window(self, *a, **k):
++            raise RuntimeError('boom')
++    assert win.show('', session, loader=lambda: (Broken(), None), browser=seen.append) == 'browser'
++
++    class Good:
++        def create_window(self, title, url, **k):
++            seen.append((title, url))
++
++        def start(self, gui):
++            seen.append(gui)
++    assert win.show('setup', session, loader=lambda: (Good(), None), browser=seen.append) == 'window'
++    assert seen[-2:] == [(win.TITLE, 'http://127.0.0.1:1234/setup'), 'edgechromium']
++
++
++def test_launch_starts_this_program_again():
++    got = []
++    win.launch('habits', popen=lambda cmd, **kw: got.append(cmd))
++    assert got[0][-2:] == ['window', 'habits'] and got[0][1].endswith('symbiote_watch.py')
+diff --git a/tests/test_mascot_programs.py b/tests/test_mascot_programs.py
+new file mode 100644
+index 0000000..0569196
+--- /dev/null
++++ b/tests/test_mascot_programs.py
+@@ -0,0 +1,40 @@
++"""SH12 in the mascot: the question about a program follows a tapped answer, and only that."""
++import os, sys, json
++ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++sys.path.insert(0, ROOT)
++sys.path.insert(0, os.path.join(ROOT, 'learning'))
++import symbiote_mascot as m
++import symbiote_checkin as ck
++import symbiote_programs as pr
++
++
++def bot(d, monkeypatch):
++    monkeypatch.setattr(m, 'DATA_DIR', str(d))
++    (d / 'program_uses.json').write_text(json.dumps({'uses': {'figma.exe': 5}}))
++    b = m.Mascot.__new__(m.Mascot)
++    b.flow_after, b.checkin_mod, b.sched = None, ck, ck.Scheduler()
++    b.shown, b.opened = [], []
++    b.show_checkin = lambda: b.shown.append(b.flow.question())
++    b.destroy_bubble = lambda: None
++    b.arm_checkin = lambda s: None
++    b.open_page = b.opened.append
++    b.flow = ck.CheckinFlow(str(d))
++    return b
++
++
++def test_asked_after_a_tap_and_something_new_opens_setup(tmp_path, monkeypatch):
++    b = bot(tmp_path, monkeypatch)
++    b.checkin_tap('doing')
++    assert b.shown and 'Figma 5 times' in b.shown[-1] and b.flow.exe == 'figma.exe'
++    b.checkin_tap('something_else')
++    assert b.flow is None and b.opened == ['setup?program=figma.exe']
++    assert len(ck.read_jsonl(str(tmp_path / 'answers.jsonl'))) == 1      # a program answer is not a check-in answer
++
++
++def test_not_asked_after_skip_or_a_timeout(tmp_path, monkeypatch):
++    b = bot(tmp_path, monkeypatch)
++    b.checkin_tap('skip')
++    assert b.flow is None and not b.shown
++    b.flow = ck.CheckinFlow(str(tmp_path))
++    b.finish_checkin()
++    assert b.flow is None and not b.shown and pr.pending(str(tmp_path))
+diff --git a/tests/test_programs.py b/tests/test_programs.py
+new file mode 100644
+index 0000000..8e29a9d
+--- /dev/null
++++ b/tests/test_programs.py
+@@ -0,0 +1,118 @@
++"""SH12: counting separate uses of programs, and the one question about a program Symbiote does not know."""
++import os, sys, json, pytest
++
++ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++sys.path.insert(0, ROOT)
++sys.path.insert(0, os.path.join(ROOT, 'learning'))
++import symbiote_procs as sp
++import symbiote_programs as pr
++import symbiote_checkin as ck
++
++
++class PC:
++    def __init__(self, d, boot=1000.0):
++        self.t, self.running, self.front, self.boot, self.d = 5000.0, set(), None, boot, str(d)
++        self.watcher = self.new_watcher()
++
++    def new_watcher(self):
++        return sp.ProgramWatcher(lambda: self.front, lambda: set(self.running), lambda: self.boot, self.d, now=lambda: self.t)
++
++    def step(self, running=(), front=None, secs=3):
++        self.t += secs
++        self.running, self.front = set(running), front
++        self.watcher.tick()
++
++    def uses(self):
++        return sp.read_uses(self.d)['uses']
++
++
++def test_switching_away_and_back_is_one_use(tmp_path):
++    pc = PC(tmp_path)
++    for front in ('figma.exe', 'code.exe', 'figma.exe', 'code.exe', 'figma.exe'):
++        pc.step({'figma.exe', 'code.exe'}, front)
++    assert pc.uses() == {'figma.exe': 1, 'code.exe': 1}
++
++
++def test_close_and_open_again_is_a_new_use(tmp_path):
++    pc = PC(tmp_path)
++    for _ in range(3):
++        pc.step({'figma.exe'}, 'figma.exe')
++        pc.step(secs=3)
++        pc.step(secs=20)
++    assert pc.uses() == {'figma.exe': 3}
++    kinds = [r['type'] for r in ck.read_jsonl(str(tmp_path / 'programs.jsonl'))]
++    assert kinds == ['use', 'close'] * 3
++
++
++def test_a_quick_self_restart_is_not_a_new_use(tmp_path):
++    pc = PC(tmp_path)
++    pc.step({'a.exe'}, 'a.exe')
++    pc.step(secs=3)
++    pc.step({'a.exe'}, 'a.exe', secs=3)
++    assert pc.uses() == {'a.exe': 1}
++
++
++def test_background_programs_never_count(tmp_path):
++    pc = PC(tmp_path)
++    pc.step({'updater.exe', 'code.exe'}, 'code.exe')
++    pc.step({'updater.exe'}, None)
++    assert 'updater.exe' not in pc.uses()
++
++
++def test_watcher_restart_does_not_count_the_same_run_twice_but_a_reboot_does(tmp_path):
++    pc = PC(tmp_path)
++    pc.step({'a.exe'}, 'a.exe')
++    pc.watcher = pc.new_watcher()
++    pc.step({'a.exe'}, 'a.exe')
++    assert pc.uses() == {'a.exe': 1}
++    pc.boot = 9000.0
++    pc.watcher = pc.new_watcher()
++    pc.step({'a.exe'}, 'a.exe')
++    assert pc.uses() == {'a.exe': 2}
++
++
++def test_front_of_ignores_away():
++    class S:
++        last_key = ('a.exe', 't', False)
++    assert sp.front_of(S()) == 'a.exe'
++    S.last_key = ('a.exe', 't', True)
++    assert sp.front_of(S()) is None
++    assert sp.front_of(None) is None
++
++
++def setup_dir(d, uses, labels=None, **extra):
++    (d / 'program_uses.json').write_text(json.dumps({'uses': uses}))
++    labels = [{'name': 'logo design', 'kind': 'doing', 'apps': ['photoshop.exe']}] if labels is None else labels
++    ck.save_setup(str(d / 'setup.json'), dict(labels=labels, **extra))
++
++
++def test_only_unknown_programs_with_five_uses_wait(tmp_path):
++    setup_dir(tmp_path, {'figma.exe': 5, 'rare.exe': 4, 'photoshop.exe': 30, 'chrome.exe': 40, 'explorer.exe': 50,
++                         'python.exe': 9, 'sumatrapdf.exe': 9, 'blender.exe': 8}, pdf_program='sumatrapdf.exe')
++    assert pr.pending(str(tmp_path)) == [('blender.exe', 8), ('figma.exe', 5)]
++    assert pr.next_program(str(tmp_path), 'figma.exe') == ('figma.exe', 5)        # the one in front goes first
++    assert pr.next_program(str(tmp_path), 'chrome.exe') == ('blender.exe', 8)
++
++
++def test_picking_a_thing_adds_the_program_and_never_asks_again(tmp_path):
++    setup_dir(tmp_path, {'figma.exe': 6})
++    flow = pr.ProgramFlow(str(tmp_path), 'figma.exe', 6)
++    assert [t for _, t in flow.buttons()] == ['logo design', 'Something new', 'Skip']
++    assert 'Figma 6 times' in flow.question()
++    assert flow.tap('not a button') == 'program'
++    assert flow.tap('label:logo design') == 'done'
++    assert ck.load_setup(str(tmp_path / 'setup.json'))['labels'][0]['apps'] == ['figma.exe', 'photoshop.exe']
++    assert pr.pending(str(tmp_path)) == []
++
++
++@pytest.mark.parametrize('key,answer', [('skip', 'skip'), ('something_else', 'new'), (None, None)])
++def test_skip_new_and_no_tap_ask_only_once(tmp_path, key, answer):
++    setup_dir(tmp_path, {'figma.exe': 6})
++    flow = pr.ProgramFlow(str(tmp_path), 'figma.exe', 6)
++    flow.shown()
++    if key:
++        flow.tap(key)
++    flow.expire()
++    assert pr.pending(str(tmp_path)) == []
++    assert pr.history(str(tmp_path))['figma.exe']['answer'] == answer
++    assert ck.load_setup(str(tmp_path / 'setup.json'))['labels'][0]['apps'] == ['photoshop.exe']

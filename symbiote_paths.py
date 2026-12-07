@@ -8,7 +8,7 @@ It never overwrites a file that is already there, and it never deletes anything 
 """
 import os, json, time, shutil
 
-AGREEMENT_VERSION = '1'      # raise this when the agreement text changes in a way people must see again
+AGREEMENT_VERSION = '2'      # raise this when the agreement text changes in a way people must see again
 
 # The files and folders older versions wrote beside the program.
 LEGACY_NAMES = (

@@ -4,3 +4,5 @@ numpy>=1.24
 pyzipper>=0.3.6
 # Windows only: lets the device reader hear which program is making sound. Without it, sound is recorded as "no data".
 pycaw; sys_platform == "win32"
+# Windows only: shows the pages in Symbiote's own window (SH11). Without it they open in your browser.
+pywebview>=5; sys_platform == "win32"

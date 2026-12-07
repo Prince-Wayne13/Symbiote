@@ -42,6 +42,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <table>
 <tr><th>What</th><th>Details</th></tr>
 <tr><td>Programs and windows</td><td>Which program is in front, the <b>title of its window</b>, and how long you have been idle. Window titles often contain names of documents, web pages, chats or emails.</td></tr>
+<tr><td>Programs opening and closing</td><td>Which programs you opened and used, when each closed, and how many times. After several uses Symbiote may ask you what a program is for.</td></tr>
 <tr><td>Keyboard and mouse</td><td>One line per minute with counts and timings: how many keys, what kind of key, clicks, scrolls and how far the pointer moved. <b>It does not record which letters you type.</b></td></tr>
 <tr><td>Sound, screen lock, battery</td><td>Which programs were making sound, how long the screen was locked, and battery level and charger changes.</td></tr>
 <tr><td>Folders you choose</td><td>For each folder you add: the <b>names and locations</b> of files and when they were opened, created, changed or moved. Not what is inside them.</td></tr>
@@ -81,7 +82,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 </main>
 <script>
 (function(){
-  var VERSION='1', ok=document.getElementById('ok'), go=document.getElementById('go'), msg=document.getElementById('msg');
+  var VERSION='2', ok=document.getElementById('ok'), go=document.getElementById('go'), msg=document.getElementById('msg');
   function say(t,c){msg.textContent=t;msg.className=c||'';}
   ok.addEventListener('change',function(){go.disabled=!ok.checked;});
   document.getElementById('no').addEventListener('click',function(){

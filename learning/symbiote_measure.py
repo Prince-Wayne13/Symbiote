@@ -16,7 +16,8 @@ from collections import defaultdict, Counter
 HOLD = 90
 BROWSERS = {'chrome.exe', 'msedge.exe', 'brave.exe', 'opera.exe', 'vivaldi.exe', 'firefox.exe', 'chromium.exe'}
 OWN = ('127.0.0.1', 'localhost')
-OWN_TITLES = ('Symbiote \u00b7 living memory', 'Choose a folder for Symbiote')   # Symbiote's own page and its folder dialog
+OWN_TITLES = ('Symbiote \u00b7 ', 'Symbiote setup', 'Symbiote: before you start',      # Symbiote's own pages and window
+              'Choose a folder for Symbiote')                                  # and its folder dialog
 LOCKED = {'lockapp.exe'}                                                       # the lock screen counts as away
 INPUT_NUMS = ('typing_keys', 'backspaces', 'auto_repeat', 'mouse_px', 'moves', 'double_clicks', 'rage_clicks', 'drags',
               'scroll_events', 'notches_down', 'notches_up', 'hscroll_events', 'ctrl_wheel')

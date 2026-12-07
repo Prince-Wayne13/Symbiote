@@ -30,7 +30,19 @@ def self_command(*args):
     """The command line that starts this program again with `args` (for example 'serve')."""
     if frozen():
         return [sys.executable] + list(args)
-    return [sys.executable, os.path.join(program_dir(), 'symbiote_watch.py')] + list(args)
+    return [background_python(), os.path.join(program_dir(), 'symbiote_watch.py')] + list(args)
+
+
+def background_python(executable=None, on_windows=None):
+    """On Windows, pythonw.exe (the Python that never opens a console window) when it is there."""
+    executable = executable or sys.executable
+    if (os.name == 'nt') if on_windows is None else on_windows:
+        folder, name = os.path.split(executable)
+        if name.lower() == 'python.exe':
+            quiet = os.path.join(folder, 'pythonw.exe')
+            if os.path.isfile(quiet):
+                return quiet
+    return executable
 
 
 def quiet_streams():
@@ -44,6 +56,16 @@ def quiet_streams():
 
 def no_window_flags():
     return CREATE_NO_WINDOW if os.name == 'nt' else 0
+
+
+def set_app_id():
+    """Windows groups taskbar buttons by this; without it Symbiote's windows get Python's icon."""
+    if os.name == 'nt':
+        try:
+            import ctypes
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('Symbiote.App')
+        except Exception:
+            pass
 
 
 def _data_dir():

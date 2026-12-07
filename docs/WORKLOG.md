@@ -405,3 +405,37 @@ Newest first. One entry per change set: what changed, why, how it was checked.
 **Checked:** 236 tests pass. Live on Linux: started in the background (supervisor plus watcher), killed the watcher and it came back with a new process in about 5 s, `stop` ended both and it stayed stopped, a watcher that fails at once was tried 5 times (about 15 s with the 5 s waits cut by startup) and then recorded `gave_up` and ended.
 **Not checked:** Windows (hidden child windows via `CREATE_NO_WINDOW`, the Tk and PowerShell pickers, the mascot bubble on screen). The bundled program (SH2).
 **Found:** a stop while the watcher is mid-start can leave `stop_requested` behind; it is cleared at the next start.
+
+## 2026-12-07: SH11, SH12 and the habits page (SH6), built early at your request
+
+**Changed**
+- `symbiote_procs.py` (new): counts program uses and closes. `program_uses.json`, `programs.jsonl`.
+- `learning/symbiote_programs.py` (new): which program is waiting to be asked about, and the question. `program_answers.jsonl`. A picked thing gets the program added to its list in `setup.json`.
+- `learning/symbiote_habits.py` and `symbiote-habits.html` (new): what was learned and which clues were behind it. Reads only.
+- `symbiote_window.py` (new): the pages in Symbiote's own window; browser as fallback.
+- Mascot: menu items "What it has learned" and "Setup"; the program question after a tapped answer.
+- Setup page: takes `?program=` after "Something new"; rereads your lists when it gets focus so it cannot undo a program the mascot added.
+- Agreement: new row for programs opening and closing; version 2.
+- `learning/symbiote_learn.py`: the replay also notes what each answer moved. `symbiote_measure.py`: all Symbiote's own page titles are left out of your activity.
+- `requirements.txt`: `pywebview` (Windows only).
+
+**My choices, change if you like:** an unanswered program question is not asked again; a program closed for under 10 s counts as the same use.
+
+**Found, not changed:** a program on a Resting or Stuck thing is saved but no clue reads it (`app_label` covers Doing and Learning only).
+
+**Checked:** 247 tests pass, 1 skipped. Habits, setup and brain pages driven in headless Chromium against a running watcher.
+**Not checked:** anything Windows-only (process list, the own window), and the mascot's bubbles on screen.
+
+## 2026-12-07: icon, no shell window, mascot with Symbiote, on top
+
+You saw the own window open on your PC. You also saw a shell from the watcher, and no mascot.
+
+**Changed**
+- Background processes use `pythonw.exe`; the watcher starts with a hidden console, not with none. Likely cause of the shell, not yet confirmed on your PC.
+- The window and mascot use `assets/symbiote.ico` and their own taskbar identity.
+- Opening Symbiote starts the mascot (`mascot_enabled`, now on). Only one runs. `stop` closes it too.
+- Mascot menu: Open Symbiote, report, Ask me now, What it has learned, Setup, Send my logs, animations, Close the mascot only, Stop Symbiote.
+- The mascot puts itself back on top every second without taking the keyboard.
+
+**Checked:** 251 tests pass, 1 skipped. The real mascot ran on a virtual Linux screen: menu, second copy refused, closes on `quit`.
+**Not checked:** all of the above on Windows. Starting with Windows is still SH1.

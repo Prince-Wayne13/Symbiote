@@ -32,11 +32,11 @@ Nothing is left to build in Phase 2. What remains is proof on real answers, whic
 S2a readers and search, PB1 profile brain, MC2 mascot connected and weekly note, S3 graph, S5 update rules, S7 freeze formats, S8 local API and hands.
 
 ## Phase 4: shipping (NEXT; this is what stands between you and several testers)
-Order I suggest: SH8 (data folder, agreement text, send-my-logs), then SH5 and the no-console fixes together with SH2 and SH1 (the installer, built by GitHub), then SH9 on a clean PC. SH6, SH7, SH10, SH11 and SH12 wait until after the first test week.
+Order I suggest: SH8 (data folder, agreement text, send-my-logs), then SH5 and the no-console fixes together with SH2 and SH1 (the installer, built by GitHub), then SH9 on a clean PC. SH6, SH11 and SH12 were built early (7 Dec, your call). Next: the setup page's look, then SH2 and SH1. SH7 and SH10 wait.
 - [ ] **SH1** One-step Windows install that starts with Windows, including the mascot (today it is started separately)
 - [ ] **SH2** One program with Python inside (decided). Open: built by hand or by GitHub
 - [x] **SH5** Watcher restarts itself without a window, and says when it cannot. `python symbiote_watch.py` now starts a supervisor (`run`) that runs the watcher (`serve`) and starts it again after 5 s; 5 quick crashes in a row and it stops, writes `watcher_status.json`, and the mascot says so (once). A stop on purpose (`stop`, or the shutdown call) is the file `stop_requested` and is never restarted. The program starts itself through one function (`self_command`), so it also works once bundled; the folder picker no longer runs `python -c` and answers through a file. Run live on Linux (kill, restart, stop, crash loop); not run on Windows
-- [ ] **SH6** See what was learned without opening files
+- [~] **SH6** See what was learned without opening files: the page `/habits` (mascot menu, "What it has learned"). Shows the guess now and the clues behind it, each answer with what Symbiote would have said and which clue strengths it moved, time-of-day habits, and program uses. "Why" means the clues seen, not your reasons. Checked in headless Chromium with sample data; not on your PC or on real answers
 - [ ] **SH7** Updates that arrive on their own (how: open)
 - [x] **SH8** Three parts (all done; the privacy filter is a separate later item):
   - [x] **8a** Data kept in the user's folder (`~/.symbiote`, or `$SYMBIOTE_HOME`), not beside the program. One shared `symbiote_paths.py`; files an older version left beside the program are moved once at start, never over an existing file. Tested with 204 tests; not run on your Dell yet
@@ -44,8 +44,8 @@ Order I suggest: SH8 (data folder, agreement text, send-my-logs), then SH5 and t
   - [x] **8c** "Send my logs" on the setup page (section 4): one AES-encrypted zip of everything in the data folder (all `.json` and `.jsonl` files, the logs, answers, guesses, learning files, each folder's events), not filtered. Left out: `session.json` (a live token), `.tmp` files, earlier exports. The password is made fresh each time, shown once with a copy button, never saved. Nothing is sent: the tester sends the zip, and the password by a different way. Needs `pyzipper` (in `requirements.txt`). The privacy filter is for later: until then the zip holds window titles, file names and tab addresses as recorded
 - [ ] **SH9** First-run check on a clean Windows PC
 - [ ] **SH10** Extension in the Chrome Web Store, unlisted
-- [ ] **SH11** The brain page and the setup page open in a window Symbiote owns (pywebview), not a browser tab. Needs the Windows WebView2 component; falls back to the browser if it cannot open. Not needed for the first test week
-- [ ] **SH12** Ask about programs it does not know: after at least 5 separate uses (closed, then opened again; switching away and back does not count), the check-in asks "Which of your things is this for?" (your labels, Something new, Skip), one program at a time, once per program. Needs a quiet process watcher (no window, no console) that sees programs open and close. Not built; after the first test week
+- [~] **SH11** Pages open in a window Symbiote owns (`symbiote_window.py`, pywebview). Without WebView2 or pywebview they open in the browser and the reason goes to `symbiote_data.log`. The window itself has never been run: no Windows here
+- [~] **SH12** Ask about programs it does not know. `symbiote_procs.py` sees programs open and close (no window); a use is one run you had in front. After 5 uses, the next check-in you answer by tapping is followed by "Which of your things is this for?" (your things, Something new, Skip), once per program. The Windows process list has never been run: no Windows here. The agreement is now version 2, so you are asked to accept again
 
 ## Starting numbers (guesses; confirm or change after a week of answers)
 | # | Number | Where |

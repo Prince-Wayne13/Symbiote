@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Symbiote setup</title>
+<title>Symbiote · setup</title>
 <style>
 :root{--bg:#07080a;--glass:rgba(255,255,255,.04);--edge:rgba(255,255,255,.16);--text:#e8eaed;--dim:#9aa0a6;--accent:#7fd4ff;--bad:#ff6b6b;--ok:#7be0a0}
 @media (prefers-color-scheme: light){:root{--bg:#f3f4f6;--glass:rgba(0,0,0,.04);--edge:rgba(0,0,0,.18);--text:#15181c;--dim:#5b6168;--accent:#0b6fa8;--bad:#b3261e;--ok:#17743a}}
@@ -48,6 +48,8 @@ button.x{padding:4px 10px;color:var(--dim)}
 <body>
 <main>
 <h1>Symbiote &middot; setup</h1>
+<p><a href="/habits" style="color:var(--accent)">What it has learned</a> &nbsp; <a href="/" style="color:var(--accent)">Brain</a></p>
+<div class="card" id="newProgram" hidden></div>
 
 <h2>1. What the four choices mean</h2>
 <p>From time to time Symbiote will ask what you are doing. You will see these four choices. Here is what each one means.</p>
@@ -88,7 +90,7 @@ button.x{padding:4px 10px;color:var(--dim)}
   <div class="row" id="speed" role="group" aria-label="How fast your answers change Symbiote"></div>
 </div>
 
-<h2>4. Send my logs</h2>
+<h2 id="logs">4. Send my logs</h2>
 <div class="card">
   <b>Everything Symbiote has recorded, in one zip</b>
   <span>This packs all the files Symbiote has saved on this computer (what you did, the guesses, your answers, the logs) into one zip file with a password. <b>Nothing is hidden or filtered in it</b>: window titles, file names and tab addresses are there as recorded. Nothing is sent for you. You send the file yourself.</span>
@@ -108,6 +110,8 @@ button.x{padding:4px 10px;color:var(--dim)}
 
 <script>
 (function(){
+var PROGRAM=(new URLSearchParams(location.search).get('program')||'').toLowerCase();
+if(!/^[^\\\/]{1,76}\.exe$/.test(PROGRAM))PROGRAM='';
 var TOKEN='', DATA=null, setup={labels:[]}, kind='', COUNTS={}, APPS=null, openName='', filterText='';
 function $(id){return document.getElementById(id)}
 function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
@@ -260,7 +264,8 @@ function add(){
   if(!kind){say('Now pick one of the four choices for it.','bad');return}
   if(name.toLowerCase()==='other'){say('"Other" is already in the list for you. Please use another word.','bad');return}
   if(setup.labels.some(function(l){return l.name.toLowerCase()===name.toLowerCase()})){say('That one is already on your list.','bad');return}
-  setup.labels.push({name:name,kind:kind,apps:[]});
+  setup.labels.push({name:name,kind:kind,apps:PROGRAM?[PROGRAM]:[]});
+  if(PROGRAM){PROGRAM='';$('newProgram').hidden=true}
   $('name').value='';kind='';drawKinds();
   save('Added.');
 }
@@ -281,12 +286,23 @@ $('exportCopy').onclick=function(){
 $('exportOpen').onclick=async function(){
   try{var r=await api('/api/export/open',{method:'POST',body:{}});say(r.opened?'':'Could not open the folder. Look in the exports folder inside .symbiote.',r.opened?'':'bad')}catch(e){say(e.message,'bad')}
 };
+// The mascot can add a program to your lists while this page is open; read them again so a save here cannot undo it.
+window.addEventListener('focus',async function(){
+  if(!DATA||document.activeElement===$('study'))return;
+  try{setup=(await api('/api/setup')).setup;drawList();drawQuestions()}catch(e){}
+});
 $('name').addEventListener('keydown',function(e){if(e.key==='Enter')add()});
 (async function boot(){
   try{
     TOKEN=(await (await fetch('/api/session')).json()).token;
     DATA=await api('/api/setup');setup=DATA.setup;
     drawExplain();drawKinds();drawList();drawQuestions();
+    if(location.hash==='#logs')$('logs').scrollIntoView();
+    if(PROGRAM){
+      var np=$('newProgram');np.hidden=false;
+      np.textContent='You said '+PROGRAM+' is for something new. Write it under question 2, pick a choice and press Add: the program goes with it.';
+      $('name').focus();
+    }
     try{APPS=await api('/api/apps');drawPdf()}catch(e){say('Could not load the list of programs: '+e.message,'bad')}
   }catch(e){
     say('Symbiote is not running, so this page cannot load your list. Start Symbiote and refresh this page.','bad');

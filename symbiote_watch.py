@@ -13,6 +13,8 @@ watched folder, never moves or deletes anything.
 import os, sys, re, json, time, math, hashlib, threading, secrets, subprocess, fnmatch
 import http.server, socketserver, urllib.parse, datetime, traceback, webbrowser, urllib.request
 import symbiote_paths
+import symbiote_procs
+import symbiote_window
 import symbiote_export
 import symbiote_supervisor
 import symbiote_browser
@@ -26,6 +28,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 VIEWER = os.path.join(HERE, 'symbiote-brain.html')
 SETUP_PAGE = os.path.join(HERE, 'symbiote-setup.html')
 AGREEMENT_PAGE = os.path.join(HERE, 'symbiote-agreement.html')
+HABITS_PAGE = os.path.join(HERE, 'symbiote-habits.html')
 SETUP_FILE = os.path.join(symbiote_paths.data_dir(), 'setup.json')       # same place the mascot reads it (SH8)
 THREE = os.path.join(HERE, 'vendor', 'three.min.js')
 
@@ -110,7 +113,8 @@ DEFAULTS = {
     # the daily loop: measure, learn, guess (learning/symbiote_cycle.py)
     'cycle_enabled': True,
     'device_enabled': True, 'device_poll_seconds': 5.0, 'device_sound_enabled': True,
-    'mascot_enabled': False, 'mascot_fps': 5, 'mascot_poll_seconds': 30,
+    'programs_enabled': True, 'programs_poll_seconds': 3.0,     # which programs open and close (SH12)
+    'mascot_enabled': True, 'mascot_fps': 5, 'mascot_poll_seconds': 30,
     'mascot_always_on_top': True, 'mascot_hello_on_start': True,
 }
 
@@ -2090,7 +2094,7 @@ class Daemon:
         self.port = None
         self.started = time.time()
         self.cand_cache = None
-        self.front = self.input = self.device = self.cycle = None
+        self.front = self.input = self.device = self.cycle = self.programs = None
         self.recording = False
 
     def start_recording(self, extra_paths=()):
@@ -2115,6 +2119,11 @@ class Daemon:
             self.device = symbiote_device.start(CFG)
         except Exception:
             log.exception('could not start device reader')
+        try:
+            if self.front:
+                self.programs = symbiote_procs.start(CFG, self.front)
+        except Exception:
+            log.exception('could not start the program watcher')
         try:
             checkin_code()
             import symbiote_cycle
@@ -2243,7 +2252,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if method == 'GET' and path in ('/agreement', '/agreement.html'):
                 with open(AGREEMENT_PAGE, 'rb') as f:
                     return self._send(200, ctype='text/html', raw=f.read())
-            if method == 'GET' and path in ('/', '/index.html', '/symbiote-brain.html', '/setup', '/setup.html') \
+            if method == 'GET' and path in ('/', '/index.html', '/symbiote-brain.html', '/setup', '/setup.html', '/habits') \
                     and not symbiote_paths.agreement_accepted():
                 self.send_response(302)          # nothing is shown or recorded until the agreement is accepted
                 self.send_header('Location', '/agreement')
@@ -2255,6 +2264,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     return self._send(200, ctype='text/html', raw=f.read())
             if method == 'GET' and path in ('/setup', '/setup.html'):
                 with open(SETUP_PAGE, 'rb') as f:
+                    return self._send(200, ctype='text/html', raw=f.read())
+            if method == 'GET' and path == '/habits':
+                with open(HABITS_PAGE, 'rb') as f:
                     return self._send(200, ctype='text/html', raw=f.read())
             if method == 'GET' and path == '/vendor/three.min.js':
                 with open(THREE, 'rb') as f:
@@ -2310,6 +2322,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
             folder = symbiote_export.export_dir(symbiote_paths.data_dir())
             os.makedirs(folder, exist_ok=True)
             return self._send(200, {'opened': symbiote_export.open_folder(folder)})
+        if method == 'GET' and path == '/api/habits':
+            if not symbiote_paths.agreement_accepted():
+                return self._send(403, {'error': 'the agreement has not been accepted'})
+            checkin_code()
+            import symbiote_habits
+            return self._send(200, symbiote_habits.report(symbiote_paths.data_dir(), Clock.now()))
         if method == 'GET' and path == '/api/apps':
             return self._send(200, symbiote_apps.program_list(os.path.join(symbiote_front.LOG_DIR, 'front.jsonl'), parse_lnk_target))
         if method == 'POST' and path == '/api/setup':
@@ -2515,7 +2533,7 @@ def serve(foreground=True, extra_paths=()):
     except KeyboardInterrupt:
         pass
     finally:
-        for part in ('input', 'device', 'cycle'):
+        for part in ('input', 'device', 'cycle', 'programs'):
             try:
                 getattr(d, part).close()
             except Exception:
@@ -2539,7 +2557,8 @@ def start_background():
     log = open(os.path.join(home_dir(), 'daemon.log'), 'a')
     kw = {}
     if os.name == 'nt':
-        kw['creationflags'] = 0x00000008 | 0x00000200  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+        # a console that exists but is hidden: with no console at all (DETACHED_PROCESS) a child Python can open a visible one
+        kw['creationflags'] = symbiote_supervisor.CREATE_NO_WINDOW | 0x00000200       # CREATE_NEW_PROCESS_GROUP
     else:
         kw['start_new_session'] = True
     symbiote_supervisor.clear_stop(symbiote_paths.data_dir())
@@ -2632,6 +2651,11 @@ def main(argv):
     cmd = argv[0] if argv else ''
     if cmd == 'run':
         return symbiote_supervisor.run_watcher()
+    if cmd == 'window':
+        return symbiote_window.show(argv[1] if len(argv) > 1 else '', start_background)
+    if cmd == 'mascot':
+        import symbiote_mascot
+        return symbiote_mascot.main()
     if cmd == 'pick-folder' and len(argv) > 1:
         return pick_folder_tk(argv[1])
     if cmd == 'serve':
@@ -2651,6 +2675,7 @@ def main(argv):
         return
     if cmd == 'stop':
         symbiote_supervisor.request_stop(symbiote_paths.data_dir())      # also stops a supervisor that is waiting to restart it
+        symbiote_window.close_mascot()
         s = daemon_alive()
         if s:
             api_call(s, '/api/shutdown', 'POST', {})
@@ -2678,7 +2703,9 @@ def main(argv):
         print('Read and accept the agreement first. Nothing is recorded until you do.')
     print('Symbiote is running in the background.\nOpen %s' % url)
     if not os.environ.get('SYMBIOTE_NO_BROWSER'):
-        webbrowser.open(url)
+        if CFG().get('mascot_enabled', True):
+            symbiote_window.launch_mascot()                  # a second one closes itself
+        symbiote_window.launch('' if accepted else 'agreement')
 
 
 if __name__ == '__main__':

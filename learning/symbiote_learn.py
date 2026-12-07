@@ -188,7 +188,10 @@ def replay(receipts, answers, prior_n=PRIOR_N, answer_weight=ANSWER_WEIGHT, star
                     'right': guess == pick, 'plain_guess': plain, 'plain_right': plain == pick,
                     'swapped': bool(a.get('swapped')), 'first_shown': (a.get('list') or [None])[0],
                     'marks': row_marks(r, pick, cnt.tod())})
+        before = cnt.weights()
         cnt.learn(log[-1]['marks'], pick, labelled, hour)
+        after = cnt.weights()
+        log[-1]['changes'] = {k: (before[k], after[k]) for k in log[-1]['marks'] if k in after}
     return cnt, log
 
 

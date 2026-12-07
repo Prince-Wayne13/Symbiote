@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Symbiote · habits</title>
+<style>
+:root{--bg:#07080a;--glass:rgba(255,255,255,.04);--edge:rgba(255,255,255,.16);--text:#e8eaed;--dim:#9aa0a6;--accent:#7fd4ff;--bad:#ff6b6b;--ok:#7be0a0}
+@media (prefers-color-scheme: light){:root{--bg:#f3f4f6;--glass:rgba(0,0,0,.04);--edge:rgba(0,0,0,.18);--text:#15181c;--dim:#5b6168;--accent:#0b6fa8;--bad:#b3261e;--ok:#17743a}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,Segoe UI,Arial,sans-serif}
+main{max-width:760px;margin:0 auto;padding:28px 18px 80px}
+h1{font:600 13px/1 ui-monospace,Consolas,monospace;letter-spacing:.18em;text-transform:uppercase;color:var(--dim);margin:0 0 14px}
+nav{display:flex;gap:16px;flex-wrap:wrap}
+a{color:var(--accent)}
+h2{font-size:20px;margin:34px 0 6px}
+p{margin:6px 0;color:var(--dim)}
+.card{background:var(--glass);border:1px solid var(--edge);padding:12px 16px;margin:10px 0;overflow-wrap:anywhere}
+.big{font-size:24px;margin:0 0 8px}
+.bar{display:grid;grid-template-columns:90px 1fr 44px;gap:10px;align-items:center;font-size:14px}
+.bar i{display:block;height:8px;background:var(--accent)}
+.bar span:last-child{text-align:right;color:var(--dim)}
+ul{margin:8px 0 0;padding-left:20px}
+li small,.dim{color:var(--dim)}
+.up{color:var(--ok)} .down{color:var(--bad)}
+.item{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--edge);padding:8px 0}
+details summary{cursor:pointer}
+#msg{color:var(--bad);min-height:1.4em}
+</style>
+</head>
+<body>
+<main>
+<h1>Symbiote &middot; what it has learned</h1>
+<nav><a href="/setup">Setup</a><a href="/">Brain</a></nav>
+<p>This page refreshes by itself every 30 seconds. A "why" here means the clues Symbiote saw. It does not know your reasons.</p>
+<div id="msg" role="status"></div>
+<h2>Right now</h2><div id="now" class="card">Loading...</div>
+<h2>Your answers, one by one</h2>
+<p>What you said, what Symbiote would have guessed before hearing you, and what your answer changed.</p>
+<div id="history"></div>
+<h2>Your habits so far</h2><div id="learned"></div>
+<h2>Your programs</h2><div id="programs"></div>
+</main>
+<script>
+(function(){
+var TOKEN='', open={};
+var NAMES={learning:'Learning',doing:'Doing',resting:'Resting',stuck:'Stuck'};
+function $(id){return document.getElementById(id)}
+function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+function add(parent,tag,cls,text){var e=el(tag,cls,text);parent.appendChild(e);return e}
+function names(list){return list.map(function(k){return NAMES[k]}).join(' and ')}
+function pct(x){return x==null?'-':Math.round(100*x)+'%'}
+function when(t){return new Date(t*1000).toLocaleString([], {weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}
+function bars(box,ch){
+  Object.keys(NAMES).forEach(function(k){
+    var r=add(box,'div','bar');add(r,'span',null,NAMES[k]);
+    var t=add(r,'span');add(t,'i').style.width=Math.round(100*ch[k])+'%';
+    add(r,'span',null,pct(ch[k]));
+  });
+}
+function clueList(box,clues){
+  if(!clues.length){add(box,'p',null,'No clue was on.');return}
+  var u=add(box,'ul');
+  clues.forEach(function(c){
+    var li=add(u,'li',null,c.words+' ');
+    add(li,'small',null,'('+c.minutes+' min'+(c.toward.length?', points to '+names(c.toward):'')+')');
+  });
+}
+function drawNow(n){
+  var box=$('now');box.textContent='';
+  if(n.error){add(box,'p',null,n.error);return}
+  add(box,'p','big',n.guess?'My guess: '+NAMES[n.guess]:'No guess');
+  if(n.why_none)add(box,'p',null,n.why_none);
+  if(n.chances)bars(box,n.chances);
+  if(n.clues.length){add(box,'p',null,'Because, in the last 5 minutes:');clueList(box,n.clues)}
+}
+function drawHistory(list,counts){
+  var box=$('history');box.textContent='';
+  add(box,'p',null,counts.given+' answered, '+counts.skipped+' skipped, '+counts.ignored+' ignored. '+counts.used+' can be learned from.');
+  if(!list.length){add(box,'div','card','Nothing to learn from yet. An answer counts when something was recorded in the 5 minutes before it.');return}
+  list.forEach(function(h){
+    var d=add(box,'details','card');d.open=!!open[h.at];
+    d.addEventListener('toggle',function(){open[h.at]=d.open});
+    var s=add(d,'summary',null,when(h.at)+': you said '+NAMES[h.you]+(h.label?' ('+h.label+')':'')+'. ');
+    add(s,'span',h.right?'up':'dim',h.guess?(h.right?'I would have got it.':'I would have said '+NAMES[h.guess]+'.'):'I had no guess.');
+    add(d,'p',null,'What I saw:');clueList(d,h.clues);
+    add(d,'p',null,'What this answer changed:');
+    if(!h.changes.length){add(d,'p',null,'No clue strength moved.');return}
+    var u=add(d,'ul');
+    h.changes.forEach(function(c){
+      var up=c.to>c.from,li=add(u,'li',null,c.words+': ');
+      add(li,'span',up?'up':'down',(up?'trusted more':'trusted less')+' ('+c.from.toFixed(2)+' to '+c.to.toFixed(2)+')');
+    });
+  });
+}
+function drawLearned(L,used,daily){
+  var box=$('learned');box.textContent='';
+  if(!used){add(box,'div','card','No habits yet. Answer some check-ins and they will appear here.')}
+  else{
+    var c=add(box,'div','card');
+    add(c,'p',null,'Predicting before it heard you, it was right '+pct(L.accuracy)+' of the time. Its starting rules alone: '+pct(L.plain_accuracy)+'. With few answers these numbers swing a lot.');
+    add(c,'p',null,'Where its next guess starts (your past answers, evened out while there are few):');bars(c,L.base);
+    var t=add(box,'div','card');add(t,'b',null,'Time of day');
+    if(!L.times.length)add(t,'p',null,'Nothing yet. It needs '+L.times_need+' answers in one part of the day, and a difference from your usual.');
+    L.times.forEach(function(x){add(t,'p',null,x.part+': '+(x.more.length?'more '+names(x.more):'')+(x.more.length&&x.less.length?', ':'')+(x.less.length?'less '+names(x.less):'')+' than usual.')});
+    var k=add(box,'div','card');add(k,'b',null,'Which clues work for you');
+    add(k,'p',null,'0 means ignored, 1 means fully trusted. '+L.clues.length+' of '+L.clues_total+' clues have been tested by your answers.');
+    L.clues.forEach(function(x){
+      var r=add(k,'div','item');add(r,'span',null,x.words);
+      add(r,'span','dim',x.start.toFixed(2)+' to '+x.now.toFixed(2)+', agreed '+x.agreed+', disagreed '+x.disagreed);
+    });
+  }
+  add(box,'p',null,(daily?'The guesses in use were last updated '+when(daily)+'.':'The guesses in use have not been updated yet.')+' This section already counts every answer; the guesses catch up once a day.');
+}
+function drawPrograms(list,after){
+  var box=$('programs');box.textContent='';
+  add(box,'p',null,'A use is one run of a program that you had in front. After '+after+' uses of a program it does not know, it asks once what it is for.');
+  var c=add(box,'div','card');
+  if(!list.length){add(c,'p',null,'No program uses counted yet.');return}
+  list.forEach(function(p){
+    var r=add(c,'div','item');add(r,'span',null,p.name+' ('+p.uses+(p.uses===1?' use)':' uses)'));
+    var right=add(r,'span','dim');
+    if(p.state==='listed')right.textContent=p.things.map(function(t){return t.name+' ('+NAMES[t.kind]+')'+(t.kind==='resting'||t.kind==='stuck'?', not used as a clue yet':'')}).join(', ');
+    else if(p.state==='pdf')right.textContent='your PDF program';
+    else if(p.state==='ready')right.textContent='will ask after your next answered check-in';
+    else if(p.state==='counting')right.textContent=(after-p.uses)+' more before it asks';
+    else if(p.state==='asked')right.textContent='asked, not assigned';
+    else{var a=el('a',null,'something new: say what it is');a.href='/setup?program='+encodeURIComponent(p.exe);right.appendChild(a)}
+  });
+}
+async function load(){
+  try{
+    var s=await (await fetch('/api/session')).json();TOKEN=s.token;
+    var r=await fetch('/api/habits',{headers:{'X-Symbiote-Token':TOKEN}});
+    var d=await r.json();if(!r.ok)throw new Error(d.error);
+    drawNow(d.now);drawHistory(d.history,d.answers);drawLearned(d.learned,d.answers.used,d.daily_run);drawPrograms(d.programs,d.ask_after);
+    $('msg').textContent='';
+  }catch(e){$('msg').textContent='Could not load. Is Symbiote running? '+(e.message||'')}
+}
+load();setInterval(load,30000);
+})();
+</script>
+</body>
+</html>

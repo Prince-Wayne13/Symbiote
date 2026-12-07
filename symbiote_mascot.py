@@ -5,7 +5,7 @@ C-BOT, your small white bot, floats over your screen (the pictures are in the as
 missing, a simple drawn bot is used instead). The report bubble follows the brain page's look (black glass,
 thin white edges, corner brackets, mono labels).
 
-    left click   opens the brain page in your browser
+    left click   opens the brain page in Symbiote's window
     right click  menu: show or hide the report bubble, play an animation, animation on or off, quit
     drag         moves it; the position is remembered
 
@@ -25,12 +25,13 @@ Needs the daemon for the brain page and the status line:   python symbiote_watch
 
 MC1 shows placeholder report text. Real reports and "you are in folder X" arrive in MC2.
 """
-import os, sys, json, math, time, struct, random, threading, webbrowser, urllib.request
+import os, sys, json, math, time, struct, random, threading, urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import symbiote_paths
 import symbiote_supervisor
 import symbiote_front        # for the shared log (symbiote_data.log)
+import symbiote_window       # the pages in Symbiote's own window (SH11)
 
 # Settings (design 5.13). Read from the same config.json as the daemon; these are the fallbacks.
 DEFAULTS = {'mascot_fps': 5, 'mascot_always_on_top': True, 'mascot_hello_on_start': True,
@@ -48,6 +49,7 @@ IMG_PAD = 3               # blank rows above and below the picture so the bob ne
 WALK_STEP, WALK_MS, WALK_PAUSE_MS = 6, 45, 1500   # pixels per step, ms per step, time spent off screen
 RANDOM_EVERY = (25, 60)   # seconds between animations it picks by itself
 CHECKIN_POLL_SECONDS = 2  # how often it looks at the front-window line to see whether it is time to ask
+TOPMOST_SECONDS = 1.0     # how often it puts itself back above other windows
 CHECKIN_SECOND_SECONDS = 30   # time to give for the second row once the first tap is made
 DATA_DIR = symbiote_paths.data_dir()     # where front.jsonl, setup.json and answers.jsonl live (SH8: the user's folder)
 
@@ -62,7 +64,7 @@ ANIMATIONS = {
 }
 WALK_FRAMES = ['c-bot-walk-%s-%d' % (s, i) for s in ('left', 'right') for i in (1, 2)]
 ANIMATION_NAMES = ('wave', 'look', 'cheer', 'jump', 'walk')
-COMMANDS = ANIMATION_NAMES + ('leave', 'arrive', 'checkin')    # words that can be written into mascot_command.txt
+COMMANDS = ANIMATION_NAMES + ('leave', 'arrive', 'checkin', 'quit')    # words that can be written into mascot_command.txt
 COMMAND_CHECK_SECONDS = 1
 KEEP_BUBBLE = ('wave', 'look', 'cheer')      # these do not move the window, so the report bubble can stay
 FRAME_NAMES = sorted({f for a in ANIMATIONS.values() for f, _ in a['frames']} | set(WALK_FRAMES))
@@ -311,6 +313,62 @@ def pick_animation(r):
     return 'walk'
 
 
+def stop_watcher(sess):
+    """A stop on purpose: the supervisor is told first, so it does not start the watcher again."""
+    symbiote_supervisor.request_stop(DATA_DIR)
+    if not sess:
+        return False
+    try:
+        req = urllib.request.Request('http://127.0.0.1:%d/api/shutdown' % sess['port'], data=b'{}', method='POST',
+                                     headers={'X-Symbiote-Token': sess['token'], 'Content-Type': 'application/json'})
+        urllib.request.urlopen(req, timeout=3).close()
+        return True
+    except Exception:
+        return False
+
+
+def raise_without_focus(widget_id):
+    import ctypes
+    from ctypes import wintypes
+    u32 = ctypes.WinDLL('user32')
+    u32.GetAncestor.restype = wintypes.HWND
+    u32.GetAncestor.argtypes = [wintypes.HWND, wintypes.UINT]
+    u32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND] + [ctypes.c_int] * 4 + [wintypes.UINT]
+    hwnd = u32.GetAncestor(widget_id, 2)                                  # the real window around the Tk widget
+    u32.SetWindowPos(hwnd, wintypes.HWND(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010)   # topmost; no size, move, focus
+
+
+_instance = None
+
+
+def only_instance(data_dir=None):
+    """True for the first mascot, False while another one is running. The hold ends when the process does."""
+    global _instance
+    path = os.path.join(data_dir or DATA_DIR, 'mascot.lock')
+    try:
+        if os.name == 'nt':
+            import ctypes, hashlib
+            k32 = ctypes.WinDLL('kernel32', use_last_error=True)
+            k32.CreateMutexW.restype = ctypes.c_void_p
+            name = 'Local\\SymbioteMascot-' + hashlib.sha1(path.lower().encode('utf-8')).hexdigest()[:12]
+            handle = k32.CreateMutexW(None, False, name)
+            if ctypes.get_last_error() == 183:                            # it already exists
+                return False
+            _instance = handle
+        else:
+            import fcntl
+            f = open(path, 'a')
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                f.close()
+                return False
+            _instance = f
+    except Exception:                      # if the check itself fails, a mascot is better than none
+        symbiote_front.get_logger().exception('mascot: could not check for another mascot')
+    return True
+
+
 # ───────────────────────────── the window ─────────────────────────────
 BUBBLE_W, TAIL = 280, 8
 
@@ -334,6 +392,11 @@ class Mascot:
                 self.root.attributes('-transparentcolor', KEY)
             except tk.TclError:
                 self.bg = C['void']
+        if self.on_windows:
+            try:
+                self.root.iconbitmap(default=os.path.join(ASSET_DIR, 'symbiote.ico'))
+            except tk.TclError:
+                pass
         try:
             self.icon = tk.PhotoImage(file=os.path.join(ASSET_DIR, ICON_FILE))
             self.root.iconphoto(True, self.icon)
@@ -390,8 +453,13 @@ class Mascot:
                        ('<ButtonRelease-1>', self.on_release), ('<Button-3>', self.on_menu)):
             self.canvas.bind(ev, fn)
         self.menu = tk.Menu(self.root, tearoff=0)
+        self.menu.add_command(label='Open Symbiote', command=self.open_brain)
         self.menu.add_command(label='Show or hide report', command=self.toggle_bubble)
         self.menu.add_command(label='Ask me now', command=lambda: self.command('checkin'))
+        self.menu.add_command(label='What it has learned', command=lambda: self.open_page('habits'))
+        self.menu.add_command(label='Setup', command=lambda: self.open_page('setup'))
+        self.menu.add_command(label='Send my logs', command=lambda: self.open_page('setup#logs'))
+        self.menu.add_separator()
         anim_menu = tk.Menu(self.menu, tearoff=0)
         for label, name in (('Wave', 'wave'), ('Jump', 'jump'), ('Cheer', 'cheer'), ('Look around', 'look'),
                             ('Walk off screen and back', 'walk'), ('Go away for a while', 'leave'),
@@ -400,7 +468,8 @@ class Mascot:
         self.menu.add_cascade(label='Play animation', menu=anim_menu)
         self.menu.add_command(label='Animation on or off', command=self.toggle_animation)
         self.menu.add_separator()
-        self.menu.add_command(label='Quit', command=self.quit)
+        self.menu.add_command(label='Close the mascot only', command=self.quit)
+        self.menu.add_command(label='Stop Symbiote', command=self.stop_symbiote)
         self.root.protocol('WM_DELETE_WINDOW', self.quit)
         self.tick()
         if cfg['mascot_hello_on_start']:
@@ -430,12 +499,36 @@ class Mascot:
         except self.tk.TclError:
             pass
 
+    menu_open = False
+    next_raise = 0
+
+    def stay_on_top(self):
+        """Other always-on-top windows and the taskbar can cover a window that asked only once, so ask again each
+        second. The keyboard focus is never taken. A full-screen game that owns the screen can still hide it."""
+        now = time.time()
+        if now < self.next_raise or not self.cfg['mascot_always_on_top'] or self.menu_open or self.away:
+            return
+        self.next_raise = now + TOPMOST_SECONDS
+        for window in (self.root, self.bubble):          # the bubble last, so it is never under the bot
+            if window is None:
+                continue
+            try:
+                if self.on_windows:
+                    raise_without_focus(window.winfo_id())
+                else:
+                    window.attributes('-topmost', True)
+                    window.lift()
+            except Exception:
+                self.log_error('could not stay on top')
+                self.next_raise = now + 60
+
     # -- animation: low frame rate, rests when nothing has happened for a minute
     def tick(self):
         fps = self.cfg['mascot_fps']
         delay = int(1000 / fps) if fps > 0 else 1000
         c = self.canvas
         self.check_commands()
+        self.stay_on_top()
         self.poll_checkin()
         self.poll_watcher()
         if (self.animate and not self.busy and not self.away and self.cfg['mascot_random_animations']
@@ -479,6 +572,8 @@ class Mascot:
             self.show_up()
         elif name == 'checkin':
             self.start_checkin()
+        elif name == 'quit':
+            self.quit()
         else:
             self.play(name)
 
@@ -612,18 +707,38 @@ class Mascot:
 
     def on_menu(self, e):
         self.wake()
+        self.menu_open = True                # raising the bot now would cover the menu
         try:
             self.menu.tk_popup(e.x_root, e.y_root)
         finally:
             self.menu.grab_release()
+            self.menu_open = False
 
     # -- actions
     def open_brain(self):
-        sess = read_session()
-        if get_health(sess):
-            webbrowser.open(daemon_url(sess))
+        self.open_page('')
+
+    def open_page(self, page):
+        if get_health(read_session()):
+            try:
+                symbiote_window.launch(page)
+            except OSError:
+                self.log_error('could not open the page')
         else:
             self.show_bubble(seconds=BUBBLE_SECONDS)       # explains that the daemon is not running
+
+    def stop_symbiote(self):
+        """Stops recording and closes the mascot, after a yes."""
+        from tkinter import messagebox
+        self.menu_open = True
+        try:
+            yes = messagebox.askyesno('Symbiote', 'Stop Symbiote? Nothing will be recorded until you open it again.',
+                                      parent=self.root)
+        finally:
+            self.menu_open = False
+        if yes:
+            stop_watcher(read_session())
+            self.quit()
 
     def toggle_animation(self):
         self.animate = not self.animate and self.cfg['mascot_fps'] > 0
@@ -851,6 +966,8 @@ class Mascot:
             return
         try:
             stage = self.flow.tap(key)
+            if stage == 'done' and getattr(self.flow, 'answer', None) == 'new':
+                self.open_page('setup?program=' + self.flow.exe)       # you cannot type in the bubble
         except Exception:                   # for example the answers file is locked: say so in the log, close the bubble
             self.log_error('your answer could not be saved')
             self.finish_checkin()
@@ -859,7 +976,10 @@ class Mascot:
             self.show_checkin()
             self.arm_checkin(CHECKIN_SECOND_SECONDS)
         elif self.flow.stage == 'done':
+            flow = self.flow
             self.finish_checkin()
+            if not hasattr(flow, 'exe') and flow.answered():      # you are here and answering: a good moment (SH12)
+                self.ask_about_program()
 
     def finish_checkin(self):
         """The question is over: tapped, ignored or closed. Saves what there is, tells the scheduler, closes the bubble."""
@@ -870,7 +990,9 @@ class Mascot:
             except Exception:
                 pass
             self.flow_after = None
-        if flow is not None:
+        if flow is not None and hasattr(flow, 'exe'):        # the question about a program: not part of check-in timing
+            flow.expire()
+        elif flow is not None:
             try:
                 flow.expire()
                 self.sched.result(flow.answered())
@@ -878,6 +1000,24 @@ class Mascot:
             except Exception:
                 self.log_error('could not save the check-in')
         self.destroy_bubble()
+
+    def ask_about_program(self):
+        """SH12: after an answered check-in, one question about a program Symbiote does not know, if one is waiting."""
+        try:
+            import symbiote_programs as P
+            f = self.checkin_mod.last_front(DATA_DIR) or {}
+            found = P.next_program(DATA_DIR, f.get('exe'))
+            if not found:
+                return False
+            self.flow = P.ProgramFlow(DATA_DIR, found[0], found[1])
+            self.show_checkin()
+            self.flow.shown()
+            self.arm_checkin(self.checkin_mod.IGNORE_AFTER)
+            return True
+        except Exception:
+            self.log_error('could not ask about a program')
+            self.flow = None
+            return False
 
     def show_checkin(self):
         tk = self.tk
@@ -928,7 +1068,7 @@ class Mascot:
             cv.tag_bind(tag, '<Button-1>', lambda _e, k=key: self.checkin_tap(k))
             y += row_h + 5
         y += 4
-        hint = '> tap one, or ignore it' if flow.stage == 'first' else '> or ignore it: your first tap is kept'
+        hint = '> tap one, or ignore it' if flow.stage in ('first', 'program') else '> or ignore it: your first tap is kept'
         cv.create_text(x0, y, anchor='nw', text=hint, font=f_hint, fill=C['ice'])
         bh = y + lh(f_hint) + 14
         cv.configure(width=ox + BUBBLE_W + (0 if side_right else tail), height=bh)
@@ -953,6 +1093,10 @@ def main():
     symbiote_supervisor.quiet_streams()
     symbiote_paths.migrate_legacy()
     symbiote_front.log_uncaught('mascot')
+    if not only_instance():
+        return 0                          # one mascot is enough
+    read_command()                        # throw away a word left from before, such as an old 'quit'
+    symbiote_supervisor.set_app_id()
     cfg = load_settings()
     try:
         app = Mascot(cfg)
