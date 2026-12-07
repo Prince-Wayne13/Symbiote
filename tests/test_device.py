@@ -1,7 +1,7 @@
 import os, sys, json
 import symbiote_device as sd
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'learning'))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'src', 'learning'))
 import symbiote_measure as sm
 
 

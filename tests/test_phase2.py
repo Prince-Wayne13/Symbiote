@@ -4,7 +4,7 @@ import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-sys.path.insert(0, os.path.join(ROOT, 'learning'))
+sys.path.insert(0, os.path.join(ROOT, 'src', 'learning'))
 import symbiote_clues as sc
 import symbiote_combine as sb
 import symbiote_guess as sg

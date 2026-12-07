@@ -8,18 +8,16 @@ A free, offline helper that watches how you work on your own computer, learns yo
 
 | Path | What it is |
 |---|---|
-| `symbiote_watch.py` | The watcher and local API. Writes the diary (`events.jsonl`). Start it with `symbiote.bat` (Windows) or `symbiote`. |
-| `symbiote-brain.html` | The page you see (the "living memory"). |
-| `symbiote_mascot.py`, `assets/` | The floating C-BOT mascot (with hands) and the Symbiote icon (`symbiote-icon*.png`, `symbiote.ico`), also used by the brain page, the browser extension and the shortcuts. |
-| `symbiote_front.py`, `symbiote_input.py`, `symbiote_device.py` | The readers: front window, keys and mouse, sound and lock. |
-| `symbiote-setup.html` | The setup page (open `/setup` while Symbiote runs). |
-| `symbiote_browser.py`, `symbiote-browser/` | Receiver and the Chrome/Edge extension. Install steps are in `symbiote-browser/README.md`. |
-| `learning/` | Learning layer prototypes (`symbiote_algos.py` habit facts, `symbiote_me.py` learns you) and `perf_check.py`, the monthly diary speed check. The watcher runs the daily loop (`symbiote_cycle.py`) by itself. `symbiote_measure.py` (time table), `symbiote_clues.py`, `symbiote_combine.py`, `symbiote_guess.py` (first guess and receipts), `symbiote_checkin.py`, `symbiote_learn.py` (counting learner), `symbiote_review.py` (what looks wrong in a real stretch of data), `symbiote_filefacts.py`, `symbiote_timetable.py`, `title_words.py` and `title_words.json`. |
-| `requirements.txt` | `numpy`, and on Windows `pycaw` (sound). |
-| `tools/` | `keep_running.py` (the same restart loop in a console window; `symbiote_keep.bat` on Windows; the normal start already restarts the watcher without a window) and test programs: `live_signals_test.py`, `s0_measure.py` (the model run that worked: `python tools/s0_measure.py --no-pull --model qwen3:4b-instruct-2507-q4_K_M --words 600`). |
-| `tests/` | Automated tests: `python -m pytest tests`. Extension tests: `node symbiote-browser/classify.test.js` and `node symbiote-browser/background.test.js`. |
-| `docs/` | Five current documents; start with `docs/MASTER.md`. Old ones are in `docs/archive/`. |
-| `results/` | Saved results from test runs on your PC. |
-| `legacy/`, `vendor/` | Old first versions, and the bundled three.js. |
+| `install/` | `install.bat` (Windows) and `install.sh` (Mac/Linux): install the packages and make the shortcut or command. |
+| `run/` | `symbiote.bat` / `symbiote.sh` start Symbiote. `keep_running.bat` is the same with a restart loop in a console window. |
+| `src/` | All the program code. `symbiote_watch.py` is the watcher and local API. `symbiote_mascot.py` is the floating C-BOT mascot. `symbiote_front.py`, `symbiote_input.py`, `symbiote_device.py` are the readers (front window, keys and mouse, sound and lock). `symbiote_browser.py` receives from the browser extension. `symbiote_apps.py`, `symbiote_icons.py`, `symbiote_procs.py` give the setup page its list of programs and their icons. `symbiote_paths.py`, `symbiote_supervisor.py`, `symbiote_window.py`, `symbiote_export.py` hold the data folder, the restart loop, the pop-up window and the log zip. |
+| `src/web/` | The pages: `symbiote-brain.html` (the living memory), `symbiote-setup.html` (open `/setup` while Symbiote runs), `symbiote-habits.html`, `symbiote-agreement.html`, and the bundled three.js in `vendor/`. |
+| `src/assets/` | The mascot pictures and the Symbiote icon (`symbiote-icon*.png`, `symbiote.ico`). |
+| `src/learning/` | The learning layer: clues, guess, check-in, counting learner, daily loop (`symbiote_cycle.py`), time table, habit facts, `title_words.py` and `perf_check.py`. |
+| `extension/` | The Chrome/Edge extension. Install steps are in `extension/README.md`. |
+| `tools/` | `keep_running.py` and test programs (`live_signals_test.py`, `s0_measure.py`, ...). |
+| `tests/` | Automated tests: `python -m pytest tests`. Extension tests: `node extension/classify.test.js` and `node extension/background.test.js`. |
+| `docs/` | Five current documents; start with `docs/MASTER.md`. Older ones are in `docs/archive/`. |
+| `archive/old/` | Old and unused things: the first versions (`legacy/`) and saved results from test runs (`results/`). Nothing here is used by the program. |
 
-The test scripts write their newest result into the folder you run them in (ignored by git); the saved snapshots are in `results/`.
+Your recorded data is never in this folder: it lives in `~/.symbiote` (or `$SYMBIOTE_HOME`).

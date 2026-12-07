@@ -35,7 +35,11 @@ def program_dir():
 
 def migrate_legacy(src=None, dst=None):
     """Move old data from beside the program into the data folder. Returns the names moved."""
-    src = src or program_dir()
+    if src is None:                          # the program now lives in src/; older versions kept their data in the folder above it
+        moved = []
+        for folder in (program_dir(), os.path.dirname(program_dir())):
+            moved += migrate_legacy(folder, dst)
+        return moved
     dst = dst or data_dir()
     moved = []
     if os.path.realpath(src) == os.path.realpath(dst):

@@ -1,6 +1,6 @@
 """CK1: setup labels, the two-row prompt, saving answers, when to ask (R-10, R-13, R-19)."""
 import os, sys, json, random
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'learning'))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'src', 'learning'))
 import symbiote_checkin as K
 
 

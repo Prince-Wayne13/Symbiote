@@ -11,7 +11,7 @@ SCALE = 0.87                  # final size
 OUT, WHITE, VIS, VIS_E = '#a9b4d6', '#ffffff', '#0b1226', '#2c3a63'
 ICE, ICE_D, TEAL, SH = '#7fd8ff', '#3b9eee', '#1ae6cc', '#b4bdd2'
 EYE_SHINE = '#e9fbff'
-ASSETS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'assets')
+ASSETS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'src', 'assets')
 S_MARK = [(0, 3), (9, -1), (9, 2), (3, 6), (3, 8), (9, 5), (12, 7), (12, 13), (3, 18), (3, 15), (9, 12), (9, 10), (2, 13), (0, 12)]
 
 LEFT_REST, RIGHT_REST = (6, 100), (90, 100)      # hands float beside the body, not joined to it
