@@ -34,6 +34,7 @@ def srv(home, monkeypatch):
     t.start()
     yield d
     server.shutdown()
+    server.server_close()      # free the port, or later tests run out of ports
     d.shutdown()
 
 

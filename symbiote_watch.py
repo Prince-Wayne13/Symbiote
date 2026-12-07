@@ -14,12 +14,24 @@ import os, sys, re, json, time, math, hashlib, threading, secrets, subprocess, f
 import http.server, socketserver, urllib.parse, datetime, traceback, webbrowser, urllib.request
 import symbiote_browser
 import symbiote_front
+import symbiote_apps
 import symbiote_input
 
 VERSION = '0.3.0-milestone1'
 HERE = os.path.dirname(os.path.abspath(__file__))
 VIEWER = os.path.join(HERE, 'symbiote-brain.html')
+SETUP_PAGE = os.path.join(HERE, 'symbiote-setup.html')
+SETUP_FILE = os.path.join(HERE, 'setup.json')       # same place the mascot reads it (SH8 will move both)
 THREE = os.path.join(HERE, 'vendor', 'three.min.js')
+
+
+def checkin_code():
+    """The check-in code lives in learning/. Loaded when first needed, so the watcher still starts without it."""
+    d = os.path.join(HERE, 'learning')
+    if d not in sys.path:
+        sys.path.insert(0, d)
+    import symbiote_checkin
+    return symbiote_checkin
 
 
 def home_dir():
@@ -2189,6 +2201,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if method == 'GET' and path in ('/', '/index.html', '/symbiote-brain.html'):
                 with open(VIEWER, 'rb') as f:
                     return self._send(200, ctype='text/html', raw=f.read())
+            if method == 'GET' and path in ('/setup', '/setup.html'):
+                with open(SETUP_PAGE, 'rb') as f:
+                    return self._send(200, ctype='text/html', raw=f.read())
             if method == 'GET' and path == '/vendor/three.min.js':
                 with open(THREE, 'rb') as f:
                     return self._send(200, ctype='application/javascript', raw=f.read())
@@ -2217,6 +2232,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
                                     'model': {'used': False, 'note': 'No model is used in this milestone.'}})
         if method == 'GET' and path == '/api/config':
             return self._send(200, CFG())
+        if method == 'GET' and path == '/api/setup':
+            K = checkin_code()
+            return self._send(200, {'setup': K.load_setup(SETUP_FILE), 'kinds': list(K.KINDS),
+                                    'names': {k: K.NAMES[k] for k in K.KINDS}, 'explain': {k: K.EXPLAIN[k] for k in K.KINDS}})
+        if method == 'GET' and path == '/api/apps':
+            return self._send(200, symbiote_apps.program_list(os.path.join(symbiote_front.LOG_DIR, 'front.jsonl'), parse_lnk_target))
+        if method == 'POST' and path == '/api/setup':
+            K = checkin_code()
+            return self._send(200, {'setup': K.save_setup(SETUP_FILE, self._body().get('setup'))})
         if method == 'POST' and path == '/api/browser/tab':
             rec = symbiote_browser.clean(self._body(), Clock.now())
             if rec is None:

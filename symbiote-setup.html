@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Symbiote setup</title>
+<style>
+:root{--bg:#07080a;--glass:rgba(255,255,255,.04);--edge:rgba(255,255,255,.16);--text:#e8eaed;--dim:#9aa0a6;--accent:#7fd4ff;--bad:#ff6b6b;--ok:#7be0a0}
+@media (prefers-color-scheme: light){:root{--bg:#f3f4f6;--glass:rgba(0,0,0,.04);--edge:rgba(0,0,0,.18);--text:#15181c;--dim:#5b6168;--accent:#0b6fa8;--bad:#b3261e;--ok:#17743a}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,Segoe UI,Arial,sans-serif}
+main{max-width:760px;margin:0 auto;padding:28px 18px 80px}
+h1{font:600 13px/1 ui-monospace,Consolas,monospace;letter-spacing:.18em;text-transform:uppercase;color:var(--dim);margin:0 0 22px}
+h2{font-size:20px;margin:34px 0 6px}
+p{margin:6px 0;color:var(--dim)}
+.card{background:var(--glass);border:1px solid var(--edge);padding:14px 16px;margin:10px 0}
+.card b{display:block;font:600 13px/1 ui-monospace,Consolas,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin-bottom:6px}
+.card span{color:var(--text)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+input[type=text]{flex:1 1 220px;min-width:0;padding:10px 12px;background:transparent;color:var(--text);border:1px solid var(--edge);font:inherit}
+input[type=text]:focus{outline:2px solid var(--accent);outline-offset:1px}
+button{font:inherit;padding:10px 14px;background:transparent;color:var(--text);border:1px solid var(--edge);cursor:pointer}
+button:hover{border-color:var(--accent);color:var(--accent)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+button.pick.on{border-color:var(--accent);color:var(--accent);background:var(--glass)}
+button.primary{border-color:var(--accent);color:var(--accent)}
+button.x{padding:4px 10px;color:var(--dim)}
+.group{margin-top:18px}
+.group h3{font:600 12px/1 ui-monospace,Consolas,monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin:0 0 6px}
+.item{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid var(--edge);padding:8px 12px;margin:6px 0;background:var(--glass)}
+.item .btns{display:flex;gap:6px;align-items:center}
+.item .count{color:var(--dim);font-size:14px;margin-left:8px}
+.panel{border:1px solid var(--edge);border-top:0;padding:12px;margin:-6px 0 6px}
+.panel .info{color:var(--dim);font-size:14px;margin:0 0 8px}
+.panel .apps{max-height:320px;overflow:auto;margin-top:8px;border:1px solid var(--edge)}
+.panel label{display:flex;gap:10px;align-items:center;padding:7px 10px;border-bottom:1px solid var(--edge);cursor:pointer}
+.panel label:last-child{border-bottom:0}
+.panel label small{color:var(--dim);margin-left:auto;font:12px ui-monospace,Consolas,monospace}
+.panel input[type=checkbox]{width:18px;height:18px;flex:none}
+.empty{color:var(--dim);font-style:italic;margin:4px 0}
+#msg{min-height:1.4em;margin-top:10px}
+#msg.ok{color:var(--ok)} #msg.bad{color:var(--bad)}
+.note{border-left:2px solid var(--edge);padding-left:12px;margin-top:26px}
+</style>
+</head>
+<body>
+<main>
+<h1>Symbiote &middot; setup</h1>
+
+<h2>1. What the four choices mean</h2>
+<p>From time to time Symbiote will ask what you are doing. You will see these four choices. Here is what each one means.</p>
+<div id="explain"></div>
+
+<h2>2. What do you use this computer for?</h2>
+<p>Write the things you do, in your own words, for example <i>coding</i>, <i>logo design</i>, <i>exam revision</i>, <i>invoices</i>. Then pick which of the four choices each one belongs to.</p>
+
+<div class="card">
+  <div class="row">
+    <input type="text" id="name" maxlength="40" placeholder="Write one thing you do" aria-label="One thing you do">
+  </div>
+  <div class="row" id="kinds" role="group" aria-label="Which choice does it belong to?"></div>
+  <div class="row"><button class="primary" id="add">Add</button></div>
+</div>
+
+<div id="list"></div>
+<div id="msg" role="status" aria-live="polite"></div>
+
+<p class="note">Nothing here is final. You can come back to this page at any time and change or remove your list. Press <b>Programs</b> next to a thing you do to choose which programs you use for it.</p>
+</main>
+
+<script>
+(function(){
+var TOKEN='', DATA=null, setup={labels:[]}, kind='', COUNTS={}, APPS=null, openName='', filterText='';
+function $(id){return document.getElementById(id)}
+function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+function say(t,cls){var m=$('msg');m.textContent=t||'';m.className=cls||''}
+async function api(p,o){
+  o=o||{};
+  var r=await fetch(p,{method:o.method||'GET',headers:{'X-Symbiote-Token':TOKEN,'Content-Type':'application/json'},body:o.body?JSON.stringify(o.body):undefined});
+  var j={};try{j=await r.json()}catch(e){}
+  if(!r.ok)throw new Error(j.error||('Something went wrong ('+r.status+')'));
+  return j;
+}
+function drawExplain(){
+  var box=$('explain');box.textContent='';
+  DATA.kinds.forEach(function(k){
+    var c=el('div','card');c.appendChild(el('b',null,DATA.names[k]));c.appendChild(el('span',null,DATA.explain[k]));box.appendChild(c);
+  });
+}
+function drawKinds(){
+  var box=$('kinds');box.textContent='';
+  DATA.kinds.forEach(function(k){
+    var b=el('button','pick'+(k===kind?' on':''),DATA.names[k]);
+    b.type='button';b.setAttribute('aria-pressed',k===kind?'true':'false');
+    b.onclick=function(){kind=k;drawKinds()};
+    box.appendChild(b);
+  });
+}
+function drawList(){
+  var box=$('list');box.textContent='';
+  var any=false;
+  DATA.kinds.forEach(function(k){
+    var g=el('div','group');g.appendChild(el('h3',null,DATA.names[k]));
+    var n=0;
+    setup.labels.forEach(function(lb,i){
+      if(lb.kind!==k)return;
+      n++;any=true;
+      var it=el('div','item');
+      var left=el('span',null,lb.name);
+      var cnt=el('span','count',countText(lb));COUNTS[lb.name]=cnt;
+      left.appendChild(cnt);it.appendChild(left);
+      var btns=el('span','btns');
+      var pb=el('button','x',openName===lb.name?'Hide programs':'Programs');pb.type='button';
+      pb.setAttribute('aria-expanded',openName===lb.name?'true':'false');
+      pb.onclick=function(){openName=(openName===lb.name)?'':lb.name;filterText='';drawList();if(openName)loadApps()};
+      var x=el('button','x','Remove');x.type='button';x.setAttribute('aria-label','Remove '+lb.name);
+      x.onclick=function(){if(openName===lb.name)openName='';setup.labels.splice(i,1);save('Removed.')};
+      btns.appendChild(pb);btns.appendChild(x);it.appendChild(btns);g.appendChild(it);
+      if(openName===lb.name)g.appendChild(panel(lb));
+    });
+    if(!n)g.appendChild(el('div','empty','Nothing here yet.'));
+    box.appendChild(g);
+  });
+}
+function countText(lb){return lb.apps.length?(lb.apps.length+(lb.apps.length===1?' program':' programs')):'no programs yet'}
+function panel(lb){
+  var p=el('div','panel');
+  var info=el('p','info','Tick the programs you use for "'+lb.name+'". Typing only narrows the list; it never guesses.');
+  p.appendChild(info);
+  if(!APPS){p.appendChild(el('p','info','Loading the list of programs...'));return p}
+  if(APPS.error){p.appendChild(el('p','info',APPS.error));return p}
+  APPS.notes.forEach(function(t){p.appendChild(el('p','info',t))});
+  p.appendChild(el('p','info','Found '+APPS.counts.total+' programs: '+APPS.counts.installed+' installed, '+APPS.counts.seen+' seen running.'));
+  var f=document.createElement('input');f.type='text';f.id='appfilter';f.placeholder='Type to narrow the list';f.value=filterText;
+  f.setAttribute('aria-label','Narrow the list of programs');
+  var box=el('div','apps');
+  f.addEventListener('input',function(){filterText=f.value;fill(lb,box)});
+  p.appendChild(f);p.appendChild(box);fill(lb,box);
+  return p;
+}
+function fill(lb,box){
+  box.textContent='';
+  var q=filterText.trim().toLowerCase();
+  var chosen=lb.apps.slice();
+  var list=[];
+  chosen.forEach(function(exe){
+    var a=APPS.apps.filter(function(x){return x.exe===exe})[0]||{exe:exe,name:exe,installed:false,seen_secs:0};
+    list.push(a);
+  });
+  APPS.apps.forEach(function(a){if(chosen.indexOf(a.exe)<0)list.push(a)});
+  var shown=0;
+  list.forEach(function(a){
+    var on=lb.apps.indexOf(a.exe)>=0;
+    if(q&&!on&&a.name.toLowerCase().indexOf(q)<0&&a.exe.indexOf(q)<0)return;
+    if(shown>=200)return;
+    shown++;
+    var row=document.createElement('label');
+    var c=document.createElement('input');c.type='checkbox';c.checked=on;
+    c.onchange=function(){
+      var i=lb.apps.indexOf(a.exe);
+      if(c.checked&&i<0)lb.apps.push(a.exe);
+      if(!c.checked&&i>=0)lb.apps.splice(i,1);
+      if(COUNTS[lb.name])COUNTS[lb.name].textContent=countText(lb);
+      save('Saved.',false);
+    };
+    row.appendChild(c);row.appendChild(el('span',null,a.name));row.appendChild(el('small',null,a.exe));
+    box.appendChild(row);
+  });
+  if(!shown)box.appendChild(el('div','empty','No program matches. Clear the box to see them all.'));
+}
+async function loadApps(){
+  if(APPS&&!APPS.error)return;
+  try{APPS=await api('/api/apps')}catch(e){APPS={error:'Could not load the list of programs: '+e.message}}
+  drawList();
+  var f=$('appfilter');if(f)f.focus();
+}
+async function save(okText,redraw){
+  try{
+    var j=await api('/api/setup',{method:'POST',body:{setup:setup}});
+    if(redraw!==false){setup=j.setup;drawList()}say(okText||'Saved.','ok');
+  }catch(e){say(e.message,'bad')}
+}
+function add(){
+  var name=$('name').value.split(/\s+/).join(' ').trim();
+  if(!name){say('Write the thing you do first.','bad');$('name').focus();return}
+  if(!kind){say('Now pick one of the four choices for it.','bad');return}
+  if(name.toLowerCase()==='other'){say('"Other" is already in the list for you. Please use another word.','bad');return}
+  if(setup.labels.some(function(l){return l.name.toLowerCase()===name.toLowerCase()})){say('That one is already on your list.','bad');return}
+  setup.labels.push({name:name,kind:kind,apps:[]});
+  $('name').value='';kind='';drawKinds();
+  save('Added.');
+}
+$('add').onclick=add;
+$('name').addEventListener('keydown',function(e){if(e.key==='Enter')add()});
+(async function boot(){
+  try{
+    TOKEN=(await (await fetch('/api/session')).json()).token;
+    DATA=await api('/api/setup');setup=DATA.setup;
+    drawExplain();drawKinds();drawList();
+  }catch(e){
+    say('Symbiote is not running, so this page cannot load your list. Start Symbiote and refresh this page.','bad');
+  }
+})();
+})();
+</script>
+</body>
+</html>

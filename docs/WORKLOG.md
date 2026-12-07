@@ -7,6 +7,44 @@ Newest first. One entry per change set: what changed, why, how it was checked.
 !!!!!!!!
 python tools/s0_measure.py --no-pull --model qwen3:4b-instruct-2507-q4_K_M --words 600 this is the script of the model that worked
 
+## 2026-12-07 (later): meanings tuned, not signals; no verdict from short stretches
+
+**Your words:** the signal is fine, tune the meaning; a meaning can overload a signal; short stretches are noise; the check-ins settle it at the week review.
+
+**Found:** 137 switches in the real day, 31 of them Chrome and VS Code back and forth, so heavy switching was ordinary work for you, not "stuck".
+
+**Changed**
+- `switch_many` (clues gu1-2): same signal; the meaning now depends on how many programs the switches were among (B-13).
+- A row needs data in 3 of its 5 minutes before it may give a guess (`MIN_SLOTS`, B-12); thinner rows keep the order and carry `thin: true`. `explain` says why there is no guess. The learner uses the same rule.
+- Real day rerun: no "stuck" guesses left (2 before), 14 rows with no guess.
+- Tests: 177 (new: short stretch, switching meaning). The 3 "no free port" errors on a fast second run are the known 0.1 quirk.
+
+## 2026-12-07: clean-up, sound and title words in the measure, counting learner (LN1), review tool (DC5)
+
+**Why:** you asked to continue the unfinished items and check what is not done against the real files (`device.zip`, 6 Dec).
+
+**Found in the real data (6 Dec, one day)**
+- The watcher was off 192 minutes (12:18 to 15:02 and 15:55 to 16:22, your clock). Those minutes have no data.
+- `device.jsonl` exists and has real sound (Chrome, 28 minutes), but **its writer is not in the repo**. The sound reader worked 15:02 to 15:46 and was unavailable 15:47 to 16:46 (your clock).
+- The extension said "playing" for 1 of the 28 minutes in which Chrome made sound. Fixed in the `page_video_sound` clue (browser sound counts as playing).
+- Half of all rows (26 of 52) are you being away; all got a guess "resting". Not changed: this needs your word (keep as Resting, or no guess and out of the totals).
+- 128 program switches per active hour. Probably Explorer, Task Manager and the folder dialog; the `switch_many` clue may fire on tool windows. Not changed.
+- Minutes where no clue fired came out as four equal 25% chances but were labelled "learning" (first in the list). Fixed: a tie is no guess (B-10).
+- The `_run_picker` crash in `symbiote_data.log` (16:42) is already fixed in the repo (the function exists now).
+- Input and device lines carry the **start** of their minute, so the measure's minute slots are right (checked in `symbiote_input.py` and the tests; I first suspected an off-by-one and it was not).
+
+**Changed**
+- 0.3 `fullscreen_media` removed; 0.5 `requirements.txt` and installers.
+- `learning/symbiote_measure.py`: reads `device.jsonl` (DC2f) and keeps title-word matches per minute (DC2g).
+- `learning/symbiote_clues.py` (gu1-1): `page_title_resting`, `page_title_learning`, `sound_on`; video clue uses browser sound.
+- `learning/symbiote_guess.py` (gu1-1): tie is no guess, `margin` saved; `--weights` also loads the learned base chances. `symbiote_checkin.py`: `guess_order` respects the tie.
+- `learning/symbiote_learn.py` (new, LN1), `learning/symbiote_review.py` (new, DC5), `symbiote_timetable.day_matrix` and `Me.unusual_days(live=...)` (DC4).
+- Decisions B-8 to B-11 in the tracker.
+
+**Checked:** 175 tests pass (was 151): `test_learn.py` (10), `test_me_live.py` (4), `test_measure_device_title.py` (4), new cases in `test_guess.py`. The full pipeline (measure, guess, review) ran on your real 6 Dec files; the output is in `results/dc5_review_2026-12-06.md`. The learner ran on made-up answers only.
+
+**Not checked:** the learner and the check-in on real answers (none exist), a real week, the file clues (no `events.jsonl` in the data), the sound reader after 13:46.
+
 ## 2026-12-07: the check-in bubble in the mascot (SH4)
 
 **Why:** you started the shipping list at SH4. The check-in logic (CK1) existed but nothing showed it on screen.
@@ -269,3 +307,19 @@ python tools/s0_measure.py --no-pull --model qwen3:4b-instruct-2507-q4_K_M --wor
 **Not checked:** the native folder dialog on a real Windows, Mac or Linux desktop (no display in the build environment). Needs a manual test.
 
 **Still open:** line-by-line check of the page against `docs/What I want to see now.md` (zoom, clusters, phone layout).
+
+## 2026-12-07: shipping plan, SH2 decided, setup page part 1 (SH3)
+
+**Decided with you:** Windows first (the Dell is Windows). SH2: one program with everything inside, no Python for the user. The browser extension goes in the Chrome Web Store, unlisted first (new item SH10). How the program is built is still open.
+
+**Changed**
+- `symbiote-setup.html` (new): the setup page. It explains Learning, Doing, Resting and Stuck in plain words, and lets you add and remove your own labels, each under one kind.
+- `symbiote_watch.py`: `GET /setup` serves the page; `GET /api/setup` and `POST /api/setup` read and save `setup.json` (the same file the mascot reads). Saving cleans the list with `clean_setup`, so bad kinds, repeated names and the word "Other" are dropped.
+- `tests/test_setup_page.py` (new, 4 tests). `tests/test_api.py` and `tests/test_browser.py` now free their port after each test.
+
+**Checked:** 155 tests pass. The page was driven in headless Chromium: add, add by Enter, remove, reload keeps the list, no script errors.
+
+**Found, not changed:** the tests can fail with "no free port" if the whole suite is run twice within a minute, because the server does not reuse a port that was just closed (`allow_reuse_address = False`). Wait a minute and run again. Harmless for users, annoying for tests.
+
+**Not checked:** the page on your PC. **Not built:** ticking apps for each label (SH3 part 2).
+

@@ -4,7 +4,12 @@
    "name": "Coding",
    "kind": "doing",
    "apps": [
-    "code.exe"
+    "chrome_proxy.exe",
+    "code.exe",
+    "compil32.exe",
+    "githubdesktop.exe",
+    "obsidian.exe",
+    "qwen.exe"
    ]
   },
   {
@@ -18,6 +23,15 @@
    "name": "Exam revision",
    "kind": "learning",
    "apps": []
+  },
+  {
+   "name": "Studying",
+   "kind": "learning",
+   "apps": [
+    "chrome_proxy.exe",
+    "obsidian.exe",
+    "winword.exe"
+   ]
   }
  ]
 }

@@ -12,7 +12,8 @@ A free, offline helper that watches how you work on your own computer, learns yo
 | `symbiote-brain.html` | The page you see (the "living memory"). |
 | `symbiote_mascot.py`, `assets/` | The floating C-BOT mascot (with hands) and the Symbiote icon (`symbiote-icon*.png`, `symbiote.ico`), also used by the brain page, the browser extension and the shortcuts. |
 | `symbiote_browser.py`, `symbiote-browser/` | Receiver and the Chrome/Edge extension. Install steps are in `symbiote-browser/README.md`. |
-| `learning/` | Learning layer prototypes (`symbiote_algos.py` habit facts, `symbiote_me.py` learns you) and `perf_check.py`, the monthly diary speed check. Run by hand; not connected yet. The new measure, clue, combine and learn files go here. |
+| `learning/` | Learning layer prototypes (`symbiote_algos.py` habit facts, `symbiote_me.py` learns you) and `perf_check.py`, the monthly diary speed check. Run by hand; not connected yet. `symbiote_measure.py` (time table), `symbiote_clues.py`, `symbiote_combine.py`, `symbiote_guess.py` (first guess and receipts), `symbiote_checkin.py`, `symbiote_learn.py` (counting learner), `symbiote_review.py` (what looks wrong in a real stretch of data), `symbiote_timetable.py`, `title_words.py` and `title_words.json`. |
+| `requirements.txt` | `numpy`, the one package Symbiote needs. |
 | `tools/` | `keep_running.py` (starts the watcher again if it stops; `symbiote_keep.bat` on Windows) and test programs for the data Windows gives us and for the model: `window_probe.py`, `windows_tests.py`, `live_signals_test.py`, `s0_measure.py`. Run them from this folder, for example `python tools/windows_tests.py`. |
 | `tests/` | Automated tests: `python -m pytest tests`. Extension tests: `node symbiote-browser/classify.test.js` and `node symbiote-browser/background.test.js`. |
 | `docs/` | All design documents. Start with `docs/MASTER.md`. |

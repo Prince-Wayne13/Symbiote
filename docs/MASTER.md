@@ -77,14 +77,14 @@ A free, offline helper that lives on your computer. It watches your folders and 
 | 7 | Privacy check timing | Emergent v0.3: privacy check postponed until after DC5 | D-40, R-11 | **Dropped, written later in the agreements** | none |
 | 8 | "Which habits are off limits to track?" | Emergent Pipeline, decision 5 | R-11 | **Superseded** | none |
 | 9 | Which document wins | Design Document: "This document is the plan. Where the others differ, this one wins" | D-46 | **The most recent decision wins; this file records it** | none |
-| 10 | Full-screen | Meaning rules: `fullscreen_media` rule (30+ s full-screen is video, game or presentation). R-10: OPEN | Your words: full-screen means nothing | **Drop the rule** | Not yet removed from `live_signals_test.py` |
+| 10 | Full-screen | Meaning rules: `fullscreen_media` rule (30+ s full-screen is video, game or presentation). R-10: OPEN | Your words: full-screen means nothing | **Drop the rule** | Removed 7 Dec |
 | 11 | Nudges held in deep focus | Meaning rules: nudges held during deep focus, Focus Assist, full-screen | R-10: the check-in is not a nudge, so it is allowed through | **The check-in is allowed through** | Say so once in the rules file (done in its 5 Dec note) |
 | 12 | Test counts | Handoff: 42 tests; later notes: 70 | Now: 87 Python tests, plus `classify.test.js` and `background.test.js` for the extension | **The current counts** | Re-count after each change |
 | 13 | Algorithm Structure | Draft said "8 options" and "program names, never window titles" | R-13, R-15 | **Four options; titles kept for the browser** | Updated 5 Dec |
 | 14 | Pair layer | Algorithm Structure L3: pairs, at most 5 | R-17 (6 Dec): groups of any size | **Groups** | Rewrite the layer text in Algorithm Structure |
 | 15 | Me and Algos are about files | Design 5.14: Algos and Me work on files | R-17, D-49 (6 Dec): Me also reads the four outputs and builds habits | **Both jobs** | Note added to 5.14; the code is not changed |
 | 16 | Equal starting chances | Algorithm Structure section 5: base chance equal at first | R-17: clues have different strengths, no-data groups say nothing | **Strength differs**; whether the start stays equal is OPEN | Decide the starting chance |
-| 17 | Browser family and title words | Stage C family list: all `page_*` in Browser (half weight) | R-16: title words need their own family or a pair | **Not in Browser**; which fix is OPEN | Your word |
+| 17 | Browser family and title words | Stage C family list: all `page_*` in Browser (half weight) | R-16: title words need their own family or a pair | **Not in Browser**; built as its own family "Title words" (B-8) | Your word to confirm |
 
 ---
 
@@ -119,7 +119,7 @@ A free, offline helper that lives on your computer. It watches your folders and 
 **Known limits**
 - Chrome older than 155 cannot report split view; the diary says `layout: unknown`, which is not "single"
 - Firefox is not supported by the extension
-- numpy: the design says optional, but Algos and Me need it
+- numpy: declared in `requirements.txt` (7 Dec); Algos and Me still have no fallback without it
 - Every number in the clue table is a guess until your answers change it
 
 ---
@@ -134,7 +134,8 @@ A free, offline helper that lives on your computer. It watches your folders and 
 | Browser extension 0.2.0 and receiver | Built; run on your PC 5 Dec 2026: PDF, split view and Edge all logged | `symbiote-browser/`, `symbiote_browser.py` |
 | Front window reading, 58 live signals | Test programs; not connected to the watcher | `tools/window_probe.py`, `tools/live_signals_test.py`, `tools/windows_tests.py` |
 | Algos (habit facts), Me (learns you) | Prototypes; not connected; not run on real history | `learning/symbiote_algos.py`, `learning/symbiote_me.py` |
-| Measure, clues, combine, setup, check-in, learner, receipts | **Planned** | Design 5.16 |
+| Measure, clues, combine, receipts (first guess), check-in logic and bubble, counting learner, review | **Built**; first guess run on a real day; check-in and learner not run on real answers yet | `learning/symbiote_measure.py`, `symbiote_clues.py`, `symbiote_combine.py`, `symbiote_guess.py`, `symbiote_checkin.py`, `symbiote_learn.py`, `symbiote_review.py` |
+| Setup page (SH3), installed-apps list | **Planned** | Design 5.16 stage F |
 | Model wording, weekly note, search, chat | Later (after the data works) | Emergent Pipeline |
 
 ---

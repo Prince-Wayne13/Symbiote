@@ -56,7 +56,7 @@ Every rule is a hypothesis until the user's own self-report taps (focused / tire
 - timeout_lock (medium): lock after long idle -> walked away -> treat as break; recap on return only if gone 10+ min.
 - wake_cost (low): median 30+ s from wake to first input -> slow restart -> offer "where were you?".
 - passive_watch (medium): 30+ s sound from a program with no input -> watching/listening -> not idle; passive study if on study list, else leisure.
-- fullscreen_media (high): 30+ s fullscreen per Windows -> video/game/presentation -> no nudges; not idle.
+- ~~fullscreen_media~~: dropped 7 Dec 2026 (your words: full-screen means nothing; R-10; removed from `tools/live_signals_test.py`).
 - focus_assist (high): 30+ s Focus Assist on -> deliberate quiet time -> queue every nudge until off.
 - late_night (medium): active work after 23:00 or before 05:00 -> late-night work -> mention sleep once; suggest a shorter next session.
 - low_battery (high): 20% or less and not charging -> session may end -> save log; suggest plugging in.
