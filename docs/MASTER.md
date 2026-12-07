@@ -7,7 +7,7 @@
 **The rule (D-46):** if two documents disagree, **the most recent decision wins**. This file records each clash and which side won. If you decide something new, write it in the Decision Register first, then change the matching row here.
 
 **How recent is a source? (newest first)**
-1. Decision Register entries R-11 to R-18 (R-16 to R-18 on 6 Dec 2026) and this file
+1. Decision Register entries R-11 to R-19 (R-16 to R-19 on 6 Dec 2026) and this file
 2. `Algorithm Structure.md` (5 Dec, draft; the idea is decided as R-12, the numbers are guesses)
 3. Design Document decisions D-39 to D-41 and `Emergent Pipeline.md` v0.3 (4 Dec)
 4. Everything else, by the date written in it. The Handoff note is a summary of one day, so it is older than the Register.
@@ -43,7 +43,7 @@ A free, offline helper that lives on your computer. It watches your folders and 
 |---|---|---|
 | Order of work | Data first: DC1 collect, DC2 connect to the watcher, **DC2b measure (next)**, DC3 feed Algos, DC4 feed Me, DC5 check the results are meaningful. Then GU1 first guess, CK1 setup and check-in prompt, LN1 counting learner. Everything else (model wording, weekly note, search, mascot words) comes after | Design 12.1, Emergent Pipeline |
 | Meaning rules | A rule is a **clue**, not a verdict. All clues are added into a spread of chances over the options; your answers change the weights. Wrong guesses are lessons. Review after one week | R-12, D-42, Algorithm Structure |
-| Options in the check-in | **Learning, Doing, Resting, Stuck**, then "Something else" and "Skip". Your own words (coding, logo design) are labels from setup, not buttons | R-13, D-43 |
+| Options in the check-in | **Learning, Doing, Resting, Stuck**, then "Something else" and "Skip". Your own labels (studying, work, logo design) come from setup, each under one of the four kinds, and appear as a **second row in the same bubble** after the first tap, ending with "Other". Studying stays under Learning; Doing means making or finishing things | R-13, R-19, D-43 |
 | Setup | You write what you use the PC for, then tick apps from a list (Windows' installed apps plus programs the watcher has seen). Never free-typed search. A browser starts as "both" | R-14, D-44, Design 5.16 stage F |
 | Browser data | A Chrome/Edge extension sends page kind, site, title, address, sound and layout (split, single, unknown) to `browser_tabs.jsonl`. PDFs are recognised by address, Chrome's PDF viewer page, `blob:` addresses and the server's `application/pdf`. Split view needs Chrome 155 or newer. Page text is **not** read | R-15, D-45 |
 | Browser title words | Page kind is a fact; its lean is a guess. Title words are a weak clue (learning words lean Learning, music words and radio-mix addresses lean Resting, no match leans zero). Brave untested. WPS and other apps come from the setup lists. Test after a week whether browser data helps at all before building more on it | R-16, D-47 |
@@ -100,7 +100,6 @@ A free, offline helper that lives on your computer. It watches your folders and 
 - Where the time table is saved (its own small file, inside `memory.db`, or not saved) (Emergent decision 6)
 - What counts as "study" (which folders), what counts as one session, which switches are on, which program you read PDFs in (Emergent decisions 1, 8, 9, 10)
 - How much more your answers count than the rule guesses; the "half weight inside a family" number; which of the pairs P1 to P7 to try first; the net next to counting or replacing it (Algorithm Structure 10)
-- Does "which of your things is this for?" live in the check-in bubble or a separate prompt (R-14)
 - Reflection rhythm, chat wait limit, Downloads reading (Emergent decisions 2 to 4)
 - How many times you must type the same answer before it becomes a new button (Handoff question 3)
 - Which file is "in front" when the program is not in a watched folder (Handoff question 4)

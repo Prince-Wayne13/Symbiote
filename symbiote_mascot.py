@@ -25,11 +25,12 @@ Needs the daemon for the brain page and the status line:   python symbiote_watch
 
 MC1 shows placeholder report text. Real reports and "you are in folder X" arrive in MC2.
 """
-import os, sys, json, math, time, struct, random, webbrowser, urllib.request
+import os, sys, json, math, time, struct, random, threading, webbrowser, urllib.request
 
 # Settings (design 5.13). Read from the same config.json as the daemon; these are the fallbacks.
 DEFAULTS = {'mascot_fps': 5, 'mascot_always_on_top': True, 'mascot_hello_on_start': True,
-            'mascot_poll_seconds': 30, 'mascot_random_animations': True, 'mascot_away_minutes': 10}
+            'mascot_poll_seconds': 30, 'mascot_random_animations': True, 'mascot_away_minutes': 10,
+            'checkin_enabled': True}
 BUBBLE_SECONDS = 8        # how long the hello bubble stays when the mascot starts
 ACTIVE_SECONDS = 60       # after a click or drag the bob keeps going this long, then it rests
 CLICK_PIXELS = 4          # a press that moves less than this is a click, not a drag
@@ -41,6 +42,9 @@ ICON_FILE = 'symbiote-icon-128.png'      # the Symbiote icon, shown as the windo
 IMG_PAD = 3               # blank rows above and below the picture so the bob never clips it
 WALK_STEP, WALK_MS, WALK_PAUSE_MS = 6, 45, 1500   # pixels per step, ms per step, time spent off screen
 RANDOM_EVERY = (25, 60)   # seconds between animations it picks by itself
+CHECKIN_POLL_SECONDS = 2  # how often it looks at the front-window line to see whether it is time to ask
+CHECKIN_SECOND_SECONDS = 30   # time to give for the second row once the first tap is made
+DATA_DIR = os.path.dirname(os.path.abspath(__file__))     # where front.jsonl, setup.json and answers.jsonl live
 
 # Animations built from pictures: name -> frames as (picture, window lift in pixels; negative is up) and ms per frame.
 _JUMP = [('c-bot-jump-1', 0), ('c-bot-jump-2', -10), ('c-bot-jump-3', -22), ('c-bot-jump-2', -10)]
@@ -53,7 +57,7 @@ ANIMATIONS = {
 }
 WALK_FRAMES = ['c-bot-walk-%s-%d' % (s, i) for s in ('left', 'right') for i in (1, 2)]
 ANIMATION_NAMES = ('wave', 'look', 'cheer', 'jump', 'walk')
-COMMANDS = ANIMATION_NAMES + ('leave', 'arrive')    # words that can be written into mascot_command.txt
+COMMANDS = ANIMATION_NAMES + ('leave', 'arrive', 'checkin')    # words that can be written into mascot_command.txt
 COMMAND_CHECK_SECONDS = 1
 KEEP_BUBBLE = ('wave', 'look', 'cheer')      # these do not move the window, so the report bubble can stay
 FRAME_NAMES = sorted({f for a in ANIMATIONS.values() for f, _ in a['frames']} | set(WALK_FRAMES))
@@ -351,6 +355,8 @@ class Mascot:
         self.active_until = time.time() + ACTIVE_SECONDS
         self.bubble = None
         self.bubble_after = None
+        self.bubble_is_checkin = False
+        self.init_checkin()
         self.press = None
         self.drag_from = None
         self.place()
@@ -359,6 +365,7 @@ class Mascot:
             self.canvas.bind(ev, fn)
         self.menu = tk.Menu(self.root, tearoff=0)
         self.menu.add_command(label='Show or hide report', command=self.toggle_bubble)
+        self.menu.add_command(label='Ask me now', command=lambda: self.command('checkin'))
         anim_menu = tk.Menu(self.menu, tearoff=0)
         for label, name in (('Wave', 'wave'), ('Jump', 'jump'), ('Cheer', 'cheer'), ('Look around', 'look'),
                             ('Walk off screen and back', 'walk'), ('Go away for a while', 'leave'),
@@ -403,6 +410,7 @@ class Mascot:
         delay = int(1000 / fps) if fps > 0 else 1000
         c = self.canvas
         self.check_commands()
+        self.poll_checkin()
         if (self.animate and not self.busy and not self.away and self.cfg['mascot_random_animations']
                 and self.img_open is not None and time.time() >= self.next_anim_at):
             self.next_anim_at = time.time() + random.uniform(*RANDOM_EVERY)
@@ -442,6 +450,8 @@ class Mascot:
             self.pending = name
         elif name == 'arrive':
             self.show_up()
+        elif name == 'checkin':
+            self.start_checkin()
         else:
             self.play(name)
 
@@ -557,7 +567,9 @@ class Mascot:
     def on_drag(self, e):
         if self.drag_from:
             self.root.geometry('+%d+%d' % (e.x_root - self.drag_from[0], e.y_root - self.drag_from[1]))
-            if self.bubble is not None:
+            if self.bubble is not None and self.bubble_is_checkin:
+                self.move_bubble()          # a question is not thrown away by a drag
+            elif self.bubble is not None:
                 self.hide_bubble()          # its tail would point at the wrong side once the bot has moved
 
     def on_release(self, e):
@@ -567,6 +579,8 @@ class Mascot:
             self.open_brain()
         else:
             save_position(self.root.winfo_x(), self.root.winfo_y())
+            if self.flow is not None and self.bubble_is_checkin:
+                self.show_checkin()         # draw it again so the tail points at the bot's new side
         self.press = self.drag_from = None
 
     def on_menu(self, e):
@@ -593,6 +607,24 @@ class Mascot:
             self.hide_bubble()
         else:
             self.show_bubble()
+
+    def draw_frame(self, cv, ox, bh, accent, side_right, tail):
+        """The panel behind the text, the accent line on top, corner brackets and a tail pointing at the bot."""
+        left, right = ox, ox + BUBBLE_W - 1
+        back = cv.create_rectangle(left, 0, right, bh - 1, fill=C['void'], outline=C['edge'])
+        cv.tag_lower(back)
+        cv.create_rectangle(left, 0, right, 2, fill=accent, outline='')
+        for cx, cy, dx, dy_ in ((left + 1, 3, 1, 1), (right, 3, -1, 1), (left + 1, bh - 2, 1, -1), (right, bh - 2, -1, -1)):
+            cv.create_line(cx, cy, cx + 10 * dx, cy, fill=C['white'], width=2)
+            cv.create_line(cx, cy, cx, cy + 10 * dy_, fill=C['white'], width=2)
+        if tail:
+            ty = int(self.h * 0.27)                           # level with the bot's eyes
+            if side_right:
+                cv.create_polygon(ox, ty - 7, 0, ty, ox, ty + 7, fill=C['void'], outline=C['edge'])
+                cv.create_line(ox, ty - 6, ox, ty + 6, fill=C['void'])
+            else:
+                cv.create_polygon(right, ty - 7, right + tail, ty, right, ty + 7, fill=C['void'], outline=C['edge'])
+                cv.create_line(right, ty - 6, right, ty + 6, fill=C['void'])
 
     def show_bubble(self, hello=False, seconds=None):
         tk = self.tk
@@ -644,24 +676,10 @@ class Mascot:
         cv.create_text(x0, y, anchor='nw', text=content['hint'], font=f_hint, fill=C['ice'])
         bh = y + lh(f_hint) + 14
         cv.configure(width=ox + BUBBLE_W + (0 if side_right else tail), height=bh)
-        # the panel behind the text, the accent line on top, corner brackets and a tail pointing at the bot
-        left, right = ox, ox + BUBBLE_W - 1
-        back = cv.create_rectangle(left, 0, right, bh - 1, fill=C['void'], outline=C['edge'])
-        cv.tag_lower(back)
-        cv.create_rectangle(left, 0, right, 2, fill=accent, outline='')
-        for cx, cy, dx, dy_ in ((left + 1, 3, 1, 1), (right, 3, -1, 1), (left + 1, bh - 2, 1, -1), (right, bh - 2, -1, -1)):
-            cv.create_line(cx, cy, cx + 10 * dx, cy, fill=C['white'], width=2)
-            cv.create_line(cx, cy, cx, cy + 10 * dy_, fill=C['white'], width=2)
-        if tail:
-            ty = int(self.h * 0.27)                           # level with the bot's eyes
-            if side_right:
-                cv.create_polygon(ox, ty - 7, 0, ty, ox, ty + 7, fill=C['void'], outline=C['edge'])
-                cv.create_line(ox, ty - 6, ox, ty + 6, fill=C['void'])
-            else:
-                cv.create_polygon(right, ty - 7, right + tail, ty, right, ty + 7, fill=C['void'], outline=C['edge'])
-                cv.create_line(right, ty - 6, right, ty + 6, fill=C['void'])
+        self.draw_frame(cv, ox, bh, accent, side_right, tail)
         cv.bind('<Button-1>', lambda _e: self.hide_bubble())        # click the bubble to close it
         self.bubble = b
+        self.bubble_is_checkin = False
         b.update_idletasks()
         self.move_bubble()
         if seconds:
@@ -674,6 +692,12 @@ class Mascot:
         b.geometry('+%d+%d' % (x, y))
 
     def hide_bubble(self):
+        if self.bubble is not None and self.bubble_is_checkin:
+            self.finish_checkin()                   # closing it, or anything else replacing it, ends the question
+            return
+        self.destroy_bubble()
+
+    def destroy_bubble(self):
         if self.bubble_after is not None:
             try:
                 self.root.after_cancel(self.bubble_after)
@@ -687,7 +711,175 @@ class Mascot:
                 pass
             self.bubble = None
 
+    # -- the check-in bubble (SH4): a question, one row per option, tap one. The steps are in learning/symbiote_checkin.py
+    def init_checkin(self):
+        self.flow = None                  # the question being asked, or None
+        self.flow_after = None
+        self.checkin_busy = False         # working out the guess in the background
+        self.next_checkin_poll = 0
+        self.checkin_mod = self.sched = None
+        if not self.cfg.get('checkin_enabled', True):
+            return
+        try:
+            sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'learning'))    # the code, not the data folder
+            import symbiote_checkin as K
+            self.checkin_mod = K
+            self.sched = K.Scheduler(K.load_state(os.path.join(DATA_DIR, 'checkin_state.json')))
+        except Exception:                 # no check-in logic here: the mascot still works without it
+            self.checkin_mod = self.sched = None
+
+    def poll_checkin(self):
+        """Every couple of seconds: read the newest front-window line and let the scheduler say whether it is time (R-10)."""
+        now = time.time()
+        if self.checkin_mod is None or now < self.next_checkin_poll:
+            return
+        self.next_checkin_poll = now + CHECKIN_POLL_SECONDS
+        f = self.checkin_mod.last_front(DATA_DIR)
+        if not f or now - f.get('t', 0) >= 90 or self.flow is not None or self.checkin_busy or self.busy:
+            return
+        if self.sched.update(now, f.get('exe'), f.get('idle'), bool(f.get('away'))):
+            self.sched.asked(now, f.get('exe'))
+            self.start_checkin()
+
+    def start_checkin(self):
+        """Work out the guess in the background (it rebuilds the time table), then show up and ask."""
+        K = self.checkin_mod
+        if K is None or self.flow is not None or self.checkin_busy:
+            return False
+        self.checkin_busy = True
+        holder = {}
+
+        def work():
+            try:
+                holder['rc'] = K.current_guess(DATA_DIR)
+            except Exception:
+                holder['rc'] = None
+            holder['done'] = True
+        threading.Thread(target=work, daemon=True).start()
+        self.root.after(200, lambda: self.checkin_ready(holder))
+        return True
+
+    def checkin_ready(self, holder):
+        if not holder.get('done') or self.busy:
+            self.root.after(300, lambda: self.checkin_ready(holder))     # still working, or it is in the middle of an animation
+            return
+        self.checkin_busy = False
+        if self.flow is not None:
+            return
+        self.flow = self.checkin_mod.CheckinFlow(DATA_DIR, holder.get('rc'))
+
+        def begin():
+            if self.flow is None:
+                return
+            self.flow.shown_at = time.time()                              # from when you can see it, not from when it was made
+            self.show_checkin()
+            self.arm_checkin(self.checkin_mod.IGNORE_AFTER)
+        if self.away:
+            if not self.play('arrive', begin):                            # no walking pictures: just appear
+                self.away = False
+                self.root.deiconify()
+                begin()
+        else:
+            self.play('wave')
+            begin()
+
+    def arm_checkin(self, seconds):
+        if self.flow_after is not None:
+            try:
+                self.root.after_cancel(self.flow_after)
+            except Exception:
+                pass
+        self.flow_after = self.root.after(int(seconds * 1000), self.finish_checkin)
+
+    def checkin_tap(self, key):
+        if self.flow is None:
+            return
+        if self.flow.tap(key) == 'second':
+            self.show_checkin()
+            self.arm_checkin(CHECKIN_SECOND_SECONDS)
+        elif self.flow.stage == 'done':
+            self.finish_checkin()
+
+    def finish_checkin(self):
+        """The question is over: tapped, ignored or closed. Saves what there is, tells the scheduler, closes the bubble."""
+        flow, self.flow = self.flow, None
+        if self.flow_after is not None:
+            try:
+                self.root.after_cancel(self.flow_after)
+            except Exception:
+                pass
+            self.flow_after = None
+        if flow is not None:
+            try:
+                flow.expire()
+                self.sched.result(flow.answered())
+                self.checkin_mod.save_state(os.path.join(DATA_DIR, 'checkin_state.json'), self.sched)
+            except Exception:
+                pass
+        self.destroy_bubble()
+
+    def show_checkin(self):
+        tk = self.tk
+        import tkinter.font as tkfont
+        flow = self.flow
+        if flow is None:
+            return
+        self.destroy_bubble()
+        mx, my = self.root.winfo_x(), self.root.winfo_y()
+        sw_ = self.root.winfo_screenwidth()
+        tail = TAIL if self.on_windows else 0
+        side_right = mx + self.w + 6 + BUBBLE_W + tail <= sw_
+        ox = tail if side_right else 0
+        mono = 'Consolas' if self.on_windows else 'Courier'
+        sans = 'Segoe UI' if self.on_windows else 'Helvetica'
+        f_brand, f_label, f_ask, f_opt, f_hint = (mono, 9, 'bold'), (mono, 8), (sans, 11, 'bold'), (mono, 9, 'bold'), (mono, 8)
+        b = tk.Toplevel(self.root)
+        b.overrideredirect(True)
+        try:
+            b.attributes('-topmost', True)
+            if tail:
+                b.attributes('-transparentcolor', KEY)
+        except tk.TclError:
+            pass
+        cv = tk.Canvas(b, bg=KEY if tail else C['void'], highlightthickness=0, bd=0)
+        cv.pack()
+        x0, x1 = ox + 14, ox + BUBBLE_W - 14
+        lh = lambda f: tkfont.Font(family=f[0], size=f[1], weight=f[2] if len(f) > 2 else 'normal').metrics('linespace')
+        y = 12
+        cv.create_text(x0, y, anchor='nw', text='SYMBIOTE', font=f_brand, fill=C['white'])
+        cv.create_text(x0 + 78, y, anchor='nw', text='/  CHECK-IN', font=f_label, fill=C['text2'])
+        close = cv.create_text(x1, y - 1, anchor='ne', text='x', font=f_label, fill=C['text2'], tags='close')
+        cv.tag_bind('close', '<Button-1>', lambda _e: self.finish_checkin())
+        y += lh(f_brand) + 8
+        cv.create_line(x0, y, x1, y, fill=C['line'])
+        y += 10
+        ask = cv.create_text(x0, y, anchor='nw', text=flow.question(), font=f_ask, fill=C['white'], width=x1 - x0)
+        y = cv.bbox(ask)[3] + 10
+        row_h = lh(f_opt) + 12
+        for i, (key, text) in enumerate(flow.buttons()):
+            quiet = key in ('something_else', 'skip')            # the last two are plainer, so the four kinds come first
+            tag = 'opt%d' % i
+            box = cv.create_rectangle(x0, y, x1, y + row_h, fill=C['void'], outline=C['line'] if quiet else C['edge'], tags=tag)
+            cv.create_text(x0 + 10, y + row_h // 2, anchor='w', text=text, font=f_opt,
+                           fill=C['text2'] if quiet else C['text'], tags=tag)
+            cv.tag_bind(tag, '<Enter>', lambda _e, bx=box: cv.itemconfigure(bx, outline=C['ice']))
+            cv.tag_bind(tag, '<Leave>', lambda _e, bx=box, q=quiet: cv.itemconfigure(bx, outline=C['line'] if q else C['edge']))
+            cv.tag_bind(tag, '<Button-1>', lambda _e, k=key: self.checkin_tap(k))
+            y += row_h + 5
+        y += 4
+        hint = '> tap one, or ignore it' if flow.stage == 'first' else '> or ignore it: your first tap is kept'
+        cv.create_text(x0, y, anchor='nw', text=hint, font=f_hint, fill=C['ice'])
+        bh = y + lh(f_hint) + 14
+        cv.configure(width=ox + BUBBLE_W + (0 if side_right else tail), height=bh)
+        self.draw_frame(cv, ox, bh, C['ice'], side_right, tail)
+        self.bubble = b
+        self.bubble_is_checkin = True
+        b.update_idletasks()
+        self.move_bubble()
+
     def quit(self):
+        if self.flow is not None:
+            self.finish_checkin()
         x, y = self.anim_origin or (self.root.winfo_x(), self.root.winfo_y())     # not the middle of a walk
         save_position(x, y)
         self.root.destroy()

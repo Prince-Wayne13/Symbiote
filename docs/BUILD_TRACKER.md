@@ -33,7 +33,7 @@ Legend: [x] done and checked on real data | [~] done, not yet checked on real da
 - [~] **GU1a** First guess built, saved only, nothing asked: `learning/symbiote_clues.py` (16 clues, every one recorded even when silent or without data), `learning/symbiote_combine.py` (families, thin-data pull), `learning/symbiote_guess.py` (writes `receipts.jsonl`, one per 5-minute row; `explain` prints a receipt in plain words). Not built yet and listed in `NOT_BUILT`: title words, browser tags, split layout, sound, time of day, mouse_heavy, Algos file clues (hot, loop, co-edit).
   - Checked: `tests/test_guess.py` and a synthetic run measure -> guess -> explain. Not yet run on real `time_table.jsonl`; every strength is a starting guess.
 - [ ] **GU1** Clues, combine, receipts (four options). Clues include the file side: `file_edit`, `file_open_burst`, `front_file_hot`, `front_file_loop`, `co_edit_group` (read from the time table `files` block and from Algos heat, loops and co-change). See `docs/PIPELINE_MAP.md` section 4b.
-- [ ] **CK1** Setup labels and the check-in bubble
+- [~] **CK1** Setup labels and the check-in bubble. Logic built 7 Dec: `learning/symbiote_checkin.py` (labels each under Learning, Doing, Resting or Stuck; first row with the guess first and no percentages, first two swapped about 1 in 5; second row of your labels of that kind plus Other, none if you have no labels of that kind; saves `answers.jsonl`; when to ask per R-10; `attach` puts answers beside receipts; a tied guess is shown as no guess), decision R-19. **SH4 (7 Dec): the bubble is in the mascot.** `CheckinFlow` holds the steps (first tap, optional second row, ignored, skipped second row keeps the first tap); `symbiote_mascot.py` draws it in the same look as the report bubble, asks when the scheduler says so (reads the newest `front.jsonl` line every 2 s), walks in first if it is away, and saves `answers.jsonl` and `checkin_state.json`. Switch off with `checkin_enabled: false` in `config.json`; right-click menu "Ask me now"; word `checkin` in `mascot_command.txt`. Checked: `tests/test_checkin.py` (25) and a real Tk window under a virtual display on Linux (first row, second row, label saved, ignored saved). **Not built:** the setup page (SH3: explaining each option, the installed-apps list). Not yet run on your PC.
 - [ ] **LN1** Counting learner
 
 ## Phase 3 and later
@@ -54,4 +54,5 @@ Legend: [x] done and checked on real data | [~] done, not yet checked on real da
 - [!] What counts as "study" (which folders): blocks GU1 `app_label` and Algos study filter
 - [!] Which program you read PDFs in (looks like Chrome from the data)
 - [!] How much your answers count versus rule guesses (blocks LN1)
-- [!] Does "which of your things is this for?" live in the check-in bubble (blocks CK1)
+- [x] "Which of your things is this for?" lives in the same bubble as a second row (R-19, 7 Dec)
+| B-7 | First row swaps its first two options about 1 time in 5 and records it; a tied guess is shown as no guess (CK1) | Claude, 7 Dec | [ ] |

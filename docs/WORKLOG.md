@@ -7,6 +7,34 @@ Newest first. One entry per change set: what changed, why, how it was checked.
 !!!!!!!!
 python tools/s0_measure.py --no-pull --model qwen3:4b-instruct-2507-q4_K_M --words 600 this is the script of the model that worked
 
+## 2026-12-07: the check-in bubble in the mascot (SH4)
+
+**Why:** you started the shipping list at SH4. The check-in logic (CK1) existed but nothing showed it on screen.
+
+**Changed**
+- `learning/symbiote_checkin.py`: new `CheckinFlow`, the bubble's steps with no drawing. One question gives exactly one line in `answers.jsonl`: first tap with no second row, Something else or Skip saves at once; first tap then a label saves with the label; first tap and no second tap keeps the first tap with no label (R-19.4); no first tap is an ignored bubble.
+- `symbiote_mascot.py`: draws the bubble in the same look as the report bubble (question, one row per option, guess first, no percentages, Something else and Skip plainer); asks when the scheduler says so, reading the newest `front.jsonl` line every 2 s; the guess is worked out in the background; walks in first if the mascot was away; a drag moves the question instead of closing it; closing it or leaving it 60 s (30 s for the second row) saves what there is. Shared panel drawing moved into `draw_frame`. New setting `checkin_enabled` (default on), menu item "Ask me now", command word `checkin`.
+- `tests/test_checkin.py`: 7 new tests for the steps (25 in all).
+
+**Checked:** all 151 tests pass; a real Tk window under a virtual display on Linux went through first row, second row, saved label and an ignored bubble, and the picture was looked at. **Not checked:** Windows (transparent tail, fonts), the real guess on your data.
+
+**Found, not changed:** the scheduler only counts a program switch as the moment to ask if you are also quiet (3 s without input) in that same front line. A line written at a switch usually has you still active, so in practice most questions come from the "10 minutes overdue" rule. Worth a look after a real day.
+
+## 2026-12-07: check-in logic (CK1), decision R-19
+
+**Why:** you chose to put the "which of your things is this for?" question in the same bubble, to explain each option at setup, to subdivide Doing into your own options plus Other, and to keep studying under Learning (your answer "A").
+
+**Changed**
+- Decision Register: new R-19; R-13 and R-14 point to it. MASTER section 3 updated.
+- New `learning/symbiote_checkin.py`: setup labels (each under one of the four kinds, apps from a list, nothing fuzzy), the prompt (guess first, no percentages, first two swapped now and then and recorded), the second row, saving answers, the R-10 scheduler (ignored bubbles ask later at a different moment and less often), `attach`, and a terminal version.
+- New `tests/test_checkin.py`: 18 tests.
+
+**Checked:** 18 new tests pass; ran with scripted answers on your real 6 Dec data (`answers.jsonl` written, labels and second row shown).
+
+**Found:** a row with one minute of data had every option tied at 25% and still showed one option first. A tied or missing guess is now shown as no guess.
+
+**Not built:** the bubble in the mascot, the setup page, the installed-apps list. **Not checked:** on your PC.
+
 ## 2026-12-06 (night): watcher-off gaps and a keep-running tool; first real-data check of the input listener
 
 **Why:** you sent your real files from 6 Dec and asked to continue and to make sure the watcher keeps running.

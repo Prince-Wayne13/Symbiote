@@ -149,7 +149,7 @@ Remember these before building R-5.
 - **You said (5 Dec 2026):** The wording must apply to anyone (coders, graphic editors, office workers). Not "working" and not "hobby". Fewer top-level options.
 - **Verdict (DECIDED):** **Learning** (taking something in: reading, lectures, revision), **Doing** (getting a task done: coding, editing, emails, spreadsheets, designing), **Resting** (break or free time), **Stuck** (lost or confused), then **Something else** and **Skip**. Rejected words: Working (you said no), Making (sounds like a craft), Producing (stiff), Tasks (sounds like a to-do list), Studying (sounds like school).
 - **Why four:** each option gets more of your taps, so it learns faster. "Watching or listening" is gone as an option: it can be Learning (a lecture) or Resting (YouTube), and the program list and your answers decide.
-- **Your own words:** coding, logo design, exam revision and so on are second-level **labels** set once in setup (R-14). They are not buttons. The guess line can read "Doing (logo design)". The prompt stays one tap, as already decided.
+- **Your own words:** coding, logo design, exam revision and so on are second-level **labels** set once in setup (R-14). They are not buttons (superseded by R-19: they are a second row in the same bubble). The guess line can read "Doing (logo design)".
 - **Weak spots:** "Doing" says little by itself; Doing and Resting can look alike in the data (scrolling messages). The program lists, what came just before, time of day and the check-in itself are what separate them.
 - **Recheck:** after the first week of answers (see the Recheck list).
 - **Touches:** `Symbiote Handoff.md` (Options line), `Algorithm Structure.md`, the check-in mock-up (needs the new words).
@@ -162,7 +162,7 @@ Remember these before building R-5.
   3. A program on a label's list becomes one more clue ("this app belongs to this thing you do"). A program on two labels starts with equal weight for each; your answers shift it. The list is a hint, not a rule.
   4. Chrome, Edge, Firefox and Brave count as one browser group. A browser starts as "both" (leans neither way). The browser extension (R-15) supplies the real clue.
   5. Setup stays editable. When a program keeps showing up and is on no list, it asks once "which of your things is this for?".
-- **OPEN:** whether that one question lives inside the normal check-in bubble or in a separate small prompt (my suggestion: separate, so the bubble stays about what you are doing now).
+- **DECIDED (R-19, 6 Dec 2026):** that question lives inside the normal check-in bubble, as a second row after your first tap.
 - **OPEN (not built):** getting the installed-apps list on your PC. Not tried yet.
 - **OPEN:** mouse-heavy clues (drag, pen) for graphic work. The code has not been checked for whether the live signals measure dragging or pen use.
 
@@ -239,4 +239,15 @@ Run `python learning/perf_check.py path/to/events.jsonl` from your Symbiote fold
 
 | Date | Events | Diary size (MB) | Read (s) | Rebuild (s) | Total (s) | Result |
 |---|---|---|---|---|---|---|
-| 2026-12-05 | 100000 | 9.4 | 0.8 | 0.5 | 1.3 | OK (fake diary, my machine, not yours) |
+| 2026-12-05 | 100000 | 9.4 | 0.8 | 0.5 | 1.3 | OK (fake diary, my machine, not yours) |### R-19: Labels are choices in the same check-in bubble; Doing means making things (6 Dec 2026)
+- **You said:** Put "which of your things is this for?" in the same bubble (option 1). At setup, explain each option clearly. Subdivide the answer into your own options (studying, work and so on) plus "Other". Studying stays under Learning (your answer "A").
+- **Verdict (DECIDED):**
+  1. **Two taps at most.** First tap: Learning, Doing, Resting or Stuck (R-13). If you have labels of that kind, a second row of buttons appears in the same bubble: your labels of that kind, then "Other". If you have none of that kind, there is no second row and the answer is saved as it is.
+  2. **Every label has a kind.** At setup each label is placed under Learning, Doing, Resting or Stuck. Learning = taking something in (studying, reading, lectures, revision). Doing = making or finishing something (work, invoices, logo design, coding). The same kind decides which apps count as that kind (R-14, clue `app_label`).
+  3. **Setup explains each option** in plain words with examples before you write your labels. The words for the four options do not change.
+  4. **The second tap may be skipped.** If you ignore the second row, the first tap still counts as your answer; the label is saved as "no label". Only a missing first tap is an ignored bubble (R-10).
+  5. **"Other"** saves the pick without a label and counts toward the question "which of your things is this for?" for later setup suggestions.
+- **Supersedes:** R-13 "Your own words ... are not buttons. The prompt stays one tap" and the OPEN item in R-14 about where the label question lives.
+- **Risk:** a busier bubble may be ignored more often (R-10 asks less after ignores). **Recheck** after the first week: count first-tap answers against ignored bubbles, and how often the second row is skipped.
+- **Touches:** `learning/symbiote_checkin.py` (new), the mascot bubble (not built yet), the setup page (not built yet), MASTER section 3.
+
