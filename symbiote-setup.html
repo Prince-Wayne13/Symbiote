@@ -3,116 +3,258 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
 <title>Symbiote · setup</title>
 <style>
-:root{--bg:#07080a;--glass:rgba(255,255,255,.04);--edge:rgba(255,255,255,.16);--text:#e8eaed;--dim:#9aa0a6;--accent:#7fd4ff;--bad:#ff6b6b;--ok:#7be0a0}
-@media (prefers-color-scheme: light){:root{--bg:#f3f4f6;--glass:rgba(0,0,0,.04);--edge:rgba(0,0,0,.18);--text:#15181c;--dim:#5b6168;--accent:#0b6fa8;--bad:#b3261e;--ok:#17743a}}
+/* Same HUD skin as the brain page: black glass, hairlines, square corners, mono capitals, corner brackets. */
+:root{--void:#02040c;--ice:#7fd8ff;--heat:#a65cff;--text:#e3eeff;--text2:#8fa8cf;--glass:rgba(6,6,8,.62);--line:rgba(255,255,255,.22);--wash:rgba(255,255,255,.07);--bad:#ff6b6b;--ok:#7be0a0;--mono:ui-monospace,"SF Mono","Cascadia Mono",Consolas,"Liberation Mono",monospace;color-scheme:dark}
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,Segoe UI,Arial,sans-serif}
-main{max-width:760px;margin:0 auto;padding:28px 18px 80px}
-h1{font:600 13px/1 ui-monospace,Consolas,monospace;letter-spacing:.18em;text-transform:uppercase;color:var(--dim);margin:0 0 22px}
-h2{font-size:20px;margin:34px 0 6px}
-p{margin:6px 0;color:var(--dim)}
-.card{background:var(--glass);border:1px solid var(--edge);padding:14px 16px;margin:10px 0}
-.card b{display:block;font:600 13px/1 ui-monospace,Consolas,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin-bottom:6px}
-.card span{color:var(--text)}
+html,body{height:100%;margin:0;background:var(--void);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:.01em}
+button,input,select,textarea{font:inherit;color:var(--text);border-radius:0}
+a{color:var(--text2);text-decoration:none}a:hover{color:#fff;text-decoration:underline;text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--ice);outline-offset:2px}
+.mono{font-family:var(--mono);letter-spacing:.16em;text-transform:uppercase}
+
+.shell{display:grid;grid-template-columns:minmax(380px,46%) 1fr;height:100%}
+
+/* ───────── left: one step at a time ───────── */
+.left{position:relative;display:flex;flex-direction:column;min-width:0;height:100%;border-right:1px solid var(--line);overflow:hidden;
+ background:radial-gradient(120% 60% at 0% 0%,rgba(127,216,255,.12),transparent 60%),radial-gradient(90% 50% at 100% 12%,rgba(166,92,255,.12),transparent 62%),#05060a}
+.bar{display:flex;align-items:center;gap:14px;padding:16px 28px;border-bottom:1px solid var(--line);flex:none}
+.bar b{font:700 13px/1 var(--mono);letter-spacing:.34em;color:#fff;padding-right:14px;border-right:1px solid var(--line)}
+.bar span{font:11px/1 var(--mono);letter-spacing:.2em;text-transform:uppercase;color:var(--text2)}
+.bar nav{margin-left:auto;display:flex;gap:16px;font-size:12px}
+.stage{flex:1;overflow-y:auto;padding:30px 28px 18px;scrollbar-width:thin}
+.pane[hidden]{display:none}
+.pane{max-width:560px;animation:rise .32s ease both}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
+.tile{position:relative;width:64px;height:64px;display:grid;place-items:center;margin-bottom:18px;border:1px solid var(--line);
+ background:linear-gradient(145deg,rgba(255,255,255,.14),rgba(255,255,255,.03));box-shadow:0 10px 36px rgba(127,216,255,.16)}
+.tile::before,.tile::after,.corner::before,.corner::after{content:"";position:absolute;width:10px;height:10px;border:2px solid #fff;pointer-events:none}
+.tile::before,.corner::before{left:-1px;top:-1px;border-right:0;border-bottom:0}.tile::after,.corner::after{right:-1px;bottom:-1px;border-left:0;border-top:0}
+.tile svg{width:30px;height:30px;stroke:#fff;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.corner{position:relative}
+h1{margin:0 0 8px;font-size:30px;line-height:1.15;font-weight:650;letter-spacing:-.01em;color:#fff}
+h1:focus{outline:none}
+.lead{margin:0 0 18px;color:var(--text2);font-size:15px}
+h2{margin:0 0 6px;font:600 11px/1.2 var(--mono);letter-spacing:.24em;text-transform:uppercase;color:#fff;padding-bottom:4px;border-bottom:1px solid var(--line)}
+p{margin:6px 0;color:var(--text2)}
+.info{font-size:13px;margin:0 0 8px;color:var(--text2)}
+
+.card{position:relative;background:var(--glass);border:1px solid var(--line);padding:12px 14px;margin:10px 0;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.card b.t{display:block;font:600 11px/1 var(--mono);letter-spacing:.2em;text-transform:uppercase;color:var(--ice);margin-bottom:6px}
+.card span.d{color:var(--text)}
+.kinds .card{display:grid;grid-template-columns:34px 1fr;gap:2px 10px;align-items:baseline}
+.kinds .n{grid-row:1/3;font:600 12px/1 var(--mono);color:var(--text2);letter-spacing:.1em}
+
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
-textarea,select{width:100%;margin-top:10px;padding:10px 12px;background:var(--bg);color:var(--text);border:1px solid var(--edge);font:inherit}
-textarea:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px}
-input[type=text]{flex:1 1 220px;min-width:0;padding:10px 12px;background:transparent;color:var(--text);border:1px solid var(--edge);font:inherit}
-input[type=text]:focus{outline:2px solid var(--accent);outline-offset:1px}
-button{font:inherit;padding:10px 14px;background:transparent;color:var(--text);border:1px solid var(--edge);cursor:pointer}
-button:hover{border-color:var(--accent);color:var(--accent)}
-button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-button.pick.on{border-color:var(--accent);color:var(--accent);background:var(--glass)}
-button.primary{border-color:var(--accent);color:var(--accent)}
-button.x{padding:4px 10px;color:var(--dim)}
-.group{margin-top:18px}
-.group h3{font:600 12px/1 ui-monospace,Consolas,monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin:0 0 6px}
-.item{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid var(--edge);padding:8px 12px;margin:6px 0;background:var(--glass)}
-.item .btns{display:flex;gap:6px;align-items:center}
-.item .count{color:var(--dim);font-size:14px;margin-left:8px}
-.panel{border:1px solid var(--edge);border-top:0;padding:12px;margin:-6px 0 6px}
-.card .info,.panel .info{color:var(--dim);font-size:14px;margin:0 0 8px}
-.panel .apps{max-height:320px;overflow:auto;margin-top:8px;border:1px solid var(--edge)}
-.panel label{display:flex;gap:10px;align-items:center;padding:7px 10px;border-bottom:1px solid var(--edge);cursor:pointer}
-.panel label:last-child{border-bottom:0}
-.panel label small{color:var(--dim);margin-left:auto;font:12px ui-monospace,Consolas,monospace}
-.panel input[type=checkbox]{width:18px;height:18px;flex:none}
-.empty{color:var(--dim);font-style:italic;margin:4px 0}
-#msg{min-height:1.4em;margin-top:10px}
-#msg.ok{color:var(--ok)} #msg.bad{color:var(--bad)}
-.note{border-left:2px solid var(--edge);padding-left:12px;margin-top:26px}
+textarea,select,input[type=text]{width:100%;padding:10px 12px;background:rgba(0,0,0,.5);border:0;border-bottom:1px solid var(--line);font:13px var(--mono);letter-spacing:.03em}
+select option{background:#0a0a0c;color:#fff}
+textarea:focus,select:focus,input[type=text]:focus{border-bottom-color:#fff;outline:none;box-shadow:0 8px 18px -12px rgba(127,216,255,.6)}
+input[type=text]{flex:1 1 220px;min-width:0}
+button{background:transparent;border:1px solid var(--line);padding:9px 14px;min-height:36px;cursor:pointer;font:11px var(--mono);letter-spacing:.14em;text-transform:uppercase;transition:background .15s,border-color .15s}
+button:hover:not(:disabled){background:var(--wash);border-color:rgba(255,255,255,.6)}
+button:disabled{opacity:.4;cursor:default}
+button.pick.on{border-color:#fff;background:var(--wash);color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
+button.primary{background:#fff;color:#000;border-color:#fff;font-weight:700;letter-spacing:.2em}
+button.primary:hover:not(:disabled){background:#cfd6da;border-color:#cfd6da}
+button.x{padding:4px 10px;min-height:28px;color:var(--text2)}
+
+.group{margin-top:16px}
+.group h3{font:600 10px/1 var(--mono);letter-spacing:.24em;text-transform:uppercase;color:var(--text2);margin:0 0 6px}
+.item{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid var(--line);padding:7px 12px;margin:6px 0;background:var(--glass)}
+.item .count{color:var(--text2);font-size:12px;margin-left:8px;font-family:var(--mono)}
+.empty{color:var(--text2);font-style:italic;margin:4px 0;font-size:13px}
+.hint{display:none}
+#newProgram{border-color:var(--ice)}
+
+/* programs: real icons, pressed = lit */
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px}
+.tabs button{padding:6px 12px}
+.tabs button i{font-style:normal;color:var(--text2);margin-left:8px}
+.apps{border:1px solid var(--line);max-height:min(46vh,380px);overflow:auto;background:rgba(0,0,0,.35);scrollbar-width:thin}
+.app{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:0;border-bottom:1px solid rgba(255,255,255,.08);padding:8px 12px;min-height:52px;letter-spacing:.02em;text-transform:none;font-family:inherit;font-size:14px;position:relative}
+.app:last-child{border-bottom:0}
+.app .nm{flex:1;min-width:0}.app .nm b{display:block;font-weight:500;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.app .nm small{display:block;font:11px var(--mono);color:var(--text2);letter-spacing:.04em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.app .ck{width:22px;height:22px;border:1px solid var(--line);display:grid;place-items:center;flex:none;transition:all .18s}
+.app .ck svg{width:14px;height:14px;stroke:#000;fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;opacity:0;transform:scale(.4);transition:all .18s}
+.app.on{background:linear-gradient(90deg,rgba(127,216,255,.16),rgba(127,216,255,.03))}
+.app.on::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--ice)}
+.app.on .ck{background:#fff;border-color:#fff}.app.on .ck svg{opacity:1;transform:none}
+.app.on .ico{box-shadow:0 0 0 1px #fff,0 0 18px rgba(127,216,255,.55);transform:scale(1.06)}
+.app.pop .ico{animation:pop .36s cubic-bezier(.3,1.6,.5,1)}
+@keyframes pop{0%{transform:scale(.8)}60%{transform:scale(1.22)}100%{transform:scale(1.06)}}
+.ico{position:relative;width:34px;height:34px;flex:none;display:grid;place-items:center;overflow:hidden;font:700 14px var(--mono);transition:transform .18s,box-shadow .18s}
+.ico img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;image-rendering:auto;background:rgba(255,255,255,.04)}
+.ico.sm{width:26px;height:26px;font-size:11px}
+.soon{display:flex;gap:12px;align-items:center;margin:0 0 14px;padding:9px 12px;border:1px dashed var(--line);color:var(--text2);opacity:.78;cursor:not-allowed}
+.soon svg{width:20px;height:20px;stroke:var(--text2);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.soon b{display:block;font:600 11px var(--mono);letter-spacing:.18em;text-transform:uppercase;color:var(--text2)}
+.soon span{font-size:13px}
+
+#msg{min-height:1.3em;font-size:13px;padding:0 28px 6px;flex:none}
+#msg.ok{color:var(--ok)}#msg.bad{color:var(--bad)}
+.foot{flex:none;display:flex;align-items:center;gap:14px;padding:14px 28px 20px;border-top:1px solid var(--line)}
+.dots{display:flex;gap:8px;flex:1;justify-content:center}
+.dots button{width:9px;height:9px;min-height:0;padding:0;border-radius:50%;border:1px solid var(--text2);background:transparent}
+.dots button.on{background:#fff;border-color:#fff;transform:scale(1.25)}
+.dots button:hover{border-color:#fff;background:var(--wash)}
+.foot .primary{min-width:140px}
+.note{border-left:2px solid var(--line);padding-left:12px;margin-top:20px;font-size:13px}
+
+/* ───────── right: a glimpse of the brain ───────── */
+.right{position:relative;overflow:hidden;background:radial-gradient(70% 70% at 50% 45%,#0a1530 0%,var(--void) 72%)}
+.right iframe{position:absolute;inset:0;width:100%;height:100%;transform:scale(1.25);transform-origin:50% 46%;border:0;pointer-events:none;opacity:.95;
+ -webkit-mask-image:radial-gradient(75% 70% at 50% 46%,#000 40%,transparent 100%);mask-image:radial-gradient(75% 70% at 50% 46%,#000 40%,transparent 100%)}
+.right .fr{position:absolute;inset:18px;pointer-events:none}
+.right .fr i{position:absolute;width:26px;height:26px;border:2px solid rgba(255,255,255,.75)}
+.right .fr i:nth-child(1){left:0;top:0;border-right:0;border-bottom:0}.right .fr i:nth-child(2){right:0;top:0;border-left:0;border-bottom:0}
+.right .fr i:nth-child(3){left:0;bottom:0;border-right:0;border-top:0}.right .fr i:nth-child(4){right:0;bottom:0;border-left:0;border-top:0}
+.cap{position:absolute;left:46px;top:42px;max-width:min(420px,60%);pointer-events:none}
+.cap .k{font:600 10px/1 var(--mono);letter-spacing:.3em;text-transform:uppercase;color:var(--ice);display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.cap .k::before{content:"";width:6px;height:6px;background:#fff}
+.cap .h{font-size:26px;line-height:1.2;font-weight:650;color:#fff;text-shadow:0 2px 24px #000}
+.cap .s{margin-top:8px;color:var(--text2);text-shadow:0 1px 12px #000;font-size:14px}
+.cap>*{animation:rise .4s ease both}
+.know{position:absolute;left:46px;right:46px;bottom:42px;background:var(--glass);border:1px solid var(--line);padding:12px 14px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);max-height:34%;overflow:auto;scrollbar-width:thin}
+.know::before,.know::after{content:"";position:absolute;width:12px;height:12px;border:2px solid #fff}
+.know::before{left:-1px;top:-1px;border-right:0;border-bottom:0}.know::after{right:-1px;bottom:-1px;border-left:0;border-top:0}
+.know h4{margin:0 0 8px;font:600 10px/1 var(--mono);letter-spacing:.28em;text-transform:uppercase;color:#fff;display:flex;gap:8px;align-items:center}
+.know h4::before{content:"";width:6px;height:6px;background:#fff}
+.know .none{color:var(--text2);font-size:13px}
+.kl{display:flex;align-items:center;gap:10px;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.08)}
+.kl:last-child{border-bottom:0}
+.kl .ln{font-size:13px;color:var(--text);min-width:0;flex:0 1 38%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kl .ln small{font:10px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--text2);margin-left:8px}
+.kl .ic{display:flex;gap:5px;flex-wrap:wrap}
+.kl .ic .ico{animation:pop .4s cubic-bezier(.3,1.6,.5,1) both}
+.kl .more{font:11px var(--mono);color:var(--text2);align-self:center}
+
+@media (max-width:900px){
+ html,body{height:auto}
+ .shell{grid-template-columns:1fr;height:auto}
+ .left{height:auto;overflow:visible;border-right:0}
+ .stage{overflow:visible}
+ .right{order:-1;height:220px}
+ .cap{left:20px;top:20px}.cap .h{font-size:19px}.cap .s,.know{display:none}
+ .bar{padding:12px 18px;flex-wrap:wrap}.stage{padding:24px 18px 12px}.foot{padding:12px 18px 18px}#msg{padding:0 18px 6px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<main>
-<h1>Symbiote &middot; setup</h1>
-<p><a href="/habits" style="color:var(--accent)">What it has learned</a> &nbsp; <a href="/" style="color:var(--accent)">Brain</a></p>
-<div class="card" id="newProgram" hidden></div>
+<div class="shell">
 
-<h2>1. What the four choices mean</h2>
-<p>From time to time Symbiote will ask what you are doing. You will see these four choices. Here is what each one means.</p>
-<div id="explain"></div>
+<section class="left" aria-label="Setup">
+  <div class="bar"><b>SYMBIOTE</b><span>Setup</span>
+    <nav><a href="/habits">What it has learned</a><a href="/">Brain</a></nav></div>
 
-<h2>2. What do you use this computer for?</h2>
-<p>Write the things you do, in your own words, for example <i>coding</i>, <i>logo design</i>, <i>exam revision</i>, <i>invoices</i>. Then pick which of the four choices each one belongs to.</p>
+  <div class="stage" id="stage">
 
-<div class="card">
-  <div class="row">
-    <input type="text" id="name" maxlength="40" placeholder="Write one thing you do" aria-label="One thing you do">
+    <!-- 1 -->
+    <div class="pane" data-step="0">
+      <div class="tile"><svg viewBox="0 0 32 32"><rect x="5" y="5" width="22" height="22" rx="3"/><rect x="11" y="11" width="10" height="10" rx="1.5"/></svg></div>
+      <h1 tabindex="-1">Let's set Symbiote up</h1>
+      <p class="lead">A few short steps. Nothing here is final: you can come back at any time and change or remove anything.</p>
+      <h2>What the four choices mean</h2>
+      <p class="info">From time to time Symbiote will ask what you are doing. You will see these four choices. Here is what each one means.</p>
+      <div id="explain" class="kinds"></div>
+    </div>
+
+    <!-- 2 -->
+    <div class="pane" data-step="1" hidden>
+      <div class="tile"><svg viewBox="0 0 32 32"><path d="M6 9h20M6 16h20M6 23h12"/></svg></div>
+      <h1 tabindex="-1">What do you use this computer for?</h1>
+      <p class="lead">Write the things you do, in your own words, for example <i>coding</i>, <i>logo design</i>, <i>exam revision</i>, <i>invoices</i>. Then pick which of the four choices each one belongs to.</p>
+      <div class="card" id="newProgram" hidden></div>
+      <div class="card">
+        <div class="row"><input type="text" id="name" maxlength="40" placeholder="Write one thing you do" aria-label="One thing you do"></div>
+        <div class="row" id="kinds" role="group" aria-label="Which choice does it belong to?"></div>
+        <div class="row"><button class="primary" id="add">Add</button></div>
+      </div>
+      <div id="list"></div>
+    </div>
+
+    <!-- 3 -->
+    <div class="pane" data-step="2" hidden>
+      <div class="tile"><svg viewBox="0 0 32 32"><rect x="5" y="5" width="9" height="9" rx="1.5"/><rect x="18" y="5" width="9" height="9" rx="1.5"/><rect x="5" y="18" width="9" height="9" rx="1.5"/><rect x="18" y="18" width="9" height="9" rx="1.5"/></svg></div>
+      <h1 tabindex="-1">Which programs do you use?</h1>
+      <p class="lead">Pick a thing you do, then press the programs you use for it. Pressed programs light up and appear in your brain on the right.</p>
+      <div class="soon" aria-disabled="true">
+        <svg viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M4 12v9"/></svg>
+        <div><b>Files &middot; coming later</b><span>Only programs can be picked for now. Other files (documents, folders, PDFs) cannot be selected yet. You will be able to add them later.</span></div>
+      </div>
+      <div class="tabs" id="tabs" role="tablist" aria-label="Things you do"></div>
+      <div id="picker"></div>
+    </div>
+
+    <!-- 4 -->
+    <div class="pane" data-step="3" hidden>
+      <div class="tile"><svg viewBox="0 0 32 32"><path d="M16 5a8 8 0 0 0-4.5 14.6c.7.6 1 1.3 1 2.1v1.3h7v-1.3c0-.8.3-1.5 1-2.1A8 8 0 0 0 16 5z"/><path d="M13 27h6"/></svg></div>
+      <h1 tabindex="-1">Three short questions</h1>
+      <p class="lead">All three are optional. They are saved as soon as you change them.</p>
+      <div class="card"><b class="t">Where do you keep study material?</b>
+        <span class="d">Folders, one per line: a full path, or just a folder name such as <i>School</i>. Leave empty if you do not study on this computer.</span>
+        <textarea id="study" rows="3" aria-label="Study folders, one per line"></textarea>
+        <div class="row" id="places"></div>
+        <p class="info">Symbiote only sees files inside folders you have added to it.</p></div>
+      <div class="card"><b class="t">What do you read PDFs in?</b>
+        <div class="row"><select id="pdf" aria-label="The program you read PDFs in"></select></div></div>
+      <div class="card"><b class="t">How fast should your answers change Symbiote?</b>
+        <span class="d">Symbiote starts with its own rules. Each answer you give moves them toward you.</span>
+        <div class="row" id="speed" role="group" aria-label="How fast your answers change Symbiote"></div></div>
+    </div>
+
+    <!-- 5 -->
+    <div class="pane" data-step="4" hidden>
+      <div class="tile"><svg viewBox="0 0 32 32"><path d="M7 17l6 6 12-13"/></svg></div>
+      <h1 tabindex="-1" id="logs">Send my logs</h1>
+      <p class="lead">You are set up. This last step is only for testers: it packs what Symbiote has recorded so you can send it to the developer.</p>
+      <div class="card"><b class="t">Everything Symbiote has recorded, in one zip</b>
+        <span class="d">This packs all the files Symbiote has saved on this computer (what you did, the guesses, your answers, the logs) into one zip file with a password. <b>Nothing is hidden or filtered in it</b>: window titles, file names and tab addresses are there as recorded. Nothing is sent for you. You send the file yourself.</span>
+        <div class="row"><button class="primary" id="exportGo">Make my zip</button></div>
+        <div id="exportOut" hidden>
+          <p class="info">Your zip is ready: <span id="exportInfo"></span></p>
+          <p class="info">Password (shown only now, write it down or copy it):</p>
+          <div class="row"><code id="exportPw" style="font:20px var(--mono);letter-spacing:.08em;color:#fff"></code><button id="exportCopy">Copy password</button><button id="exportOpen">Show the file</button></div>
+          <p class="info"><b>Send the zip and the password by two different ways</b> (for example the zip by email and the password by message). Sent together, the password protects nothing.</p>
+        </div></div>
+      <p class="note">Nothing here is final. You can come back to this page at any time and change or remove your list.</p>
+    </div>
+
   </div>
-  <div class="row" id="kinds" role="group" aria-label="Which choice does it belong to?"></div>
-  <div class="row"><button class="primary" id="add">Add</button></div>
-</div>
 
-<div id="list"></div>
-
-<h2>3. Three short questions</h2>
-<p>All three are optional. They are saved as soon as you change them.</p>
-
-<div class="card">
-  <b>Where do you keep study material?</b>
-  <span>Folders, one per line: a full path, or just a folder name such as <i>School</i>. Leave empty if you do not study on this computer.</span>
-  <textarea id="study" rows="3" aria-label="Study folders, one per line"></textarea>
-  <div class="row" id="places"></div>
-  <p>Symbiote only sees files inside folders you have added to it.</p>
-</div>
-
-<div class="card">
-  <b>What do you read PDFs in?</b>
-  <div class="row"><select id="pdf" aria-label="The program you read PDFs in"></select></div>
-</div>
-
-<div class="card">
-  <b>How fast should your answers change Symbiote?</b>
-  <span>Symbiote starts with its own rules. Each answer you give moves them toward you.</span>
-  <div class="row" id="speed" role="group" aria-label="How fast your answers change Symbiote"></div>
-</div>
-
-<h2 id="logs">4. Send my logs</h2>
-<div class="card">
-  <b>Everything Symbiote has recorded, in one zip</b>
-  <span>This packs all the files Symbiote has saved on this computer (what you did, the guesses, your answers, the logs) into one zip file with a password. <b>Nothing is hidden or filtered in it</b>: window titles, file names and tab addresses are there as recorded. Nothing is sent for you. You send the file yourself.</span>
-  <div class="row"><button class="primary" id="exportGo">Make my zip</button></div>
-  <div id="exportOut" hidden>
-    <p class="info">Your zip is ready: <span id="exportInfo"></span></p>
-    <p class="info">Password (shown only now, write it down or copy it):</p>
-    <div class="row"><code id="exportPw" style="font-size:20px;letter-spacing:.08em"></code><button id="exportCopy">Copy password</button><button id="exportOpen">Show the file</button></div>
-    <p class="info"><b>Send the zip and the password by two different ways</b> (for example the zip by email and the password by message). Sent together, the password protects nothing.</p>
+  <div id="msg" role="status" aria-live="polite"></div>
+  <div class="foot">
+    <button id="back">Back</button>
+    <div class="dots" id="dots" role="group" aria-label="Steps"></div>
+    <button class="primary" id="next">Continue</button>
   </div>
+</section>
+
+<aside class="right" aria-label="A glimpse of your brain">
+  <iframe src="/?glimpse=1" title="A live glimpse of your Symbiote brain" tabindex="-1" aria-hidden="true"></iframe>
+  <div class="fr"><i></i><i></i><i></i><i></i></div>
+  <div class="cap" id="cap"></div>
+  <div class="know" id="know" aria-live="polite"></div>
+</aside>
+
 </div>
-
-<div id="msg" role="status" aria-live="polite"></div>
-
-<p class="note">Nothing here is final. You can come back to this page at any time and change or remove your list. Press <b>Programs</b> next to a thing you do to choose which programs you use for it.</p>
-</main>
 
 <script>
 (function(){
 var PROGRAM=(new URLSearchParams(location.search).get('program')||'').toLowerCase();
 if(!/^[^\\\/]{1,76}\.exe$/.test(PROGRAM))PROGRAM='';
-var TOKEN='', DATA=null, setup={labels:[]}, kind='', COUNTS={}, APPS=null, openName='', filterText='';
+var TOKEN='', DATA=null, setup={labels:[]}, kind='', COUNTS={}, APPS=null, active='', filterText='', step=0;
+var STEPS=[
+ ['Your computer, as a brain','Every place Symbiote watches becomes memory. This is a live glimpse of yours.'],
+ ['What you do, in your words','Each thing you write becomes a label Symbiote can learn to recognise.'],
+ ['Programs light the way','The programs you press are tied to what you do, so Symbiote needs fewer guesses.'],
+ ['A little context goes a long way','Study folders, your PDF reader and how fast answers change it.'],
+ ['All set','Come back to this page whenever you want to change something.']
+];
 function $(id){return document.getElementById(id)}
 function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
 function say(t,cls){var m=$('msg');m.textContent=t||'';m.className=cls||''}
@@ -123,10 +265,62 @@ async function api(p,o){
   if(!r.ok)throw new Error(j.error||('Something went wrong ('+r.status+')'));
   return j;
 }
+
+/* ───────── steps ───────── */
+var panes=[].slice.call(document.querySelectorAll('.pane'));
+function drawDots(){
+  var box=$('dots');box.textContent='';
+  STEPS.forEach(function(s,i){
+    var b=document.createElement('button');b.type='button';b.className=i===step?'on':'';
+    b.setAttribute('aria-label','Step '+(i+1)+' of '+STEPS.length);if(i===step)b.setAttribute('aria-current','step');
+    b.onclick=function(){go(i)};box.appendChild(b);
+  });
+}
+function drawCap(){
+  var c=$('cap');c.textContent='';
+  c.appendChild(el('div','k','Step '+(step+1)+' / '+STEPS.length));
+  c.appendChild(el('div','h',STEPS[step][0]));
+  c.appendChild(el('div','s',STEPS[step][1]));
+}
+function go(n,noFocus){
+  step=Math.max(0,Math.min(STEPS.length-1,n));
+  panes.forEach(function(p,i){p.hidden=i!==step});
+  $('back').disabled=step===0;
+  $('next').textContent=step===STEPS.length-1?'Finish':'Continue';
+  drawDots();drawCap();say('');
+  $('stage').scrollTop=0;
+  if(step===2){drawTabs();drawPicker();loadApps()}
+  if(!noFocus){var h=panes[step].querySelector('h1');if(h)h.focus({preventScroll:true})}
+}
+$('back').onclick=function(){go(step-1)};
+$('next').onclick=function(){if(step===STEPS.length-1){location.href='/'}else go(step+1)};
+
+/* ───────── icons ───────── */
+function hue(s){var h=0;for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))%360;return h}
+function appInfo(exe){
+  var a=APPS&&APPS.apps&&APPS.apps.filter(function(x){return x.exe===exe})[0];
+  return a||{exe:exe,name:exe.replace(/\.exe$/,''),installed:false,seen_secs:0};
+}
+function icon(a,small){
+  var h=hue(a.exe);
+  var d=el('span','ico'+(small?' sm':''),(a.name||a.exe).trim().charAt(0).toUpperCase());
+  d.style.background='hsla('+h+',60%,55%,.18)';d.style.color='hsl('+h+',75%,72%)';d.style.border='1px solid hsla('+h+',60%,65%,.5)';
+  d.setAttribute('aria-hidden','true');
+  if(APPS&&APPS.icons){
+    var im=document.createElement('img');im.alt='';im.loading='lazy';im.decoding='async';
+    im.src='/api/app-icon?exe='+encodeURIComponent(a.exe)+'&t='+encodeURIComponent(TOKEN);
+    im.onerror=function(){im.remove()};
+    im.onload=function(){d.style.border='1px solid var(--line)';d.style.background='rgba(255,255,255,.06)';d.firstChild.nodeValue=''};
+    d.appendChild(im);
+  }
+  return d;
+}
+
+/* ───────── step 1 and 2 ───────── */
 function drawExplain(){
   var box=$('explain');box.textContent='';
-  DATA.kinds.forEach(function(k){
-    var c=el('div','card');c.appendChild(el('b',null,DATA.names[k]));c.appendChild(el('span',null,DATA.explain[k]));box.appendChild(c);
+  DATA.kinds.forEach(function(k,i){
+    var c=el('div','card');c.appendChild(el('span','n','0'+(i+1)));c.appendChild(el('b','t',DATA.names[k]));c.appendChild(el('span','d',DATA.explain[k]));box.appendChild(c);
   });
 }
 function drawKinds(){
@@ -138,78 +332,113 @@ function drawKinds(){
     box.appendChild(b);
   });
 }
+function countText(lb){return lb.apps.length?(lb.apps.length+(lb.apps.length===1?' program':' programs')):'no programs yet'}
 function drawList(){
   var box=$('list');box.textContent='';
-  var any=false;
   DATA.kinds.forEach(function(k){
     var g=el('div','group');g.appendChild(el('h3',null,DATA.names[k]));
     var n=0;
     setup.labels.forEach(function(lb,i){
       if(lb.kind!==k)return;
-      n++;any=true;
+      n++;
       var it=el('div','item');
       var left=el('span',null,lb.name);
       var cnt=el('span','count',countText(lb));COUNTS[lb.name]=cnt;
       left.appendChild(cnt);it.appendChild(left);
-      var btns=el('span','btns');
-      var pb=el('button','x',openName===lb.name?'Hide programs':'Programs');pb.type='button';
-      pb.setAttribute('aria-expanded',openName===lb.name?'true':'false');
-      pb.onclick=function(){openName=(openName===lb.name)?'':lb.name;filterText='';drawList();if(openName)loadApps()};
+      var btns=el('span');btns.style.cssText='display:flex;gap:6px';
+      var pb=el('button','x','Programs');pb.type='button';pb.onclick=function(){active=lb.name;go(2)};
       var x=el('button','x','Remove');x.type='button';x.setAttribute('aria-label','Remove '+lb.name);
-      x.onclick=function(){if(openName===lb.name)openName='';setup.labels.splice(i,1);save('Removed.')};
+      x.onclick=function(){if(active===lb.name)active='';setup.labels.splice(i,1);save('Removed.')};
       btns.appendChild(pb);btns.appendChild(x);it.appendChild(btns);g.appendChild(it);
-      if(openName===lb.name)g.appendChild(panel(lb));
     });
     if(!n)g.appendChild(el('div','empty','Nothing here yet.'));
     box.appendChild(g);
   });
 }
-function countText(lb){return lb.apps.length?(lb.apps.length+(lb.apps.length===1?' program':' programs')):'no programs yet'}
-function panel(lb){
-  var p=el('div','panel');
-  var info=el('p','info','Tick the programs you use for "'+lb.name+'". Typing only narrows the list; it never guesses.');
-  p.appendChild(info);
-  if(!APPS){p.appendChild(el('p','info','Loading the list of programs...'));return p}
-  if(APPS.error){p.appendChild(el('p','info',APPS.error));return p}
-  APPS.notes.forEach(function(t){p.appendChild(el('p','info',t))});
-  p.appendChild(el('p','info','Found '+APPS.counts.total+' programs: '+APPS.counts.installed+' installed, '+APPS.counts.seen+' seen running.'));
+
+/* ───────── step 3: the programs ───────── */
+function activeLabel(){
+  var l=setup.labels.filter(function(x){return x.name===active})[0];
+  if(!l){l=setup.labels[0]||null;active=l?l.name:''}
+  return l;
+}
+function drawTabs(){
+  var box=$('tabs');box.textContent='';
+  activeLabel();
+  setup.labels.forEach(function(lb){
+    var b=el('button','pick'+(lb.name===active?' on':''),lb.name);b.type='button';
+    b.setAttribute('role','tab');b.setAttribute('aria-selected',lb.name===active?'true':'false');
+    b.appendChild(el('i',null,String(lb.apps.length)));
+    b.onclick=function(){active=lb.name;filterText='';drawTabs();drawPicker()};
+    box.appendChild(b);
+  });
+}
+function drawPicker(){
+  var host=$('picker');host.textContent='';
+  var lb=activeLabel();
+  if(!lb){
+    host.appendChild(el('p','empty','You have not written anything you do yet. Go back one step and add one, then come here to pick its programs.'));
+    return;
+  }
+  if(!APPS){host.appendChild(el('p','info','Loading the list of programs...'));return}
+  if(APPS.error){host.appendChild(el('p','info',APPS.error));return}
+  APPS.notes.forEach(function(t){host.appendChild(el('p','info',t))});
+  host.appendChild(el('p','info','Found '+APPS.counts.total+' programs: '+APPS.counts.installed+' installed, '+APPS.counts.seen+' seen running.'));
   var f=document.createElement('input');f.type='text';f.id='appfilter';f.placeholder='Type to narrow the list';f.value=filterText;
   f.setAttribute('aria-label','Narrow the list of programs');
   var box=el('div','apps');
   f.addEventListener('input',function(){filterText=f.value;fill(lb,box)});
-  p.appendChild(f);p.appendChild(box);fill(lb,box);
-  return p;
+  host.appendChild(f);host.appendChild(el('div',null)).style.height='8px';host.appendChild(box);fill(lb,box);
 }
 function fill(lb,box){
   box.textContent='';
   var q=filterText.trim().toLowerCase();
-  var chosen=lb.apps.slice();
-  var list=[];
-  chosen.forEach(function(exe){
-    var a=APPS.apps.filter(function(x){return x.exe===exe})[0]||{exe:exe,name:exe,installed:false,seen_secs:0};
-    list.push(a);
-  });
-  APPS.apps.forEach(function(a){if(chosen.indexOf(a.exe)<0)list.push(a)});
+  var list=[],seen={};
+  lb.apps.forEach(function(exe){seen[exe]=1;list.push(appInfo(exe))});
+  APPS.apps.forEach(function(a){if(!seen[a.exe])list.push(a)});
   var shown=0;
   list.forEach(function(a){
     var on=lb.apps.indexOf(a.exe)>=0;
     if(q&&!on&&a.name.toLowerCase().indexOf(q)<0&&a.exe.indexOf(q)<0)return;
     if(shown>=200)return;
     shown++;
-    var row=document.createElement('label');
-    var c=document.createElement('input');c.type='checkbox';c.checked=on;
-    c.onchange=function(){
-      var i=lb.apps.indexOf(a.exe);
-      if(c.checked&&i<0)lb.apps.push(a.exe);
-      if(!c.checked&&i>=0)lb.apps.splice(i,1);
+    var b=document.createElement('button');b.type='button';b.className='app'+(on?' on':'');
+    b.setAttribute('aria-pressed',on?'true':'false');
+    b.appendChild(icon(a));
+    var nm=el('span','nm');nm.appendChild(el('b',null,a.name));nm.appendChild(el('small',null,a.exe));b.appendChild(nm);
+    var ck=el('span','ck');ck.innerHTML='<svg viewBox="0 0 16 16"><path d="M3 8.5l3.2 3.2L13 4.8"/></svg>';b.appendChild(ck);
+    b.onclick=function(){
+      var i=lb.apps.indexOf(a.exe),nowOn=i<0;
+      if(nowOn)lb.apps.push(a.exe);else lb.apps.splice(i,1);
+      b.classList.toggle('on',nowOn);b.setAttribute('aria-pressed',nowOn?'true':'false');
+      b.classList.remove('pop');if(nowOn){void b.offsetWidth;b.classList.add('pop')}
       if(COUNTS[lb.name])COUNTS[lb.name].textContent=countText(lb);
+      var t=document.querySelector('#tabs .on i');if(t)t.textContent=String(lb.apps.length);
+      drawKnow();
       save('Saved.',false);
     };
-    row.appendChild(c);row.appendChild(el('span',null,a.name));row.appendChild(el('small',null,a.exe));
-    box.appendChild(row);
+    box.appendChild(b);
   });
   if(!shown)box.appendChild(el('div','empty','No program matches. Clear the box to see them all.'));
 }
+
+/* ───────── right side: what Symbiote knows so far ───────── */
+function drawKnow(){
+  var box=$('know');box.textContent='';
+  box.appendChild(el('h4',null,'What Symbiote knows so far'));
+  if(!setup.labels.length){box.appendChild(el('div','none','Nothing yet. What you choose will appear here.'));return}
+  setup.labels.forEach(function(lb){
+    var r=el('div','kl');
+    var n=el('span','ln',lb.name);n.appendChild(el('small',null,DATA?DATA.names[lb.kind]:lb.kind));r.appendChild(n);
+    var ic=el('span','ic');
+    lb.apps.slice(0,8).forEach(function(exe){ic.appendChild(icon(appInfo(exe),true))});
+    if(lb.apps.length>8)ic.appendChild(el('span','more','+'+(lb.apps.length-8)));
+    if(!lb.apps.length)ic.appendChild(el('span','more','no programs yet'));
+    r.appendChild(ic);box.appendChild(r);
+  });
+}
+
+/* ───────── step 4 ───────── */
 var SPEEDS=[['slow','Slowly'],['normal','Normal'],['fast','Quickly']];
 function drawSpeed(){
   var box=$('speed');box.textContent='';
@@ -246,16 +475,16 @@ function drawQuestions(){
 }
 $('study').addEventListener('change',function(){setup.study_folders=studyLines();save('Saved.',false)});
 $('pdf').addEventListener('change',function(){setup.pdf_program=$('pdf').value;save('Saved.',false)});
+
 async function loadApps(){
   if(APPS&&!APPS.error)return;
   try{APPS=await api('/api/apps')}catch(e){APPS={error:'Could not load the list of programs: '+e.message}}
-  drawList();drawPdf();
-  var f=$('appfilter');if(f)f.focus();
+  drawPicker();drawPdf();drawKnow();
 }
 async function save(okText,redraw){
   try{
     var j=await api('/api/setup',{method:'POST',body:{setup:setup}});
-    if(redraw!==false){setup=j.setup;drawList()}say(okText||'Saved.','ok');
+    if(redraw!==false){setup=j.setup;drawList();drawTabs();if(step===2)drawPicker();drawKnow()}say(okText||'Saved.','ok');
   }catch(e){say(e.message,'bad')}
 }
 function add(){
@@ -264,12 +493,16 @@ function add(){
   if(!kind){say('Now pick one of the four choices for it.','bad');return}
   if(name.toLowerCase()==='other'){say('"Other" is already in the list for you. Please use another word.','bad');return}
   if(setup.labels.some(function(l){return l.name.toLowerCase()===name.toLowerCase()})){say('That one is already on your list.','bad');return}
+  var hadProgram=!!PROGRAM;
   setup.labels.push({name:name,kind:kind,apps:PROGRAM?[PROGRAM]:[]});
+  active=name;
   if(PROGRAM){PROGRAM='';$('newProgram').hidden=true}
   $('name').value='';kind='';drawKinds();
-  save('Added.');
+  save('Added.').then(function(){if(hadProgram)go(2)});
 }
 $('add').onclick=add;
+
+/* ───────── step 5: send my logs ───────── */
 $('exportGo').onclick=async function(){
   var b=$('exportGo');b.disabled=true;say('Making the zip...');
   try{
@@ -286,24 +519,26 @@ $('exportCopy').onclick=function(){
 $('exportOpen').onclick=async function(){
   try{var r=await api('/api/export/open',{method:'POST',body:{}});say(r.opened?'':'Could not open the folder. Look in the exports folder inside .symbiote.',r.opened?'':'bad')}catch(e){say(e.message,'bad')}
 };
+
 // The mascot can add a program to your lists while this page is open; read them again so a save here cannot undo it.
 window.addEventListener('focus',async function(){
   if(!DATA||document.activeElement===$('study'))return;
-  try{setup=(await api('/api/setup')).setup;drawList();drawQuestions()}catch(e){}
+  try{setup=(await api('/api/setup')).setup;drawList();drawTabs();if(step===2)drawPicker();drawQuestions();drawKnow()}catch(e){}
 });
 $('name').addEventListener('keydown',function(e){if(e.key==='Enter')add()});
+
 (async function boot(){
+  drawDots();drawCap();$('back').disabled=true;
   try{
     TOKEN=(await (await fetch('/api/session')).json()).token;
     DATA=await api('/api/setup');setup=DATA.setup;
-    drawExplain();drawKinds();drawList();drawQuestions();
-    if(location.hash==='#logs')$('logs').scrollIntoView();
+    drawExplain();drawKinds();drawList();drawQuestions();drawKnow();
     if(PROGRAM){
       var np=$('newProgram');np.hidden=false;
-      np.textContent='You said '+PROGRAM+' is for something new. Write it under question 2, pick a choice and press Add: the program goes with it.';
-      $('name').focus();
-    }
-    try{APPS=await api('/api/apps');drawPdf()}catch(e){say('Could not load the list of programs: '+e.message,'bad')}
+      np.textContent='You said '+PROGRAM+' is for something new. Write it below, pick a choice and press Add: the program goes with it.';
+      go(1,true);$('name').focus();
+    }else if(location.hash==='#logs'){go(STEPS.length-1,true)}
+    try{APPS=await api('/api/apps');drawPdf();drawKnow();if(step===2){drawTabs();drawPicker()}}catch(e){say('Could not load the list of programs: '+e.message,'bad')}
   }catch(e){
     say('Symbiote is not running, so this page cannot load your list. Start Symbiote and refresh this page.','bad');
   }

@@ -67,3 +67,42 @@ def test_api_apps_needs_token_and_returns_the_list(home, monkeypatch, tmp_path):
         assert code == 200 and j['apps'][0]['exe'] == 'code.exe' and j['counts']['seen'] == 1
     finally:
         server.shutdown(); server.server_close(); d.shutdown()
+
+
+def test_icons_only_for_known_programs_and_never_a_path(tmp_path):
+    import symbiote_icons as ic
+    top = tmp_path / 'Programs'
+    top.mkdir()
+    make_lnk(str(top / 'Photoshop.lnk'), r'C:\Program Files\Adobe\Photoshop.exe')
+    seen_paths = []
+    reader = lambda path: (seen_paths.append(path) or (2, 1, bytes([255, 0, 0, 255, 0, 255, 0, 255])))
+    icons = ic.Icons(sw.parse_lnk_target, lambda: [str(top)], reader=reader, path_values=lambda: {'notepad.exe': r'C:\Windows\notepad.exe'})
+    assert icons.path_for('Photoshop.exe') == r'C:\Program Files\Adobe\Photoshop.exe'
+    assert icons.path_for('notepad.exe') == r'C:\Windows\notepad.exe'
+    assert icons.path_for('..\\..\\secret.exe') is None and icons.path_for('/etc/passwd') is None and icons.path_for('x.txt') is None
+    png = icons.png('photoshop.exe')
+    assert png[:8] == b'\x89PNG\r\n\x1a\n' and icons.png('photoshop.exe') is png and seen_paths == [r'C:\Program Files\Adobe\Photoshop.exe']
+    assert icons.png('unknown.exe') is None and icons.png('../x.exe') is None
+
+
+def test_old_icons_without_alpha_use_the_mask():
+    import symbiote_icons as ic
+    colour = bytes([10, 20, 30, 0, 40, 50, 60, 0])           # blue, green, red, no alpha
+    mask = bytes([0, 0, 0, 0, 255, 255, 255, 0])             # first pixel solid, second see-through
+    assert ic.bgra_to_rgba(colour, mask) == bytes([30, 20, 10, 255, 60, 50, 40, 0])
+    assert ic.bgra_to_rgba(bytes([1, 2, 3, 200]), None) == bytes([3, 2, 1, 200])
+
+
+def test_api_app_icon_needs_token_and_is_404_when_there_is_none(home, monkeypatch, tmp_path):
+    d = sw.Daemon()
+    server = sw.make_server(d, 18900)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        P = d.port
+        assert call(P, '/api/app-icon?exe=code.exe')[0] in (401, 403)
+        t = call(P, '/api/session')[1]['token']
+        assert call(P, '/api/app-icon?exe=code.exe', token=t)[0] == 404
+        assert call(P, '/api/app-icon?exe=..%5C..%5Cx.exe', token=t)[0] == 404
+        assert 'icons' in call(P, '/api/apps', token=t)[1]
+    finally:
+        server.shutdown(); server.server_close(); d.shutdown()

@@ -20,6 +20,7 @@ import symbiote_supervisor
 import symbiote_browser
 import symbiote_front
 import symbiote_apps
+import symbiote_icons
 import symbiote_input
 import symbiote_device
 
@@ -1789,6 +1790,17 @@ def parse_lnk_target(path):
         return None
 
 
+_ICONS = None
+
+
+def program_icons():
+    """The one icon reader for this run (it remembers what it has read)."""
+    global _ICONS
+    if _ICONS is None:
+        _ICONS = symbiote_icons.Icons(parse_lnk_target, symbiote_apps.start_menu_dirs)
+    return _ICONS
+
+
 def recent_opens(since, state):
     """Yield (absolute_path, time) for files the OS says were opened after `since`."""
     res = []
@@ -2329,7 +2341,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
             import symbiote_habits
             return self._send(200, symbiote_habits.report(symbiote_paths.data_dir(), Clock.now()))
         if method == 'GET' and path == '/api/apps':
-            return self._send(200, symbiote_apps.program_list(os.path.join(symbiote_front.LOG_DIR, 'front.jsonl'), parse_lnk_target))
+            res = symbiote_apps.program_list(os.path.join(symbiote_front.LOG_DIR, 'front.jsonl'), parse_lnk_target)
+            res['icons'] = symbiote_icons.available()          # the page asks for real icons only where they can be read
+            return self._send(200, res)
+        if method == 'GET' and path == '/api/app-icon':
+            png = program_icons().png(g('exe', ''))
+            if png is None:
+                raise FileNotFoundError('no icon for that program')
+            return self._send(200, ctype='image/png', raw=png)
         if method == 'POST' and path == '/api/setup':
             K = checkin_code()
             return self._send(200, {'setup': K.save_setup(SETUP_FILE, self._body().get('setup'))})
