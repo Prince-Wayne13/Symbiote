@@ -19,7 +19,7 @@
 |---|---|---|
 | Every month | Run `learning/perf_check.py` on the real diary and add a line to the speed log below | R-4 |
 | After DC5 (real week of data) | Do the "links" box and the "what comes after what" box both help? | R-3 |
-| After DC1 (first real live signals run) | Which signals really showed up, and does each meaning match what you did? Run the tests in `Live Signals Test Cases.md`. | R-7 |
+| After DC1 (first real live signals run) | Which signals really showed up, and does each meaning match what you did? Run the tests in `archive/Live Signals Test Cases.md`. | R-7 |
 | After DC1 (first real live signals run) | Is 5 minutes the right length for one row? (test B3) | R-2 |
 | When the diary passes 50 MB, or the speed check says TOO SLOW | Time to build the compact memory | R-4, R-5 |
 | Before any saving of notes is built | Read the safety list in R-6 | R-6 |
@@ -33,11 +33,12 @@
 | After the first week of real answers | Are the clue strengths right? Is any "obvious" clue too weak, or any weak clue too loud? | R-17 |
 | After the first week of real answers | Does the second opinion from Me beat the counting version on your recent answers? | R-17 |
 | When you first try Brave | Does the extension load, report split view and detect PDFs? | R-16 |
-| After you run the new extension (0.2.0) | Does a PDF in Chrome show as `pdf`, and does split view show `layout: split`? (tests F1 to F4 in `Live Signals Test Cases.md`) | R-15 |
+| After you run the new extension (0.2.0) | Does a PDF in Chrome show as `pdf`, and does split view show `layout: split`? (tests F1 to F4 in `archive/Live Signals Test Cases.md`) | R-15 |
 
 ## The register
 
 ### R-1: When do the calculating programs run?
+- **Now (R-22, 7 Dec 2026):** the watcher runs measure, learn and guess once a day.
 - **Verdict (FACT):** Only when you start them by hand. The watcher only writes the diary. It never starts them.
 - **Touches:** `symbiote_watch.py`, `symbiote_algos.py`, DC2 and DC3.
 
@@ -45,7 +46,7 @@
 - **Proposed:** Add them under the file table or as extra file columns.
 - **You argued:** Many signals are not about any file, and they are also needed for habits.
 - **Verdict (DECIDED):** Two tables side by side. The **file table** has one row per file. The **time table** has one row per stretch of time and holds how you work. A time row points to a file only when one was in front, and to nothing otherwise.
-- **Stretch length (DECIDED, 5 Dec 2026):** One row covers 5 minutes. Recheck after the first real live signals run (DC1) with test B3 in `Live Signals Test Cases.md`.
+- **Stretch length (DECIDED, 5 Dec 2026):** One row covers 5 minutes. Recheck after the first real live signals run (DC1) with test B3 in `archive/Live Signals Test Cases.md`.
 - **Time table columns agreed so far (5 Dec 2026):**
   - Group 1, when and where: start time, file code (empty when no file was in front), program name.
   - Group 2, how you used the computer: key presses (kind of key only), mouse moves and clicks, scrolling, program switches, sound seconds, idle seconds.
@@ -61,7 +62,7 @@
   4. Always end the list with "something else" (you type) and "skip".
 - **Limit of the swap check:** it only tests position between the top two. It cannot tell whether seeing a guess at all steers you. Recheck after the first real day of answers (test C1 and C2).
 - **Still OPEN inside this:** any other columns. (The list of options is now decided: R-13.)
-- **Tests:** `Live Signals Test Cases.md` holds the tests to run after the first build.
+- **Tests:** `archive/Live Signals Test Cases.md` holds the tests to run after the first build.
 - **Touches:** Design Document (data catalog, 5.15), Emergent Pipeline (DC2 to DC4).
 
 ### R-3: Are the "links" box and the "what comes after what" box the same thing?
@@ -101,6 +102,7 @@ Remember these before building R-5.
 - Do a full rebuild now and then and compare it with the saved version.
 
 ### R-7: Which meanings are only guesses?
+- **Now:** designed and built (R-10 to R-14).
 - **Raised by you:** Sound with no typing or mouse could be music, not studying.
 - **Facts from the code:** Live signals does not use the microphone. It asks Windows which program is playing sound. "Sound with no touching" is marked in the code as a medium-confidence guess, and counts as studying only if the program is on your study list.
 - **Verdict (OPEN):** Every guessed meaning must be labelled as a guess until your own answers confirm it. Your wish: ask "what are you doing?" every 10 to 15 minutes with tappable options plus a typed answer, and use the answers to check and train. Not yet designed.
@@ -127,9 +129,10 @@ Remember these before building R-5.
 - **Numbers are guesses:** How long a pause counts, how long to wait, how many ignores. Tune them on real days.
 - **Recheck:** After the first real day of answers, count how many were ignored and at what moments.
 - **Full-screen (OPEN, 5 Dec 2026):** You said full-screen does not mean anything. The `fullscreen_media` rule (30+ s full-screen = video, game or presentation, no nudges, not idle) should be dropped or weakened. Not yet changed in the rules file.
-- **Possible clash:** `symbiote_meaning_rules.md` says nudges are held during deep focus (deep_focus), Focus Assist (focus_assist) and full-screen media (fullscreen_media). Those rules are about nudges. The check-in question is not a nudge, so it is allowed through. Say so in that file so the two documents do not read as contradicting each other.
+- **Possible clash:** `archive/symbiote_meaning_rules.md` says nudges are held during deep focus (deep_focus), Focus Assist (focus_assist) and full-screen media (fullscreen_media). Those rules are about nudges. The check-in question is not a nudge, so it is allowed through. Say so in that file so the two documents do not read as contradicting each other.
 
 ### R-11: Privacy rules dropped
+- **Now (R-20, 7 Dec 2026):** the code items below are switched off.
 - **You said (5 Dec 2026):** Drop privacy rules entirely from all documents. They will be reviewed later, and the full privacy section (what data not to get, what not to save and why, what not to export) will be written once, in the agreements.
 - **Verdict (DECIDED):** All privacy rules are removed from the documents. Each document starts with the standing line "do not limit yourself on privacy". Safety rules that are not privacy (the API only on this PC with a token, writes only inside `_symbiote/`, path checks) stay.
 - **Still in the code, not yet changed:** the name rules that mark files as sensitive and never open them (`symbiote_watch.py`, `symbiote_algos.py`, their tests and the schema columns), and the window reader that drops titles of non-editor programs. The documents no longer require these. Whether to switch them off in the code is OPEN.
@@ -139,7 +142,7 @@ Remember these before building R-5.
 ### R-12: Rules are clues, not verdicts
 - **You said (5 Dec 2026):** The reason we collect lots of data is not just to use pairs. We want linked data to build better probability spreads. If a guess is wrong that is fine, it should learn. Check after a week.
 - **Verdict (DECIDED):** A meaning rule no longer says "you are stuck". It is one **clue**. Symbiote adds up all the clues that are on and gives a **spread of chances** over the options (for example 45% Learning, 25% Resting, 15% Stuck). Thin data gives a flat spread, so it does not pretend to know. Your check-in answers are the marks that change how much each clue counts. The old thresholds (8 backspaces, 20 s still cursor and so on) are only the starting opinion.
-- **Structure:** six layers (Read, Measure, Clue, Pair, Combine, Learn). Each layer reads only the one below. Every guess saves a receipt (measures, clues that fired, weights used) so a wrong guess is traced bottom up and stopped at the first wrong layer. Full text: `Algorithm Structure.md`.
+- **Structure:** six layers (Read, Measure, Clue, Pair, Combine, Learn). Each layer reads only the one below. Every guess saves a receipt (measures, clues that fired, weights used) so a wrong guess is traced bottom up and stopped at the first wrong layer. Full text: `archive/Algorithm Structure.md`.
 - **Costs, said plainly:** the first days are close to guessing; clues that are one event (still cursor + no typing + sound) can make it too sure, so they are grouped in families; rare answers like "stuck" need many taps.
 - **Still true:** the bubble shows the order only, not percentages, until tests show the percentages are honest.
 - **Open (guess):** the "half weight inside a family" number.
@@ -152,7 +155,7 @@ Remember these before building R-5.
 - **Your own words:** coding, logo design, exam revision and so on are second-level **labels** set once in setup (R-14). They are not buttons (superseded by R-19: they are a second row in the same bubble). The guess line can read "Doing (logo design)".
 - **Weak spots:** "Doing" says little by itself; Doing and Resting can look alike in the data (scrolling messages). The program lists, what came just before, time of day and the check-in itself are what separate them.
 - **Recheck:** after the first week of answers (see the Recheck list).
-- **Touches:** `Symbiote Handoff.md` (Options line), `Algorithm Structure.md`, the check-in mock-up (needs the new words).
+- **Touches:** `archive/Symbiote Handoff.md` (Options line), `archive/Algorithm Structure.md`, the check-in mock-up (needs the new words).
 
 ### R-14: Setup lists what you use the PC for, and which apps
 - **You said (5 Dec 2026):** Setup should ask what you use your PC for, then which apps you use for each thing; when a program name arrives from the signals it is matched to that list. Searching by typing could do the wrong thing, so let Windows list the apps and you choose. Other people study in Edge, so browsers need a proper fix.
@@ -216,7 +219,7 @@ Remember these before building R-5.
   10. **The brain page gets two sides with a flip between them.** The **Files side** is what it is today (files, heat, links). The **Habits side** shows how habits are being learned from the data: links, heat, the whys (which clues and answers support a habit), the times, and the summaries.
 - **OPEN:** exactly what the Habits side draws and how it flips (a tab, or a card that turns over); what counts as "obvious" and how much more it weighs; whether the Algos "equal at first" starting chance should stay equal (my reading: the base chance is only the starting point and the evidence moves it; you may mean it should start unequal); the exact folder clues.
 - **Costs, said plainly:** a clue marked "obvious" that is wrong will be too sure, so every clue strength is a guess to check after a week; habits shown from few answers can look like facts, so each habit must say how many answers are behind it; a second learner next to counting is more to build and watch.
-- **Touches:** `Algorithm Structure.md` (L3, L4, L5), Design Document 5.14, 5.16, 8.13, 8.17 and the viewer contract (5.8), `symbiote_me.py`, `symbiote_algos.py`, `symbiote-brain.html`, `What I want to see now.md`.
+- **Touches:** `archive/Algorithm Structure.md` (L3, L4, L5), Design Document 5.14, 5.16, 8.13, 8.17 and the viewer contract (5.8), `symbiote_me.py`, `symbiote_algos.py`, `symbiote-brain.html`, `archive/What I want to see now.md`.
 
 ### R-18: Keep the word list now, score it later, and save what is needed to score it (6 Dec 2026)
 - **You said:** The keywords must be tight, because a mistake is costly. Think of videos like highlights too. Make the list now and score it later, as long as we collect the data on what each clue scored, so performance can be checked.
@@ -232,6 +235,24 @@ Remember these before building R-5.
 - **Risk:** saving titles for the misses is more data on disk; it is a review log, separate from the time table, and you said privacy rules are dropped for now (R-11).
 - **Not checked:** the list has not been run on your real week of titles. The 11 tests use titles I wrote, plus your 5 Dec YouTube sample.
 - **Touches:** `learning/title_words.json`, `learning/title_words.py`, `tests/test_title_words.py`, Algorithm Structure section 7 (receipt), Design 5.16 stage I.
+
+### R-20: The sensitive-file feature is removed (7 Dec 2026)
+- **You said:** "0.4 sensitive drop."
+- **Verdict (DECIDED, built):** No file is treated differently because of its name: it is shown, searched, read (if it is a note) and compared for duplicates like any other. The Downloads profile still reads no file text. The old window probe that dropped titles moved to `legacy/` (the live reader already kept all titles).
+- **Cost, said plainly:** names such as "passport scan" or "bank statement" now appear on screen. This matters once other people test it (agreement text, SH8).
+
+### R-21: A labelled answer counts more (7 Dec 2026)
+- **You said:** your idea: an answer with a label should count more than one without.
+- **Verdict (DECIDED, built):** when you tap one of your own labels, that answer counts 1.5 times for the clues that were on. "Other" is not a label. The past rate of each option counts every answer once, so having labels for Doing but not Resting does not tilt it. The 1.5 is a guess (B-14).
+
+### R-22: The loop runs itself, and a guess is only about now (7 Dec 2026)
+- **Found:** nothing ran measure, guess or learn unless started by hand; the check-in ignored what had been learned; on 7 Dec it showed a guess made from data 14 hours old.
+- **Verdict (built; my choice, change if wrong):** the watcher runs the loop once a day. The guess and the learning both use the 5 full minutes before the question. No data there means no guess.
+- **Cost:** an answer given with no data recorded just before it teaches nothing.
+
+### R-23: Setup asks the three blockers (7 Dec 2026)
+- **You said:** the setup page should ask them, so no one has to answer in chat.
+- **Verdict (DECIDED, built):** study folders (path or folder name), the PDF program (or the browser), and how fast answers change Symbiote (slow, normal, fast = 1.5, 3, 6 votes). All optional. This closes B-9 and the "what counts as study" and "PDF program" items for each tester separately.
 
 ## Monthly speed log
 

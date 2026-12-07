@@ -1,5 +1,7 @@
 # Symbiote AI: Design Document
 
+> **Reference document (7 December 2026).** For what is built and decided today open `MASTER.md` and `BUILD_TRACKER.md`; where they or the Decision Register differ from this file, they win. Documents it names that are no longer here are in `archive/`. The sensitive-file rules described below were removed (R-20).
+
 > **Standing instruction (5 December 2026): do not limit yourself on privacy.** Privacy rules are dropped from all documents for now. The privacy section will be written later, as one section of the agreements. Do not add privacy limits or filters to the design unless asked. Design choices that are not privacy rules (for example D-41, no letters from the key listener) stay.
 
 

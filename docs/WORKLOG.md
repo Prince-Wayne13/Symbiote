@@ -7,6 +7,24 @@ Newest first. One entry per change set: what changed, why, how it was checked.
 !!!!!!!!
 python tools/s0_measure.py --no-pull --model qwen3:4b-instruct-2507-q4_K_M --words 600 this is the script of the model that worked
 
+## 2026-12-07 (Phase 2 finished in code; docs cleaned)
+
+**Why:** you asked to finish Phase 2, drop 0.4, log errors properly and clean the documents, so testing can start.
+
+**Changed**
+- Device reader brought from branch `phase0-dc2f` (DC2f).
+- 0.4: sensitive-file feature removed (R-20); `window_probe.py` and `windows_tests.py` moved to `legacy/`.
+- Nine clues added; `learning/symbiote_filefacts.py` new. A program on both a Doing and a Learning label now leans both ways (it leaned only Doing).
+- Labelled answers count 1.5 times (R-21). Setup asks study folders, PDF program, answer speed (R-23).
+- `learning/symbiote_cycle.py` new: daily measure, learn, guess (R-22). The check-in uses learned weights and only the last 5 minutes.
+- Errors from watcher, mascot and loop go to `symbiote_data.log`.
+- Your data files moved from the app folder to `results/first_real_data/`, so new testers start empty.
+- Documents: 13 down to 5; the rest in `archive/`.
+
+**Checked:** 195 Python tests and both extension tests pass. Whole loop on your 6 Dec data: 52 rows, no failures. On Linux: real watcher events fed the file clues; setup page in headless Chrome; mascot check-in under a virtual screen.
+
+**Not checked:** anything on Windows after these changes; learning from real answers (none usable yet); a real week.
+
 ## 2026-12-07 (later): meanings tuned, not signals; no verdict from short stretches
 
 **Your words:** the signal is fine, tune the meaning; a meaning can overload a signal; short stretches are noise; the check-ins settle it at the week review.
