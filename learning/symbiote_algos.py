@@ -520,23 +520,17 @@ def rank_next(mem, current=None, model=None, top=8):
             for i in np.argsort(-p)[:top]]
 
 
-def load_events(path, skip_sensitive=True):
-    """Read a Symbiote events.jsonl. Sensitive-named files are dropped here too (belt and braces)."""
+def load_events(path):
+    """Read a Symbiote events.jsonl, oldest first. A line that cannot be read is skipped."""
     evs = []
-    try:
-        import symbiote_watch as W
-    except Exception:
-        W = None
     with open(path, encoding='utf-8') as f:
         for line in f:
             try:
                 e = json.loads(line)
             except ValueError:
                 continue
-            p = e.get('path') or ''
-            if skip_sensitive and W and p and W.is_sensitive(p.rsplit('/', 1)[-1]):
-                continue
-            evs.append(e)
+            if isinstance(e, dict):
+                evs.append(e)
     return sorted(evs, key=lambda e: e.get('t', 0))
 
 

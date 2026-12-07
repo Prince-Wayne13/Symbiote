@@ -1,4 +1,4 @@
-# Symbiote needs Python 3.10+ and one package. Everything else is the standard library or bundled in vendor/.
+# Symbiote needs Python 3.10+ and these packages. Everything else is the standard library or bundled in vendor/.
 numpy>=1.24
-# Optional, Windows only (sound reader, window reader extras):
-# pycaw
+# Windows only: lets the device reader hear which program is making sound. Without it, sound is recorded as "no data".
+pycaw; sys_platform == "win32"

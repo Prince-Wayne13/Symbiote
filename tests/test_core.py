@@ -60,16 +60,6 @@ def test_link_rules(home):
     assert sw.edge_w({'w': 1.0, 't': 0.0}, 21 * DAY, c) == pytest.approx(math.exp(-21 / 30), rel=1e-6)
 
 
-# ── sensitive names
-@pytest.mark.parametrize('name,expected', [
-    ('National ID.pdf', True), ('my_id_card.jpg', True), ('NationalID.pdf', True), ('bank_statement_march.pdf', True),
-    ('Receipt-2024.pdf', True), ('passport scan.jpg', True), ('Tax notes.md', True), ('invoices.xlsx', True),
-    ('video.mp4', False), ('midterm.pdf', False), ('Valid.pdf', False), ('taxi.png', False), ('Identity politics.docx', False),
-    ('lecture 5.pdf', False)])
-def test_sensitive(home, name, expected):
-    assert sw.is_sensitive(name) is expected
-
-
 # ── 8.7 loops
 def test_loops_vault(home):
     freeze_to(2026, 12, 2)
@@ -91,11 +81,10 @@ def test_loops_vault(home):
     assert texts['Romberg']['also_in'] and texts['Romberg']['source']['line'] == 2
     assert 'Trapezoid done' not in texts                     # done items are closed
     assert 'inside a code fence is ignored' not in texts
-    assert 'file taxes' not in texts                         # sensitive name: not read
+    assert 'file taxes' in texts                             # a name like 'Tax notes' is read like any note (0.4)
     assert 'write the viewer' in texts                       # TODO marker
     # overdue first, most overdue first
-    assert [l['text'] for l in lp[:3]] == ['Romberg', 'Know the parameters', 'Units for every parameter must be checked']
-    assert not any(p == 'Tax notes.md' for _, p in sw.AUDIT)
+    assert [l['text'] for l in lp[:4]] == ['file taxes', 'Romberg', 'Know the parameters', 'Units for every parameter must be checked']
 
 
 def test_done_and_snooze(home):
@@ -141,44 +130,29 @@ def test_downloads_report_and_guard(home):
     del _OPENED[:]
     cfg = sw.CFG()
     files, dirs, partials = sw.scan_tree(str(root), cfg)
-    rep, sens = sw.analyze_downloads(str(root), files, dirs, partials, cfg, time.time(), {})
+    rep = sw.analyze_downloads(str(root), files, dirs, partials, cfg, time.time(), {})
     ov = rep['overview']
     assert ov['files'] == len(files) and ov['files'] == 14   # 16 minus the two partials
     d = rep['duplicates']
-    assert d['groups'] == 1 and d['copies'] == 2 and d['wasted'] == 2000
+    assert d['groups'] == 1 and d['copies'] == 3 and d['wasted'] == 3000   # 'passport scan.jpg' has the same bytes
     assert rep['leftovers']['count'] == 1 and rep['leftovers']['names'] == ['movie.mp4.crdownload']   # fresh.crdownload is not old
     assert rep['installers']['count'] == 1
     assert rep['twins'] == [{'archive': 'old.zip', 'folder': 'old', 'bytes': 600, 'folder_files': 1}]
     assert rep['copy_pattern']['count'] == 1                  # report (1).docx; a (1).pdf is an exact duplicate instead
     assert rep['biggest'][0]['name'] == 'big.iso' and rep['biggest'][0]['size'] == 3 * 1024 * 1024
     assert rep['stale']['count'] == 1 and rep['stale']['top'][0]['name'] == 'ancient.txt'
-    assert rep['sensitive']['count'] == 4
-    assert sorted(os.path.basename(s) for s in sens) == ['National ID.pdf', 'Receipt-2024.pdf', 'bank_statement_march.pdf', 'passport scan.jpg']
+    assert 'sensitive' not in rep                             # the feature is gone (0.4)
     # proposals: each file once, sum computed by code
     assert sum(p['bytes'] for p in rep['proposals']) == rep['reclaimable']
     ids = [p['id'] for p in rep['proposals']]
     assert ids == ['partials', 'dups', 'twins', 'installers', 'copies']
     assert all(p['status'] == 'pending' for p in rep['proposals'])
-    # nothing sensitive leaks into the report body
-    body = json.dumps(rep).lower()
-    for word in ('national', 'passport', 'receipt', 'bank_statement'):
-        assert word not in body
-    # guard: the only files ever opened are non-sensitive duplicate candidates, and only to hash their bytes
-    opened = {os.path.basename(p) for p in _OPENED}
-    # (report.docx and report (1).docx have the same size, so they are legitimate duplicate candidates too)
-    assert opened and opened <= {'a.pdf', 'a (1).pdf', 'report.docx', 'report (1).docx'}, opened
-    assert not any(sw.is_sensitive(os.path.basename(p)) for p in _OPENED)
-    assert {p for k, p in sw.AUDIT} <= {'a.pdf', 'a (1).pdf', 'sub/a.pdf', 'report.docx', 'report (1).docx'}
-    assert not {'passport scan.jpg', 'National ID.pdf', 'Receipt-2024.pdf', 'bank_statement_march.pdf', 'big.iso', 'setup.exe'} & {p for k, p in sw.AUDIT}
-    assert all(k == 'hash' for k, _ in sw.AUDIT)
+    # guard: files are opened only to hash duplicate candidates, never read as text
+    assert _OPENED and all(k == 'hash' for k, _ in sw.AUDIT)
+    assert not {'big.iso', 'setup.exe'} & {p for k, p in sw.AUDIT}
 
 
-def test_hash_refuses_sensitive(home, tmp_path):
-    f = tmp_path / 'my passport.jpg'
-    f.write_bytes(b'x')
-    with pytest.raises(PermissionError):
-        sw.hash_file(str(f), 'my passport.jpg')
-    assert sw.read_text(str(tmp_path), 'my passport.jpg', 'generic') is None
+def test_downloads_profile_has_no_readers(home, tmp_path):
     (tmp_path / 'notes.md').write_text('hi')
     assert sw.read_text(str(tmp_path), 'notes.md', 'downloads') is None   # the Downloads profile has no readers
     assert sw.read_text(str(tmp_path), 'notes.md', 'generic') == 'hi'

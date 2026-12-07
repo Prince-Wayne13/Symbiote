@@ -93,7 +93,7 @@ def test_browse_is_limited_and_add_folder_works(srv):
     assert [p['name'] for p in call(d.port, '/api/places', token=d.token)[1]['places']] == ['Wayne']
 
 
-def test_graph_report_why_never_leak_sensitive_names(srv):
+def test_downloads_graph_report_and_why_show_real_names(srv):
     d = srv
     home = os.path.realpath(os.path.expanduser('~'))
     p = call(d.port, '/api/places', 'POST', {'path': home + '/Downloads'}, d.token)[1]
@@ -102,22 +102,12 @@ def test_graph_report_why_never_leak_sensitive_names(srv):
     base = '/api/p/%s' % p['id']
     g = call(d.port, base + '/graph', token=d.token)[1]
     rep = call(d.port, base + '/report', token=d.token)[1]['report']
-    assert rep and rep['sensitive']['count'] == 4
-    sens_nodes = [n for n in g['nodes'] if n['x']]
-    assert len(sens_nodes) == 4 and all(n['n'] == 'sensitive file' and 'p' not in n for n in sens_nodes)
-    blob = json.dumps(g) + json.dumps(rep)
-    for w in ('National', 'passport', 'Receipt', 'bank_statement'):
-        assert w.lower() not in blob.lower()
-    # why card for a sensitive dot
-    why = call(d.port, base + '/why?id=' + sens_nodes[0]['id'], token=d.token)[1]
-    assert why['sensitive'] and 'not read' in why['lines'][0]
-    assert call(d.port, base + '/open', 'POST', {'id': sens_nodes[0]['id']}, d.token)[0] == 404   # cannot be opened
-    # names are visible only when explicitly asked for, on their own endpoint
-    names = call(d.port, base + '/sensitive-names', token=d.token)[1]['names']
-    assert 'National ID.pdf' in names
-    # ask never returns them either
-    r = call(d.port, base + '/ask', 'POST', {'q': 'passport'}, d.token)[1]
-    assert r['kind'] == 'no_match'
+    assert rep and 'sensitive' not in rep
+    node = next(n for n in g['nodes'] if n['n'] == 'National ID.pdf')      # no name is hidden any more (0.4)
+    assert node['p'] == 'National ID.pdf'
+    why = call(d.port, base + '/why?id=' + node['id'], token=d.token)[1]
+    assert why['name'] == 'National ID.pdf'
+    assert call(d.port, base + '/sensitive-names', token=d.token)[0] == 404
     # partial downloads never became dots
     assert not any(n['n'].endswith('.crdownload') for n in g['nodes'])
 

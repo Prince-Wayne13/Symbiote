@@ -151,7 +151,7 @@ def test_changes_made_while_off_catch_up(home):
 
 def test_open_search_heat_rules(home):
     root, pl = mk(home)
-    nodes = [r for r in pl.mem.nodes if r.endswith('.md') and not pl.mem.nodes[r]['s']]
+    nodes = [r for r in pl.mem.nodes if r.endswith('.md')]
     a, b, c, d = nodes[:4]
     pl.ask('Romberg')                                          # (matches 'What to check'? names only; use a name that matches)
     target = 'Start here.md'
@@ -213,7 +213,7 @@ def _search_place(home):
     fx.w(str(root / 'Biology' / 'lecture 4.md'), '# Lecture 4\nEnzymes lower the activation energy of a reaction.\n', now - 3600)
     fx.w(str(root / 'Biology' / 'old summary.md'), '# Old\nEnzymes were covered in first year.\n', now - 60 * 86400)
     _docx(str(root / 'Biology' / 'essay draft.docx'), 'My essay on enzyme kinetics &amp; inhibitors', now - 2 * 86400)
-    fx.w(str(root / 'Tax notes.md'), 'enzymes secret', now)   # sensitive name: never read, never returned
+    fx.w(str(root / 'Tax notes.md'), 'enzymes secret', now - 90 * 86400)   # a plain note like any other (0.4)
     pl.reconcile(); pl.index_pending(initial=True)
     return root, pl
 
@@ -228,7 +228,7 @@ def test_search_finds_text_inside_notes_and_word_docs(home):
     assert 'inside' in hit['where'] and 'activation energy' in hit['snippet']
     docx = next(x for x in r['results'] if x['name'] == 'essay draft.docx')
     assert 'kinetics & inhibitors' in docx['snippet']
-    assert 'sensitive file' not in names and 'Tax notes.md' not in names
+    assert 'Tax notes.md' in names
 
 
 def test_search_recent_edit_comes_first(home):
@@ -246,10 +246,9 @@ def test_search_by_time_alone_lists_recent_files(home):
     assert r['kind'] == 'matches' and r['results'][0]['name'] == 'lecture 4.md'
 
 
-def test_search_never_reads_sensitive_or_downloads(home):
+def test_search_never_reads_downloads(home):
     root, pl = _search_place(home)
     pl.ask('enzymes')
-    assert not any(rel == 'Tax notes.md' for kind, rel in sw.AUDIT)
     droot, dl = mk(home, 'D', 'downloads', fx.make_downloads)
     before = len(sw.AUDIT)
     dl.ask('report')
@@ -271,6 +270,5 @@ def test_launch_opens_only_safe_files_and_counts_as_open(home, monkeypatch):
     assert pl.launch_node(sw.nid('Biology/lecture 4.md'))['ok']
     assert seen == [os.path.realpath(str(root / 'Biology' / 'lecture 4.md'))]
     assert pl.mem.nodes['Biology/lecture 4.md']['op'] == 1
-    assert pl.launch_node(sw.nid('Tax notes.md')) is None                  # sensitive
     assert pl.launch_node(sw.nid('Biology')) is None                       # a folder
     assert pl.launch_node('nope') is None and len(seen) == 1

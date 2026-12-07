@@ -23,7 +23,7 @@ def make_vault(root, now=None):
         w(f'{root}/{course}/Exam check.md', '# Exam check\n- [ ] Units for every parameter must be checked 📅 2026-10-31\n- [ ] Know the parameters 📅 2026-10-31\n', old if course.endswith('/PPS') else now - DAY)
     w(f'{root}/Start here.md', '# Start\nSee [[What to check]], [[Ask sir|sir]] and [[Missing note]].\n```\n- [ ] inside a code fence is ignored\n```\n', now - 2 * DAY)
     w(f'{root}/02 Projects/Symbiote.md', '# Symbiote\nTODO: write the viewer\n', now - 3 * DAY)
-    w(f'{root}/Tax notes.md', '- [ ] file taxes 📅 2026-01-01\n', now - 3 * DAY)  # sensitive name: must never be read
+    w(f'{root}/Tax notes.md', '- [ ] file taxes 📅 2026-01-01\n', now - 3 * DAY)
     w(f'{root}/.obsidian/app.json', '{}')
     w(f'{root}/_symbiote/ignore.md', 'x')
     return root
@@ -35,7 +35,7 @@ def make_downloads(root, now=None):
     w(f'{root}/a.pdf', data=same, mtime=now - 5 * DAY)
     w(f'{root}/a (1).pdf', data=same, mtime=now - 4 * DAY)
     w(f'{root}/sub/a.pdf', data=same, mtime=now - 5 * DAY)
-    w(f'{root}/passport scan.jpg', data=same, mtime=now - 5 * DAY)           # same bytes, but sensitive: never hashed
+    w(f'{root}/passport scan.jpg', data=same, mtime=now - 5 * DAY)           # same bytes as a.pdf
     w(f'{root}/report.docx', data=b'one' * 100, mtime=now - 3 * DAY)
     w(f'{root}/report (1).docx', data=b'two' * 100, mtime=now - 2 * DAY)     # copy-pattern name only
     w(f'{root}/big.iso', data=os.urandom(3 * 1024 * 1024), mtime=now - 10 * DAY)

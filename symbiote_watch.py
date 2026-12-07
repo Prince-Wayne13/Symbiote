@@ -8,7 +8,7 @@
     python symbiote_watch.py <folder>   add a folder as a place and open the viewer
 
 Everything it learns is kept in ~/.symbiote (or $SYMBIOTE_HOME). It never writes inside a
-watched folder, never moves or deletes anything, and never opens a sensitive-named file.
+watched folder, never moves or deletes anything.
 """
 import os, sys, re, json, time, math, hashlib, threading, secrets, subprocess, fnmatch
 import http.server, socketserver, urllib.parse, datetime, traceback, webbrowser, urllib.request
@@ -16,6 +16,7 @@ import symbiote_browser
 import symbiote_front
 import symbiote_apps
 import symbiote_input
+import symbiote_device
 
 VERSION = '0.3.0-milestone1'
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -76,8 +77,6 @@ DEFAULTS = {
     'stale_days': 90, 'big_file_mb': 500, 'partial_old_hours': 24, 'installer_old_days': 30,
     'installer_extensions': ['.exe', '.msi', '.pkg', '.dmg', '.apk'], 'archive_twin_extensions': ['.zip'],
     'hash_max_gb': 4, 'report_refresh_seconds': 30,
-    'sensitive_patterns': ['id', 'passport', 'licence', 'license', 'receipt', 'invoice', 'statement', 'bank',
-                           'tax', 'payslip', 'visa', 'ssn'],
     'kind_map': {
         'images': ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp', '.svg', '.heic', '.tif', '.tiff', '.raw'],
         'video': ['.mp4', '.mkv', '.mov', '.avi', '.wmv', '.webm', '.m4v'],
@@ -104,6 +103,7 @@ DEFAULTS = {
     'front_enabled': True, 'front_poll_seconds': 1.0, 'front_heartbeat_seconds': 30, 'front_idle_seconds': 120,
     'input_enabled': True, 'input_keys_enabled': True, 'input_mouse_enabled': True,
     'input_move_poll_seconds': 0.1,
+    'device_enabled': True, 'device_poll_seconds': 5.0, 'device_sound_enabled': True,
     'mascot_enabled': False, 'mascot_fps': 5, 'mascot_poll_seconds': 30,
     'mascot_always_on_top': True, 'mascot_hello_on_start': True,
 }
@@ -177,20 +177,6 @@ def ext_of(name):
     return os.path.splitext(name)[1].lower()
 
 
-_sens_cache = {}
-
-
-def is_sensitive(name, cfg=None):
-    """Name rules only. A sensitive-named file is never opened, hashed, named in a window or sent anywhere."""
-    pats = tuple((cfg or CFG())['sensitive_patterns'])
-    rx = _sens_cache.get(pats)
-    if rx is None:
-        alt = '|'.join(re.escape(p.lower()) for p in pats) or '(?!x)x'
-        rx = _sens_cache[pats] = re.compile(r'(?<![a-z0-9])(?:%s)s?(?![a-z0-9])' % alt)
-    spaced = re.sub(r'([a-z])([A-Z])', r'\1 \2', name)
-    return bool(rx.search(spaced.lower()))
-
-
 def match_any(name, patterns):
     low = name.lower()
     return any(fnmatch.fnmatch(low, p.lower()) for p in patterns)
@@ -230,7 +216,7 @@ def read_text(place_path, rel, profile, cfg=None, search=False):
     name = os.path.basename(rel)
     e = ext_of(name)
     extra = search and e in cfg.get('search_extra_extensions', [])
-    if profile == 'downloads' or is_sensitive(name, cfg) or (e not in cfg['readable_extensions'] and not extra):
+    if profile == 'downloads' or (e not in cfg['readable_extensions'] and not extra):
         return None
     full = os.path.join(place_path, *rel.split('/'))
     try:
@@ -256,9 +242,7 @@ def launch_path(full):
 
 
 def hash_file(full, rel, limit=None, cfg=None):
-    """The only other reader: raw bytes, for finding exact duplicates. Never called for sensitive names."""
-    if is_sensitive(os.path.basename(rel), cfg):
-        raise PermissionError('sensitive file must not be opened')
+    """The only other reader: raw bytes, for finding exact duplicates."""
     AUDIT.append(('hash', rel))
     h = hashlib.sha1()
     with open(full, 'rb') as f:
@@ -435,7 +419,7 @@ def new_node(rel, kind, size, mt, cfg):
     name = rel.rsplit('/', 1)[-1] if rel else ''
     e = ext_of(name) if kind == 'f' else ''
     return {'k': kind, 'name': name, 'size': size, 'mt': mt, 'ext': e, 'g': kind_of(e, cfg) if kind == 'f' else 'folder',
-            's': is_sensitive(name, cfg), 'par': rel.rsplit('/', 1)[0] if '/' in rel else '', 'c': None, 'idx': True,
+            'par': rel.rsplit('/', 1)[0] if '/' in rel else '', 'c': None, 'idx': True,
             'h': 0.0, 'ha': 0.0, 'ht': mt or 0.0, 'ed': 0, 'se': 0, 'op': 0, 'links': [], 'loops': [], 'lu': mt or 0.0}
 
 
@@ -497,7 +481,6 @@ class Mem:
             if old in self.nodes:
                 n = self.nodes.pop(old)
                 n.update(name=rel.rsplit('/', 1)[-1], ext=ext_of(rel) if n['k'] == 'f' else '', par=rel.rsplit('/', 1)[0] if '/' in rel else '')
-                n['s'] = is_sensitive(n['name'], cfg)
                 n['g'] = kind_of(n['ext'], cfg) if n['k'] == 'f' else 'folder'
                 n['mt'] = ev.get('mt', n['mt'])
                 self.nodes[rel] = n
@@ -581,11 +564,10 @@ COPY_RX = re.compile(r'^(?P<base>.+?)(?:\s*\(\d+\)|\s*-\s*Copy(?:\s*\(\d+\))?|\s
 
 
 def analyze_downloads(root, files, dirs, partials, cfg, now, hash_cache=None):
-    """names, sizes and dates only. The one exception: raw bytes of non-sensitive files, hashed to find exact duplicates."""
+    """names, sizes and dates only. The one exception: raw bytes of files, hashed to find exact duplicates."""
     hash_cache = hash_cache if hash_cache is not None else {}
     total = sum(s for s, _ in files.values())
-    sens = {r for r in files if is_sensitive(os.path.basename(r), cfg)}
-    pub = lambda r: None if r in sens else os.path.basename(r)
+    pub = os.path.basename
 
     by_kind = {}
     for r, (s, mt) in files.items():
@@ -607,7 +589,7 @@ def analyze_downloads(root, files, dirs, partials, cfg, now, hash_cache=None):
     hashed = 0
     by_size = {}
     for r, (s, mt) in files.items():
-        if s > 0 and r not in sens and s <= cfg['hash_max_gb'] * 1024 ** 3:
+        if s > 0 and s <= cfg['hash_max_gb'] * 1024 ** 3:
             by_size.setdefault(s, []).append(r)
     dup_groups = []
     for s, rels in by_size.items():
@@ -650,7 +632,7 @@ def analyze_downloads(root, files, dirs, partials, cfg, now, hash_cache=None):
     copies = []
     low = {r.lower(): r for r in files}
     for r, (s, mt) in files.items():
-        if r in dup_files or r in sens:
+        if r in dup_files:
             continue
         m = COPY_RX.match(os.path.basename(r))
         if not m:
@@ -661,12 +643,12 @@ def analyze_downloads(root, files, dirs, partials, cfg, now, hash_cache=None):
             copies.append(r)
 
     old_part = [r for r, (s, mt) in partials.items() if now - mt > cfg['partial_old_hours'] * 3600]
-    inst = [r for r, (s, mt) in files.items() if ext_of(r) in cfg['installer_extensions'] and r not in sens
+    inst = [r for r, (s, mt) in files.items() if ext_of(r) in cfg['installer_extensions']
             and (now - mt) / 86400 > cfg['installer_old_days']]
     twins = []
     dlow = {d.lower(): d for d in dirs}
     for r, (s, mt) in files.items():
-        if ext_of(r) in cfg['archive_twin_extensions'] and r not in sens:
+        if ext_of(r) in cfg['archive_twin_extensions']:
             stem = r[: -len(ext_of(r))]
             if stem.lower() in dlow:
                 folder = dlow[stem.lower()]
@@ -676,7 +658,7 @@ def analyze_downloads(root, files, dirs, partials, cfg, now, hash_cache=None):
     run, biggest = 0, []
     for r, (s, mt) in big:
         run += s
-        biggest.append({'name': pub(r), 'sensitive': r in sens, 'size': s, 'cum_share': round(run / total, 4) if total else 0})
+        biggest.append({'name': pub(r), 'size': s, 'cum_share': round(run / total, 4) if total else 0})
     stale = [(r, v) for r, v in files.items() if (now - v[1]) / 86400 > cfg['stale_days']]
     stale_top = sorted(stale, key=lambda kv: -kv[1][0])[:20]
 
@@ -690,7 +672,7 @@ def analyze_downloads(root, files, dirs, partials, cfg, now, hash_cache=None):
         used.update(rels)
         sz = sum((files.get(r) or partials.get(r))[0] for r in rels)
         props.append({'id': pid, 'title': title, 'why': why, 'count': len(rels), 'bytes': sz, 'status': 'pending',
-                      'examples': [os.path.basename(r) for r in rels if r not in sens][:5], 'note': note})
+                      'examples': [os.path.basename(r) for r in rels][:5], 'note': note})
 
     prop('partials', 'Remove leftover partial downloads', 'Partial or temp files older than %d hours' % cfg['partial_old_hours'], old_part)
     prop('dups', 'Remove exact duplicate copies', 'Identical bytes; one copy of each is kept', sorted(dup_files))
@@ -710,13 +692,12 @@ def analyze_downloads(root, files, dirs, partials, cfg, now, hash_cache=None):
         'biggest': biggest,
         'big_file_mb': cfg['big_file_mb'],
         'stale': {'days': cfg['stale_days'], 'count': len(stale), 'bytes': sum(v[0] for _, v in stale),
-                  'top': [{'name': pub(r), 'sensitive': r in sens, 'size': v[0]} for r, v in stale_top]},
-        'sensitive': {'count': len(sens), 'note': 'not read; names are shown only if you ask for them on this screen'},
+                  'top': [{'name': pub(r), 'size': v[0]} for r, v in stale_top]},
         'proposals': props,
         'reclaimable': sum(p['bytes'] for p in props),
-        'method': {'content_interpreted': False, 'hashed_for_duplicates': hashed, 'sensitive_opened': 0,
-                   'note': 'Names, sizes and dates only. Raw bytes of non-sensitive files were hashed to find exact duplicates.'},
-    }, sorted(sens)
+        'method': {'content_interpreted': False, 'hashed_for_duplicates': hashed,
+                   'note': 'Names, sizes and dates only. Raw bytes of files were hashed to find exact duplicates.'},
+    }
 
 
 def report_markdown(name, r):
@@ -853,7 +834,7 @@ class Place:
         self.subs, self.ring, self.seq = [], [], 0
         self.pending, self.buf, self.last_add, self.first_add = {}, {}, 0.0, 0.0
         self.last_scan = ({}, set(), {})
-        self.report, self.sensitive_names, self.report_at, self.report_dirty = None, [], 0.0, True
+        self.report, self.report_at, self.report_dirty = None, 0.0, True
         self.hash_cache, self.tiers = {}, {}
         self.txt_cache = {}   # rel -> (mtime, size, text): what is inside notes, for search only, never saved to disk
         self.index_q = []
@@ -939,23 +920,17 @@ class Place:
     # ── display helpers
     def disp(self, rel):
         n = self.mem.nodes.get(rel)
-        return 'sensitive file' if (n and n['s']) else (n['name'] if n else os.path.basename(rel))
-
-    def path_hidden(self, rel):
-        parts = rel.split('/')
-        cfg = CFG()
-        return any(is_sensitive(p, cfg) for p in parts)
+        return n['name'] if n else os.path.basename(rel)
 
     def node_view(self, rel, t, skip=0.0):
         cfg = CFG()
         n = self.mem.nodes[rel]
         h = heat_now(n, t + skip, cfg)
-        d = {'id': nid(rel), 'n': 'sensitive file' if n['s'] else (n['name'] or self.name),
+        d = {'id': nid(rel), 'n': n['name'] or self.name,
              'k': 'r' if rel == '' else n['k'], 'g': n['g'], 'sz': n['size'], 'mt': n['mt'], 'c': n['c'], 'i': 1 if n['idx'] else 0,
              's': round(score_of(h, cfg), 4), 'h': round(h, 4), 'op': n['op'], 'se': n['se'], 'ed': n['ed'],
-             'x': 1 if n['s'] else 0, 'par': nid(n['par']) if rel != '' else None}
-        if not n['s'] and not self.path_hidden(rel):
-            d['p'] = rel
+             'par': nid(n['par']) if rel != '' else None}
+        d['p'] = rel
         return d
 
     def edges_view(self, t, skip=0.0):
@@ -963,10 +938,10 @@ class Place:
         tt = t + skip
         out, names = [], {}
         for rel, n in self.mem.nodes.items():
-            if n['k'] == 'f' and n['ext'] in ('.md', '.markdown') and not n['s']:
+            if n['k'] == 'f' and n['ext'] in ('.md', '.markdown'):
                 names.setdefault(n['name'][: -len(n['ext'])].lower(), rel)
         for rel, n in self.mem.nodes.items():
-            if not n['links'] or n['s']:
+            if not n['links']:
                 continue
             seen = set()
             w = cfg['written_link_start'] * math.exp(-max(0.0, tt - n['lu']) / (cfg['link_decay_tau_days'] * 86400))
@@ -1028,8 +1003,6 @@ class Place:
             if rel is None:
                 return None
             n = self.mem.nodes[rel]
-            if n['s']:
-                return {'id': node_id, 'name': 'sensitive file', 'sensitive': True, 'lines': ['Sensitive file, not read. Only its size and dates are known.']}
             h = heat_now(n, t, cfg)
             sc = score_of(h, cfg)
             lines, src = [], []
@@ -1075,7 +1048,7 @@ class Place:
                 link_lines.append('%s: %s, strength %.2f%s' % (names.get(other, '?'), kinds.get(e['t'], e['t']), e['w'], '' if e['on'] else ' (dim, idle)'))
             if n['k'] == 'f':
                 lines.append('It sits in %s.' % ('the place root' if n['par'] == '' else self.disp(n['par'])))
-            return {'id': node_id, 'name': n['name'] or self.name, 'path': None if self.path_hidden(rel) else rel, 'sensitive': False,
+            return {'id': node_id, 'name': n['name'] or self.name, 'path': rel,
                     'kind': n['k'], 'score': round(sc, 3), 'heat': round(h, 3), 'lines': lines, 'links': link_lines, 'sources': src,
                     'opens': n['op'], 'searches': n['se'], 'edits': n['ed'], 'size': n['size'], 'mtime': n['mt']}
 
@@ -1086,7 +1059,7 @@ class Place:
         groups = {}
         with self.lock:
             for rel, n in self.mem.nodes.items():
-                if n['s'] or not n['loops']:
+                if not n['loops']:
                     continue
                 for l in n['loops']:
                     key = loop_key(l['text'], l['due'])
@@ -1132,7 +1105,7 @@ class Place:
         with self.lock:
             if re.search(r'\b(what do i|i like|favou?rite|about me|my habits)\b', q, re.I):
                 terms = sorted(((k, o['v'] * math.exp(-(t - o['t']) / (cfg['heat_decay_tau_days'] * 2 * 86400))) for k, o in self.mem.prefs.items()), key=lambda x: -x[1])[:5]
-                hot = sorted(((r, heat_now(n, t, cfg)) for r, n in self.mem.nodes.items() if n['k'] == 'f' and not n['s']), key=lambda x: -x[1])
+                hot = sorted(((r, heat_now(n, t, cfg)) for r, n in self.mem.nodes.items() if n['k'] == 'f'), key=lambda x: -x[1])
                 hot = [(r, h) for r, h in hot if h > 0.02][:5]
                 if not terms and not hot:
                     return {'kind': 'not_enough_evidence', 'missing': 'Nothing has been searched or opened yet, so there is nothing to learn from.', 'head': 'It has learned nothing about you yet.'}
@@ -1186,7 +1159,7 @@ class Place:
                 toks.append(x)
         window = self._recent_window(q, cfg)
         with self.lock:
-            cands = [(r, dict(n)) for r, n in self.mem.nodes.items() if n['k'] == 'f' and not n['s'] and not self.path_hidden(r)]
+            cands = [(r, dict(n)) for r, n in self.mem.nodes.items() if n['k'] == 'f']
         if not toks and window is None:
             return {'kind': 'no_match', 'head': 'Tell me a word or two to look for.',
                     'detail': 'For example: "enzymes", or "what I was editing about enzymes yesterday".'}
@@ -1254,10 +1227,10 @@ class Place:
                 'seeds': [nid(r) for r in res[:3]]}
 
     def launch_node(self, node_id):
-        """Open the real file with the computer's default program. Only a plain, non-sensitive file inside the watched place."""
+        """Open the real file with the computer's default program. Only a plain file inside the watched place."""
         with self.lock:
             rel = next((r for r, n in self.mem.nodes.items() if nid(r) == node_id), None)
-            if rel is None or self.mem.nodes[rel]['s'] or self.mem.nodes[rel]['k'] != 'f' or self.path_hidden(rel):
+            if rel is None or self.mem.nodes[rel]['k'] != 'f':
                 return None
         root = os.path.realpath(self.path)
         full = os.path.realpath(os.path.join(root, *rel.split('/')))
@@ -1270,7 +1243,7 @@ class Place:
     def open_node(self, node_id):
         with self.lock:
             rel = next((r for r, n in self.mem.nodes.items() if nid(r) == node_id), None)
-            if rel is None or self.mem.nodes[rel]['s'] or self.mem.nodes[rel]['k'] != 'f':
+            if rel is None or self.mem.nodes[rel]['k'] != 'f':
                 return None
             before = score_of(heat_now(self.mem.nodes[rel], Clock.now(), CFG()), CFG())
             self.append([{'type': 'open', 'path': rel}])
@@ -1281,8 +1254,8 @@ class Place:
     def record_open(self, rel, source):
         with self.lock:
             n = self.mem.nodes.get(rel)
-            if n is None or n['s'] or n['k'] != 'f':
-                return False  # unknown, a folder, or a sensitive-looking name: never recorded
+            if n is None or n['k'] != 'f':
+                return False  # unknown or a folder: never recorded
             before = score_of(heat_now(n, Clock.now(), CFG()), CFG())
             self.append([{'type': 'open', 'path': rel}])
             self.snapshot()
@@ -1307,7 +1280,7 @@ class Place:
         cfg = CFG()
         t = Clock.now()
         with self.lock:
-            hot = sorted(((r, heat_now(n, t, cfg)) for r, n in self.mem.nodes.items() if n['k'] == 'f' and not n['s']), key=lambda x: -x[1])
+            hot = sorted(((r, heat_now(n, t, cfg)) for r, n in self.mem.nodes.items() if n['k'] == 'f'), key=lambda x: -x[1])
             terms = sorted(((k, o['v']) for k, o in self.mem.prefs.items()), key=lambda x: -x[1])
             chips = [{'label': self.disp(r), 'kind': 'note', 'id': nid(r)} for r, h in hot[:4] if h > 0.02]
             chips += [{'label': k, 'kind': 'term'} for k, _ in terms[:3]]
@@ -1322,7 +1295,7 @@ class Place:
             return
         sc = score_of(heat_now(n, Clock.now(), cfg), cfg)
         lines = [self.feed('OPEN', '%s opened' % self.disp(rel), 'heat +%.1f, opened %d time%s%s' % (cfg['heat_open'], n['op'], '' if n['op'] == 1 else 's', ' (' + source + ')' if source else ''),
-                           {'path': rel if not self.path_hidden(rel) else None})]
+                           {'path': rel})]
         if before < cfg['hot_score'] <= sc:
             lines.append(self.feed('HEAT', '%s reached working memory' % self.disp(rel), '%d open%s, %d edit%s, %d search%s' % (n['op'], '' if n['op'] == 1 else 's', n['ed'], '' if n['ed'] == 1 else 's', n['se'], '' if n['se'] == 1 else 'es'), {'path': rel}))
             self.tiers[rel] = 2
@@ -1582,7 +1555,7 @@ class Place:
                     if ty == 'create':
                         created.append(r)
             if CFG()['co_change_min'] <= len(touched) <= CFG()['co_change_max']:
-                evs.append({'type': 'co', 'paths': [p for p in touched if not is_sensitive(os.path.basename(p), cfg)], 'batch': batch, 'src': src})
+                evs.append({'type': 'co', 'paths': list(touched), 'batch': batch, 'src': src})
             deleted = [r for r, c in changes.items() if c[0] == 'delete' and c[1] == 'f' and r not in renames.values()]
             names_deleted = [self.disp(r) for r in deleted]
             before = {r: score_of(heat_now(self.mem.nodes[r], t, cfg), cfg) for r in touched if r in self.mem.nodes}
@@ -1594,13 +1567,13 @@ class Place:
             lines = []
             where = self.name
             if len(created) == 1:
-                lines.append(self.feed('NEW', '%s arrived in %s' % (self.disp(created[0]), where), 'No links yet.', {'path': None if self.path_hidden(created[0]) else created[0]}))
+                lines.append(self.feed('NEW', '%s arrived in %s' % (self.disp(created[0]), where), 'No links yet.', {'path': created[0]}))
             elif len(created) > 1:
                 lines.append(self.feed('NEW', '%d new files in %s' % (len(created), where), 'No links yet. Each has a small share of heat because they arrived together (weight %.2f).' % batch_weight(nfiles, cfg)))
             modified = [r for r in touched if r not in created and r not in renames]
             if len(modified) == 1:
                 n = self.mem.nodes.get(modified[0])
-                lines.append(self.feed('CHG', '%s changed' % self.disp(modified[0]), 'edited %d time%s' % (n['ed'], '' if n['ed'] == 1 else 's') if n else None, {'path': None if self.path_hidden(modified[0]) else modified[0]}))
+                lines.append(self.feed('CHG', '%s changed' % self.disp(modified[0]), 'edited %d time%s' % (n['ed'], '' if n['ed'] == 1 else 's') if n else None, {'path': modified[0]}))
             elif len(modified) > 1:
                 lines.append(self.feed('CHG', '%d files changed in %s' % (len(modified), where), 'source: %s, heat weight %.2f each' % (src, batch_weight(nfiles, cfg))))
             for new, old in renames.items():
@@ -1628,7 +1601,7 @@ class Place:
         cfg = CFG()
         with self.lock:
             if initial:
-                q = [r for r, n in self.mem.nodes.items() if n['k'] == 'f' and n['ext'] in cfg['readable_extensions'] and not n['s']] if self.profile != 'downloads' else []
+                q = [r for r, n in self.mem.nodes.items() if n['k'] == 'f' and n['ext'] in cfg['readable_extensions']] if self.profile != 'downloads' else []
             else:
                 q = list(dict.fromkeys(self.index_q))
             self.index_q = []
@@ -1699,10 +1672,10 @@ class Place:
             files, dirs, partials = scan_tree(self.path, cfg)
             self.last_scan = (files, dirs, partials)
         self.set_status('analyzing', 'Analysing %s' % self.name, 0, len(files))
-        rep, sens = analyze_downloads(self.path, files, dirs, partials, cfg, Clock.now(), self.hash_cache)
+        rep = analyze_downloads(self.path, files, dirs, partials, cfg, Clock.now(), self.hash_cache)
         rep['place'] = self.name
         with self.lock:
-            self.report, self.sensitive_names = rep, sens
+            self.report = rep
             self.report_at, self.report_dirty = time.time(), False
         try:
             atomic_write(os.path.join(self.dir, 'report.json'), json.dumps(rep))
@@ -1712,7 +1685,7 @@ class Place:
         self.set_status('watching', 'Watching %s' % self.name, len(files), len(files))
         self.emit('report', {'generated': rep['generated']})
         self.emit('feed', {'lines': [self.feed('INFO', 'Report ready for %s' % self.name,
-                                               '%d files, %s; %s could be tidied (proposals only, nothing is moved). %d file names look like IDs, receipts or statements (not read).' % (rep['overview']['files'], human(rep['overview']['bytes']), human(rep['reclaimable']), rep['sensitive']['count']))]})
+                                               '%d files, %s; %s could be tidied (proposals only, nothing is moved).' % (rep['overview']['files'], human(rep['overview']['bytes']), human(rep['reclaimable'])))]})
 
     def start(self):
         if self.thread and self.thread.is_alive():
@@ -2309,8 +2282,6 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     return self._send(200, {'profile': pl.profile, 'report': None, 'status': pl.status,
                                             'message': 'This place uses the Generic profile; it has no report in this milestone. Open loops and heat apply.'})
                 return self._send(200, {'profile': pl.profile, 'report': pl.report, 'status': pl.status})
-            if method == 'GET' and what == 'sensitive-names':
-                return self._send(200, {'names': [os.path.basename(r) for r in pl.sensitive_names], 'note': 'Shown only on request, only here. Never sent to a model or shown in other windows.'})
             if method == 'GET' and what == 'loops':
                 lp = pl.loops()
                 return self._send(200, {'loops': lp[:CFG()['loops_shown']], 'total': len(lp), 'today': datetime.date.fromtimestamp(Clock.now()).isoformat()})
@@ -2329,12 +2300,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if method == 'POST' and what == 'open':
                 r = pl.open_node(self._body().get('id', ''))
                 if r is None:
-                    raise FileNotFoundError('That item cannot be opened (sensitive, a folder, or unknown).')
+                    raise FileNotFoundError('That item cannot be opened (a folder, or unknown).')
                 return self._send(200, r)
             if method == 'POST' and what == 'launch':
                 r = pl.launch_node(self._body().get('id', ''))
                 if r is None:
-                    raise FileNotFoundError('That file cannot be opened (sensitive, a folder, moved or unknown).')
+                    raise FileNotFoundError('That file cannot be opened (a folder, moved or unknown).')
                 return self._send(200, r)
             if method == 'POST' and what == 'forget':
                 return self._send(200, pl.forget())
@@ -2381,7 +2352,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
     daemon_threads = True
-    allow_reuse_address = False
+    # Windows: reuse would let another program share our port, so keep it off there.
+    # Linux/macOS: reuse only skips TIME_WAIT leftovers and is safe (fixes 'no free port' on repeat runs).
+    allow_reuse_address = (os.name != 'nt')
 
 
 def make_server(daemon, port):
@@ -2440,6 +2413,10 @@ def serve(foreground=True, extra_paths=()):
         d.input = symbiote_input.start(CFG)
     except Exception:
         symbiote_front.get_logger().exception('could not start input listener')
+    try:
+        d.device = symbiote_device.start(CFG)
+    except Exception:
+        symbiote_front.get_logger().exception('could not start device reader')
     for p in extra_paths:
         try:
             d.add_place(p)
@@ -2451,10 +2428,11 @@ def serve(foreground=True, extra_paths=()):
     except KeyboardInterrupt:
         pass
     finally:
-        try:
-            d.input.close()
-        except Exception:
-            pass
+        for part in ('input', 'device'):
+            try:
+                getattr(d, part).close()
+            except Exception:
+                pass
         d.shutdown()
         try:
             os.remove(session_path())
