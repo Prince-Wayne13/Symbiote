@@ -439,3 +439,10 @@ You saw the own window open on your PC. You also saw a shell from the watcher, a
 
 **Checked:** 251 tests pass, 1 skipped. The real mascot ran on a virtual Linux screen: menu, second copy refused, closes on `quit`.
 **Not checked:** all of the above on Windows. Starting with Windows is still SH1.
+
+## 2026-12-07: check-ins look at 15 minutes, not 5
+
+**Your call:** 5 minutes is too short. The guess on screen, what an answer teaches and the habits page now use the 15 minutes before the question. The stored time table is unchanged, and learning is rebuilt from the diary, so earlier answers are re-read with 15 minutes too.
+**My choice:** 5 of the 15 minutes need data before there is a guess.
+**To watch:** check-ins come every 10 to 15 minutes (sometimes 6), so windows can overlap and a minute can teach twice. A clue on for one minute counts as much for an answer as one on for all 15.
+**No change:** the second question still appears only when you have a thing under the choice you tapped (R-19.1).

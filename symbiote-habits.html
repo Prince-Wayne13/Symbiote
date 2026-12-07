@@ -72,12 +72,12 @@ function drawNow(n){
   add(box,'p','big',n.guess?'My guess: '+NAMES[n.guess]:'No guess');
   if(n.why_none)add(box,'p',null,n.why_none);
   if(n.chances)bars(box,n.chances);
-  if(n.clues.length){add(box,'p',null,'Because, in the last 5 minutes:');clueList(box,n.clues)}
+  if(n.clues.length){add(box,'p',null,'Because, in the last 15 minutes:');clueList(box,n.clues)}
 }
 function drawHistory(list,counts){
   var box=$('history');box.textContent='';
   add(box,'p',null,counts.given+' answered, '+counts.skipped+' skipped, '+counts.ignored+' ignored. '+counts.used+' can be learned from.');
-  if(!list.length){add(box,'div','card','Nothing to learn from yet. An answer counts when something was recorded in the 5 minutes before it.');return}
+  if(!list.length){add(box,'div','card','Nothing to learn from yet. An answer counts when something was recorded in the 15 minutes before it.');return}
   list.forEach(function(h){
     var d=add(box,'details','card');d.open=!!open[h.at];
     d.addEventListener('toggle',function(){open[h.at]=d.open});

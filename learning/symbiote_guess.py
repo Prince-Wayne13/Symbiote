@@ -35,8 +35,8 @@ def read_rows(path):
     return sorted(rows, key=lambda r: r['t'])
 
 
-def guess_row(row, ctx=None, weights=None, weights_version='start', base=None):
-    """One receipt for one 5-minute row."""
+def guess_row(row, ctx=None, weights=None, weights_version='start', base=None, min_slots=MIN_SLOTS, minutes=5):
+    """One receipt for one 5-minute row of the table, or for a check-in window (`minutes` long)."""
     slots, chances_by_slot = {}, []
     for m in sorted(row['slots'], key=int):
         slot = row['slots'][m]
@@ -50,7 +50,7 @@ def guess_row(row, ctx=None, weights=None, weights_version='start', base=None):
         row_ch = {o: round(sum(c[o] for c in chances_by_slot) / len(chances_by_slot), 4) for o in sc.OPTIONS}
         order = sorted(row_ch, key=row_ch.get, reverse=True)
         margin = round(row_ch[order[0]] - row_ch[order[1]], 4)
-        top = order[0] if (margin >= TIE_MARGIN and len(chances_by_slot) >= MIN_SLOTS) else None     # a tie is not a guess (first in the list is not a reason)
+        top = order[0] if (margin >= TIE_MARGIN and len(chances_by_slot) >= min_slots) else None     # a tie is not a guess (first in the list is not a reason)
     else:
         row_ch, order, top, margin = None, [], None, None
     prog = {}
@@ -62,22 +62,24 @@ def guess_row(row, ctx=None, weights=None, weights_version='start', base=None):
             'program': max(prog, key=prog.get) if prog else None,
             'file': next((s['files']['front_file'] for s in row['slots'].values()
                           if s.get('files') and s['files'].get('front_file')), None),
-            'slots_with_data': len(chances_by_slot), 'chances': row_ch, 'order': order, 'margin': margin, 'thin': len(chances_by_slot) < MIN_SLOTS, 'guess': top,
+            'slots_with_data': len(chances_by_slot), 'chances': row_ch, 'order': order, 'margin': margin, 'thin': len(chances_by_slot) < min_slots, 'guess': top,
+            'window_minutes': minutes, 'min_slots': min_slots,
             'slots': slots, 'shown': None, 'answer': None}
 
 
-WINDOW_MINUTES = 5
+WINDOW_MINUTES = 15       # the stretch a check-in asks about and learns from (your call, 7 Dec; it was 5)
+WINDOW_MIN_SLOTS = 5      # starting guess (B-12): minutes of those that need data before there is a guess
 
 
 def window_receipt(rows, at, ctx=None, weights=None, weights_version='start', base=None):
-    """The receipt for the 5 FULL minutes before time `at` (the minutes a check-in asks about). The same window is
+    """The receipt for the 15 FULL minutes (WINDOW_MINUTES) before time `at` (the minutes a check-in asks about). The same window is
     used to make the guess on screen and, later, to learn from your answer. Minutes with no data are left out, so
     old data can never stand in for now."""
     m0 = int(at // 60) * 60
     start = m0 - 60 * WINDOW_MINUTES
     by_minute = {r['t'] + int(m) * 60: s for r in rows for m, s in r['slots'].items()}
     slots = {str(i): by_minute[start + 60 * i] for i in range(WINDOW_MINUTES) if start + 60 * i in by_minute}
-    return guess_row({'t': start, 'slots': slots}, ctx, weights, weights_version, base)
+    return guess_row({'t': start, 'slots': slots}, ctx, weights, weights_version, base, WINDOW_MIN_SLOTS, WINDOW_MINUTES)
 
 
 def context_for(data_dir, model=None):
@@ -122,7 +124,8 @@ def run(data_dir, out=None, weights_path=None, lists_path=None, base=None):
 
 def explain(rc):
     """Plain words, bottom up (the error ladder): data -> measures -> clues -> families -> chances."""
-    L = ['Receipt for the 5 minutes starting at t=%s (program %s, file %s)' % (rc['t'], rc['program'], rc['file']),
+    minutes, need = rc.get('window_minutes', 5), rc.get('min_slots', MIN_SLOTS)
+    L = ['Receipt for the %d minutes starting at t=%s (program %s, file %s)' % (minutes, rc['t'], rc['program'], rc['file']),
          'Versions: clues %s, combine %s, weights %s' % (rc['clues_version'], rc['combine_version'], rc['weights_version'])]
     if not rc['slots_with_data']:
         return '\n'.join(L + ['No guess: none of the clues had data in these minutes.'])
@@ -144,7 +147,7 @@ def explain(rc):
         L.append('   family winners: %s; pulled toward base by %d%% (thin data)' % (res['family_winner'], round(100 * (1 - res['pull']))))
     why = ''
     if not rc['guess']:
-        why = ' (too little data: %d of 5 minutes, need %d)' % (rc['slots_with_data'], MIN_SLOTS) if rc.get('thin') else ' (too close to call)'
+        why = ' (too little data: %d of %d minutes, need %d)' % (rc['slots_with_data'], minutes, need) if rc.get('thin') else ' (too close to call)'
     L.append('Row guess: %s%s. Order: %s. Chances: %s' % (rc['guess'] or 'none', why, ' > '.join(rc['order']), rc['chances']))
     L.append('Shown to you: %s. Your answer: %s.' % (rc['shown'], rc['answer']))
     return '\n'.join(L)

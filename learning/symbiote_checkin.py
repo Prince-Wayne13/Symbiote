@@ -319,14 +319,14 @@ def save_state(path, sched):
 
 # ---------------------------------------------------------------- the terminal version
 def current_guess(data_dir, now=None):
-    """The guess for the 5 minutes before now, with your setup and what has been learned. When the readers have written
+    """The guess for the 15 minutes before now, with your setup and what has been learned. When the readers have written
     nothing in those minutes there is no guess (old data never stands in for now). Writes nothing."""
     if HERE not in sys.path:
         sys.path.insert(0, HERE)
     import symbiote_measure as M, symbiote_guess as G
     now = now or time.time()
     local = os.path.join(data_dir, 'events.jsonl')
-    rows, _, _ = M.build_table(data_dir, since=now - 15 * 60, events=[local] if os.path.exists(local) else None)
+    rows, _, _ = M.build_table(data_dir, since=now - (G.WINDOW_MINUTES + 10) * 60, events=[local] if os.path.exists(local) else None)
     model = G.model_for(data_dir)
     return G.window_receipt(rows, now, G.context_for(data_dir, model), model['weights'], model['version'], model['base'])
 

@@ -134,17 +134,26 @@ def input_lines(path, start, minutes, typing=60):
 NOW = 1_800_000_000.0 // 300 * 300 + 7       # a few seconds into a minute, on a 5-minute edge
 
 
-def test_guess_uses_the_last_five_minutes_and_never_old_data(tmp_path):
+def test_guess_uses_the_last_fifteen_minutes_and_never_old_data(tmp_path):
     d = str(tmp_path)
     m0 = NOW // 60 * 60
     front_lines(os.path.join(d, 'front.jsonl'), m0 - 300, 5)
     input_lines(os.path.join(d, 'input.jsonl'), m0 - 300, 5)
     rc = ck.current_guess(d, now=NOW)
-    assert rc['slots_with_data'] == 5 and rc['guess'] == 'doing' and rc['t'] == m0 - 300
+    assert rc['slots_with_data'] == 5 and rc['guess'] == 'doing' and rc['t'] == m0 - 900
     later = ck.current_guess(d, now=NOW + 14 * 3600)                       # the bug of 7 Dec: 14-hour-old guess
     assert later['slots_with_data'] == 0 and later['guess'] is None and ck.guess_order(later) is None
     assert not os.path.exists(os.path.join(d, 'time_table.jsonl'))
 
+
+
+def test_the_check_in_window_is_fifteen_minutes(tmp_path):
+    d = str(tmp_path)
+    m0 = NOW // 60 * 60
+    front_lines(os.path.join(d, 'front.jsonl'), m0 - 1500, 25)
+    input_lines(os.path.join(d, 'input.jsonl'), m0 - 1500, 25)
+    rc = ck.current_guess(d, now=NOW)
+    assert rc['slots_with_data'] == 15 and rc['window_minutes'] == 15 and rc['t'] == m0 - 900
 
 def answer(d, at, pick, label=None):
     ck.record_answer(os.path.join(d, 'answers.jsonl'), ck.build_prompt(None), pick, label, at, at + 5)

@@ -55,7 +55,7 @@ Order I suggest: SH8 (data folder, agreement text, send-my-logs), then SH5 and t
 | B-7 | The first two options swap about 1 time in 5 | check-in |
 | B-9 | The starting rule is worth 6 votes; an answer 1.5, 3 or 6 (you choose in setup) | learn |
 | B-10 | Top two within 2 points: no guess | guess |
-| B-12 | A guess needs data in 3 of its 5 minutes | guess |
+| B-12 | A check-in looks at the 15 minutes before it (your call, 7 Dec) and needs data in 5 of them for a guess. The stored table rows stay 5 minutes (3 needed) | guess |
 | B-13 | Many switches among 2 programs lean Doing; among 3 or more lean Stuck | clues |
 | B-14 | A labelled answer counts 1.5 times | learn |
 | B-15 | Hot file: top 5 with heat 2.0 or more. Tied files: link 0.6 or more. Burst: 3 opens a minute | filefacts, clues |

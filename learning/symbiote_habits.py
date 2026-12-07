@@ -1,7 +1,7 @@
 """SH6: what Symbiote has learned and why, in plain words, without opening files. Reads only; changes nothing.
 
 report(data_dir) is what the habits page shows:
-  now        the guess for the last 5 minutes and the clues behind it
+  now        the guess for the last 15 minutes and the clues behind it
   learned    your answers replayed through the same counting learner the daily loop uses (symbiote_learn.py), so
              today's answers show at once; the guesses in use change at the daily run
   history    your latest answers: what it would have guessed, which clues it saw, and what each answer moved
@@ -90,9 +90,9 @@ def now_part(data_dir, now):
     why_none = None
     if not guess:
         if not rc['slots_with_data']:
-            why_none = 'Nothing was recorded in the last 5 minutes.'
+            why_none = 'Nothing was recorded in the last %d minutes.' % sg.WINDOW_MINUTES
         elif rc.get('thin'):
-            why_none = 'Only %d of the last 5 minutes have data; %d are needed.' % (rc['slots_with_data'], sg.MIN_SLOTS)
+            why_none = 'Only %d of the last %d minutes have data; %d are needed.' % (rc['slots_with_data'], sg.WINDOW_MINUTES, sg.WINDOW_MIN_SLOTS)
         else:
             why_none = 'The top two are too close to call.'
     return {'guess': guess, 'why_none': why_none, 'chances': rc['chances'], 'clues': seen_clues(rc, model.get('tod'))}
@@ -116,7 +116,7 @@ def replayed(data_dir):
     rows = []
     if times:
         local = os.path.join(data_dir, 'events.jsonl')
-        rows = sm.build_table(data_dir, since=min(times) - 15 * 60, events=[local] if os.path.exists(local) else None)[0]
+        rows = sm.build_table(data_dir, since=min(times) - (sg.WINDOW_MINUTES + 10) * 60, events=[local] if os.path.exists(local) else None)[0]
     ctx = sg.context_for(data_dir)
     speed = ck.load_setup(os.path.join(data_dir, 'setup.json')).get('answer_speed')
     cnt, log = ln.replay([], answers, answer_weight=ck.ANSWER_SPEEDS.get(speed, ln.ANSWER_WEIGHT), rows=rows, ctx=ctx)

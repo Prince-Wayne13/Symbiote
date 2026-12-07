@@ -5,7 +5,7 @@ Your answers teach the clue strengths. It is plain counting, so every number can
   strength(clue) = (PRIOR_N * start_strength + ANSWER_WEIGHT * hits) / (PRIOR_N + ANSWER_WEIGHT * (hits + misses))
 
   start_strength  the rule guess for that clue (symbiote_clues.CLUES). It counts as PRIOR_N imaginary votes.
-  hit             the clue was ON in the 5 minutes you answered and it leaned toward your answer.
+  hit             the clue was ON in the 15 minutes before you answered and it leaned toward your answer.
   miss            the clue was ON and it leaned away from your answer, or leaned to something else only.
   ANSWER_WEIGHT   how many votes ONE real answer is worth (setup question "how fast should your answers change it?":
                   slow 1.5, normal 3, fast 6). An answer where you also tapped one of YOUR OWN labels counts
@@ -80,7 +80,7 @@ def row_spread(receipt, weights, base=None, tod=None):
         return None, [], None
     ch = {o: sum(c[o] for c in chances) / len(chances) for o in sc.OPTIONS}
     order = sorted(ch, key=ch.get, reverse=True)
-    ok = ch[order[0]] - ch[order[1]] >= sg.TIE_MARGIN and len(chances) >= sg.MIN_SLOTS      # a tie or a thin row is no guess
+    ok = ch[order[0]] - ch[order[1]] >= sg.TIE_MARGIN and len(chances) >= receipt.get('min_slots', sg.MIN_SLOTS)      # a tie or a thin row is no guess
     return ch, order, (order[0] if ok else None)
 
 
@@ -153,7 +153,7 @@ class Counts:
 # ───────────────────────── reading the diary ─────────────────────────
 def usable_answers(receipts, answers, rows=None, ctx=None):
     """[(receipt, answer)] in time order: real answers to one of the four options, shown properly, that have data.
-    With the time table `rows` each answer is paired with the 5 minutes BEFORE it was asked (what the guess on screen
+    With the time table `rows` each answer is paired with the 15 minutes BEFORE it was asked (what the guess on screen
     saw). Without them it falls back to the receipt of the 5-minute row the question fell in."""
     out = []
     if rows is None:
@@ -180,7 +180,7 @@ def replay(receipts, answers, prior_n=PRIOR_N, answer_weight=ANSWER_WEIGHT, star
     log = []
     for r, a in usable_answers(receipts, answers, rows, ctx):
         pick, label = a['pick'], a.get('label')
-        hour = time.localtime(r['t'] + 60 * 4).tm_hour
+        hour = time.localtime(r['t'] + 60 * (r.get('window_minutes', 5) - 1)).tm_hour       # when you were asked
         _, order, guess = row_spread(r, cnt.weights(), cnt.base(), cnt.tod())
         _, _, plain = row_spread(r, base_w)                  # what the untouched rule guesses would have said
         labelled = bool(label) and label != ck.OTHER
