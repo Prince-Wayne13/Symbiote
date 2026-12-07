@@ -1,0 +1,23 @@
+{
+ "labels": [
+  {
+   "name": "Coding",
+   "kind": "doing",
+   "apps": [
+    "code.exe"
+   ]
+  },
+  {
+   "name": "Logo design",
+   "kind": "doing",
+   "apps": [
+    "photoshop.exe"
+   ]
+  },
+  {
+   "name": "Exam revision",
+   "kind": "learning",
+   "apps": []
+  }
+ ]
+}
